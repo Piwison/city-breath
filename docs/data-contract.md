@@ -265,8 +265,8 @@ web/public/data/
 處理細節：
 
 - **地形**：Copernicus DEM GLO-30（數值地表模型，含建物與植被）兩塊圖塊合併、重取樣成 1/1800 度（約 60 公尺）、高斯平滑後依六層門檻向量化。切區用 `districts.json` 的簡化界線（和網站畫的行政區薄片同形狀）。
-- **軌道**：臺北市捷運局路網圖的 `RouteName` 是興建時期的路段名，對到營運路線寫在 `pipeline/config/mrt_routes.csv`；新北投支線含在淡水線的長線段裡，由 `cut_from`／`cut_to`（北投、新北投）切出。信義線東延段興建中，不畫。路網圖缺的段先找 OpenStreetMap 的真實軌道（`basemap.py` 的 `OSM_TRACKS`：`basemap_sources.csv` 的 key → 路線；目前只有板南線永寧—頂埔段，way 806164088，ODbL），接到同線軌道最近的端點（150 公尺內，兩份圖的接縫直接相連），不標 `approx`；補了之後還缺的才以直線補。
-- **每站路線**：環狀線站固定 `Y`；`pipeline/config/station_lines.csv` 的人工修正（附理由）優先；其餘取 150 公尺內有軌道的線，都沒有就取最近一條（3 公里內）。站離自己某條線的軌道超過 150 公尺就以直線補（`approx`）。
+- **軌道**：臺北市捷運局路網圖的 `RouteName` 是興建時期的路段名，對到營運路線寫在 `pipeline/config/mrt_routes.csv`；新北投支線含在淡水線的長線段裡，由 `cut_from`／`cut_to`（北投、新北投）切出。信義線東延段（象山—廣慈/奉天宮，2026-08-30 通車）對到 `R`，用路網圖的線形，含站後的尾軌（1.16，`basemapRevision` 3）。路網圖缺的段先找 OpenStreetMap 的真實軌道（`basemap.py` 的 `OSM_TRACKS`：`basemap_sources.csv` 的 key → 路線；目前只有板南線永寧—頂埔段，way 806164088，ODbL），接到同線軌道最近的端點（150 公尺內，兩份圖的接縫直接相連），不標 `approx`；補了之後還缺的才以直線補。
+- **每站路線**：環狀線站固定 `Y`；`pipeline/config/station_lines.csv` 的人工修正（`station_name,lines,reason,source_url`：附理由，依外部事實修正的列附官方來源網址，例：廣慈/奉天宮改歸信義線）優先；其餘取 150 公尺內有軌道的線，都沒有就取最近一條（3 公里內）。站離自己某條線的軌道超過 150 公尺就以直線補（`approx`）。
 - **班距**：臺北捷運路線發車班距頻率資料，各線取 RouteID 為「線-1」的路線，另有 `R-3`（新北投支線）、`G-3`（小碧潭支線）；同線其他 RouteID（例如 `O-2`）未列。
 - **地標**：見下方 landmarks.csv。
 

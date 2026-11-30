@@ -53,10 +53,12 @@ describe("依路線分組（決定 15）", () => {
     const hits = filterGroups(model, "中山").filter((g) => g.stations.includes(zs));
     expect(hits.map((g) => g.name)).toEqual(["淡水信義線", "松山新店線"]);
   });
-  it("站序照路線：淡水信義線象山到淡水、文湖線動物園到南港展覽館、板南線頂埔到南港展覽館", () => {
+  it("站序照路線：淡水信義線廣慈/奉天宮、象山到淡水、文湖線動物園到南港展覽館、板南線頂埔到南港展覽館", () => {
     const r = names(group("R").stations);
-    expect(r[0]).toBe("象山");
+    // 1.16：廣慈/奉天宮（R01，信義線東延段）接在象山（R02）外側，是這條線的端點；板南線不再列它
+    expect(r.slice(0, 3)).toEqual(["廣慈/奉天宮", "象山", "台北101/世貿"]);
     expect(r.at(-1)).toBe("淡水");
+    expect(names(group("BL").stations)).not.toContain("廣慈/奉天宮");
     expect(r.slice(r.indexOf("中正紀念堂"), r.indexOf("中正紀念堂") + 4)).toEqual(["中正紀念堂", "台大醫院", "台北車站", "中山"]);
     const br = names(group("BR").stations);
     expect([br[0], br.at(-1)]).toEqual(["動物園", "南港展覽館"]);

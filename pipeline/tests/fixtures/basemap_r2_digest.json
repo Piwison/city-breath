@@ -1,0 +1,445 @@
+{
+ "about": "1.16 改之前（basemapRevision 2）的 basemap.json 摘要；test_basemap.py 用它確認 revision 3 只改了廣慈/奉天宮的線別與那兩段軌道",
+ "basemapRevision": 2,
+ "keys": {
+  "v": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+  "basemapRevision": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+  "stationsMonth": "c0a2c97fd84e45d4d705d1ffd8753d8abdb2f28b63dd5ae9355225d1e1e8697a",
+  "bbox": "4b989d8303df01dce469e4eca8dee522fe78534f223803ae0d88cf8cbf08c3c9",
+  "levels": "5136287e6cdd0a10c063af4f77e7f1bd4332eed0f7196ab5ea0ec780bcbd5d75",
+  "lines": "d64e7b8258dc8de1994f84e3302611076324345db8ac48045c89955739b0089a",
+  "districts": "382ffe3ee4ee165912b97bd3c569b246821efb7e3ea2a2829c55930a43f1e854",
+  "outside": "13412b0edc9d03173a21b8e12833e42f30987c214659bc88c005c1c030a655a1",
+  "sea": "e2c143a49526d208ce03ad2b9f2820a7f8931356793f17041de3226b210659a8",
+  "outsideWater": "0f77cb5fed33733fdb1e7dbc77f1c8d93e1e863f313e6abbb6f26fc33a50592b",
+  "grid": "708b2f595c00e77d9aa1681ef2d428d54860bf6c9958a7a5e790f2835ca2e372",
+  "tracks": "0eec65ffd22b9ce74ba00dedd36be0f5b6bd45c605044090cc2e9618539beb2d",
+  "stationLines": "7cf91ec9f282bbbe015dfe99ccdc8534ec0338472c6063c5d7932be0f8d493d7",
+  "headway": "da96be7586660ff8d9a32e2496d2d2334350dd628adc564e2bc118adb1dc6e5f",
+  "landmarks": "d06de739bde1a3fba35a571d4afcf9c8b97a991bcb6c28446db6f82e3a34003c",
+  "sources": "db7fec9ced573d796b87f6982098e1928001b389ff33099587538649fe45c99c",
+  "notes": "74133427cc794d6eff72de0acf04bd3415ce69f669ebec4e04711a98c0e53cfa"
+ },
+ "tracks": [
+  "00320e289cf9f0cf1615d7e2db2ea3aa338114da17a9ae9de2894ffb5f87efaf",
+  "0cbad6bdcb58c2667641da16cdbdba399f2b7f5261300709353abfe60daee6b3",
+  "14a3d8b670ff7213f62c1746d78979675cd288fc6ed17620e00fcdc264ff5119",
+  "1f39f97f50675f50c4843ce0b6cf332813224570429d3fd9a9476ddc7487ce9d",
+  "27a37a81f7461ea8fcdd2a1e670f2b8cf15d026f8bcb6c6ef44782697ea36a5d",
+  "331854a2ae60dc89b361c6b36a1dab6accc3337d3ab4adc8d2cc93d21c290852",
+  "4a67ba54552c8fa9d51857713824d463520341e0a1425585786f3a8fdd860660",
+  "5794f2243b2ddf4bee9e35d06e6fcd4be5f810d99d5b315f3b969d75a7677102",
+  "6723580952c55f6305aa95eddf79e57e9e6c1e0e11f0a13a9dae5dce7a36545e",
+  "69671667e6b671eefdef299265f5a1e6a44abe88336af7f6e3b32f4f97df0eea",
+  "70a4be56bd21c06965e2468e106b0b55240ef40fc5ede35921c8ed9ae56e4431",
+  "72f3504c43502af5bf5825a984676405e0d99648e224a92f4ade70c76777deb8",
+  "7923debc77b70a210d82f3b3117149224845d56535877251d434ad346c841112",
+  "8a3e558a235be5a86c096a47cb2a2969191d13e5d183bf5c4345c7abc7a672b5",
+  "8e6dfbd059f685248772b6594a31d68b5a3135016d491b7f62c123938a6f34da",
+  "9ce5dec2b446f5dcbf70203363a6ff1ace72a3755ee833f5d5910749946290e9",
+  "a3dd8d2fe4e45c803321f3077a8455790d7e52cda3576109b7456bc80c6afde5",
+  "a5b63746a604de1e6cd49687a04b7671bc66ce0ac2a1b294e3d54803319c0603",
+  "a7ff565bc273c4d12c2118a053971e81e458b863b74b2170f83cdfc8bc06804a",
+  "c187c2ff143e3f4e8a86e39e5e6defe3c00f962d61d8c059aa9cc9029d318044",
+  "c49db0792ac01414f2b51091696271fe7ed5149fce01f3975ab0b69294a4e3a0",
+  "c8985582a7f1d451fc03fb2d026a974018c5f05e3c08b020273f2f21a5192cb6",
+  "cb04b7c5665298eb7006291f3ce85efb1991c35afebb9e81e1b05d8285406818",
+  "cc69b02eb771d94b7f5cf4b1de582a19c1fa7433f5b31519786dd709356f35c0",
+  "cdbf39f9248a7f9cde73c1c39fc3ed2d44cfb8094d7dd231ce3917defe255ea1",
+  "d25a920396db61987cd838f58152be53ebd4a021084f9d67810434c5ee05a95e",
+  "e127553d506a330f24146e22657e09597897c637174be68925b227c273078eb3",
+  "e243c3c3e41f0b48416e06d6a99c3d15012005f99458f85d54ccd9949bb6beb3",
+  "e4d719b6c848adde43d9c872cd107331931306836234c89a4250a126e400dacf",
+  "f5ee3c8d0630076b934525a30e265688bc4a9e88112096c8c33bbed84314e839",
+  "fc15092794f393caac1aa4aa89e4b885fe9fbb685626a96b8dd02f306647d575"
+ ],
+ "stationLines": {
+  "s0225d9de": [
+   "O"
+  ],
+  "s029fea11": [
+   "O"
+  ],
+  "s093305df": [
+   "BR"
+  ],
+  "s09753d62": [
+   "BR"
+  ],
+  "s09e33d70": [
+   "O"
+  ],
+  "s0e91ddb9": [
+   "R",
+   "G"
+  ],
+  "s0f4ab5d7": [
+   "G"
+  ],
+  "s0fa20365": [
+   "BR"
+  ],
+  "s1114b524": [
+   "BL"
+  ],
+  "s125cf6e3": [
+   "Y"
+  ],
+  "s18f26489": [
+   "BL"
+  ],
+  "s1bfe12ac": [
+   "G",
+   "O"
+  ],
+  "s1f369c5b": [
+   "R"
+  ],
+  "s24ab4ed1": [
+   "O"
+  ],
+  "s263f999e": [
+   "O",
+   "Y"
+  ],
+  "s26bc3377": [
+   "BR"
+  ],
+  "s2700f80f": [
+   "O"
+  ],
+  "s27e95777": [
+   "G"
+  ],
+  "s2985ff0c": [
+   "O"
+  ],
+  "s2c4613ca": [
+   "BL"
+  ],
+  "s2f63ecbb": [
+   "O",
+   "BL"
+  ],
+  "s3576fd8d": [
+   "G"
+  ],
+  "s3831acb0": [
+   "Y"
+  ],
+  "s3c41e15b": [
+   "BL"
+  ],
+  "s3dc897e5": [
+   "BL"
+  ],
+  "s40e46f61": [
+   "O"
+  ],
+  "s41cad8a5": [
+   "G",
+   "O"
+  ],
+  "s41d5e0b8": [
+   "Y"
+  ],
+  "s4289c7f2": [
+   "BR"
+  ],
+  "s4348bd76": [
+   "BR"
+  ],
+  "s44a04be5": [
+   "R",
+   "O"
+  ],
+  "s485de48b": [
+   "R"
+  ],
+  "s489a1e81": [
+   "R"
+  ],
+  "s494bb965": [
+   "R",
+   "O"
+  ],
+  "s4afc9a98": [
+   "BR",
+   "BL"
+  ],
+  "s4f4fa6a2": [
+   "O",
+   "Y"
+  ],
+  "s52a984e5": [
+   "R"
+  ],
+  "s54bfa9ee": [
+   "Y"
+  ],
+  "s551fce72": [
+   "BL"
+  ],
+  "s560caae9": [
+   "R",
+   "BL"
+  ],
+  "s56204340": [
+   "R"
+  ],
+  "s58a63e94": [
+   "O"
+  ],
+  "s5bab56d9": [
+   "BL"
+  ],
+  "s5c382731": [
+   "BR"
+  ],
+  "s5cf33c57": [
+   "BR"
+  ],
+  "s5e7b0ac9": [
+   "O"
+  ],
+  "s5ff72ee4": [
+   "Y"
+  ],
+  "s611ecd8e": [
+   "BR"
+  ],
+  "s6543b0a4": [
+   "G"
+  ],
+  "s6993552d": [
+   "BL"
+  ],
+  "s6b141ece": [
+   "BR"
+  ],
+  "s6be2feda": [
+   "BR"
+  ],
+  "s707937c5": [
+   "BR",
+   "G"
+  ],
+  "s71e92afe": [
+   "BL"
+  ],
+  "s72e52134": [
+   "G-3"
+  ],
+  "s73639aa8": [
+   "Y"
+  ],
+  "s747e6ca2": [
+   "R"
+  ],
+  "s74d91482": [
+   "BL"
+  ],
+  "s784d43af": [
+   "BL"
+  ],
+  "s7902be59": [
+   "O"
+  ],
+  "s7b442913": [
+   "BR"
+  ],
+  "s7fa812cf": [
+   "Y"
+  ],
+  "s829b7492": [
+   "R-3"
+  ],
+  "s83a87ed0": [
+   "R"
+  ],
+  "s84f03db5": [
+   "Y"
+  ],
+  "s8569316d": [
+   "BR"
+  ],
+  "s87a88ef2": [
+   "R"
+  ],
+  "s88ab5688": [
+   "BR"
+  ],
+  "s8b768840": [
+   "BR"
+  ],
+  "s90329a15": [
+   "G"
+  ],
+  "s932492f9": [
+   "BL"
+  ],
+  "s94843a9a": [
+   "G",
+   "BL"
+  ],
+  "s95ed0816": [
+   "O"
+  ],
+  "s9a16e0b7": [
+   "R"
+  ],
+  "s9c267eda": [
+   "O"
+  ],
+  "s9c61f705": [
+   "R"
+  ],
+  "s9ebcc7d1": [
+   "G"
+  ],
+  "s9fa5a0c9": [
+   "Y"
+  ],
+  "sa07adc08": [
+   "R"
+  ],
+  "sa7d53eef": [
+   "G",
+   "Y"
+  ],
+  "sa98a534f": [
+   "R"
+  ],
+  "sac227e76": [
+   "R"
+  ],
+  "sb11da7c7": [
+   "BR",
+   "R"
+  ],
+  "sb1546bfa": [
+   "BL"
+  ],
+  "sb33066df": [
+   "BL"
+  ],
+  "sb47ee036": [
+   "R"
+  ],
+  "sb75409c0": [
+   "O"
+  ],
+  "sb77d950c": [
+   "Y"
+  ],
+  "sbaba23ed": [
+   "G"
+  ],
+  "sbd6dc831": [
+   "R",
+   "R-3"
+  ],
+  "sbfb65c05": [
+   "R"
+  ],
+  "sc3e844c7": [
+   "R"
+  ],
+  "sc69fd6db": [
+   "O"
+  ],
+  "sc83fd65f": [
+   "R"
+  ],
+  "scbf1fe7e": [
+   "R",
+   "G"
+  ],
+  "scc5e6b35": [
+   "G"
+  ],
+  "scee59bad": [
+   "G",
+   "G-3"
+  ],
+  "sd3f4ec1f": [
+   "O"
+  ],
+  "sd4ecc56b": [
+   "G"
+  ],
+  "sd6bc95ce": [
+   "BR"
+  ],
+  "sd821b2ec": [
+   "BL"
+  ],
+  "sdc8eb88f": [
+   "R"
+  ],
+  "sdf1f96a3": [
+   "BL"
+  ],
+  "se012ba4a": [
+   "BR",
+   "BL"
+  ],
+  "se10ba269": [
+   "BL"
+  ],
+  "se25ded35": [
+   "Y"
+  ],
+  "se32cfbc8": [
+   "R"
+  ],
+  "se6426a5c": [
+   "G"
+  ],
+  "se73838ac": [
+   "BR"
+  ],
+  "see6201f4": [
+   "G"
+  ],
+  "sefd0b645": [
+   "O"
+  ],
+  "sf1e99579": [
+   "BR"
+  ],
+  "sf6a365a4": [
+   "BL"
+  ],
+  "sf6f54c98": [
+   "O"
+  ],
+  "sf7469f68": [
+   "BR"
+  ],
+  "sf8e2b3d0": [
+   "BL"
+  ],
+  "sfc3d8356": [
+   "BR"
+  ],
+  "sfc8a4098": [
+   "O"
+  ],
+  "sfd18282c": [
+   "R"
+  ],
+  "sfdfb5290": [
+   "O"
+  ]
+ },
+ "notes": [
+  "地形：Copernicus DEM GLO-30 是數值地表模型（含建物與植被），重取樣成約 60 公尺並平滑後，切成 40／120／250／400／600／850 公尺六層；高程存公尺，垂直誇張在網站端。",
+  "公園綠地只有臺北市資料；新北市沒有公開的公園範圍。",
+  "信義線東延段興建中，未畫。路網圖缺段以直線補上，標 approx。",
+  "河川：臺北市河流（河川用地）與水利署河川河道合併；河道面含高灘地，臺北市已有河濱高灘地綠地的地方畫成綠地。",
+  "班距是臺北捷運公司公告的發車間隔區間（分鐘），各線取 RouteID 為「線-1」的路線，另有新北投（R-3）、小碧潭（G-3）支線；同線其他 RouteID 未列。環狀線不在這份資料裡，沒有班距。",
+  "地標位置取自 Wikidata（CC0），造型是示意；所屬行政區由管線依國土測繪中心界線判定。",
+  "路網圖缺的軌道改用 OpenStreetMap 的軌道線（© OpenStreetMap contributors，ODbL 1.0）：OpenStreetMap：捷運板南線永寧—頂埔段軌道（way 806164088）；接縫是兩份圖的端點直接相連。"
+ ]
+}

@@ -1,8 +1,10 @@
 """底圖 basemap.json（1.12；AD-1、AD-2、AD-9、AD-12、AD-21、AD-25）：解析、路線判定、來源檢查，以及已提交檔案。"""
 
 import csv
+import hashlib
 import io
 import json
+import math
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,7 +17,7 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from city_breath_pipeline import CONTRACT_VERSION
 from city_breath_pipeline import basemap as bm
 from city_breath_pipeline import cli
-from city_breath_pipeline.districts import District
+from city_breath_pipeline.districts import District, to_meters
 from city_breath_pipeline.stations import Station
 from city_breath_pipeline.venues import VENUES
 
@@ -167,6 +169,57 @@ def test_published_bl_track_reaches_dingpu_without_approx(published):
     assert any("OpenStreetMap" in s["name"] and "ODbL" in s["license"] for s in published["sources"])
 
 
+def _near_m(a, b):
+    """兩個經緯度點的距離（公尺，北緯 25 度附近的近似）。"""
+    return math.hypot((a[0] - b[0]) * 100_700, (a[1] - b[1]) * 111_000)
+
+
+def test_published_guangci_is_xinyi_line_connected_to_xiangshan(published):
+    """1.16：廣慈/奉天宮是 R；沒有南港展覽館拉過來的 BL 段；有一段 R 真實軌道經過這站、從象山接過去。"""
+    month, stations = _latest()
+    by = {s["name"]: s for s in stations}
+    gc, xs, ng = (by[n] for n in ("廣慈/奉天宮", "象山", "南港展覽館"))
+    gp, xp, np_ = ((s["lon"], s["lat"]) for s in (gc, xs, ng))
+    assert published["stationLines"][gc["id"]] == ["R"]
+    # 板南線的軌道（含 approx）都不到這站 150 m 內；也沒有任何 approx 段以這站為端點
+    for t in published["tracks"]:
+        if t["line"] == "BL":
+            assert min(_near_m(c, gp) for c in t["coords"]) > bm.NEAR_TRACK_M, t["coords"][:2]
+        if t["approx"]:
+            assert _near_m(t["coords"][-1], gp) > 1 and _near_m(t["coords"][0], gp) > 1
+    assert not [t for t in published["tracks"] if t["approx"] and t["line"] == "BL"
+                and min(_near_m(c, np_) for c in t["coords"]) < 1000]
+    # R 的真實軌道經過這站（150 m 內），而且那段的一端在象山 150 m 內、接在信義線的端點上
+    ext = [t for t in published["tracks"] if t["line"] == "R" and not t["approx"]
+           and to_meters(LineString(t["coords"])).distance(to_meters(Point(gp))) <= bm.NEAR_TRACK_M]
+    assert len(ext) == 1
+    end = min((ext[0]["coords"][0], ext[0]["coords"][-1]), key=lambda c: _near_m(c, xp))
+    assert _near_m(end, xp) <= bm.NEAR_TRACK_M
+    others = [c for t in published["tracks"] if t["line"] == "R" and t is not ext[0] for c in (t["coords"][0], t["coords"][-1])]
+    assert min(_near_m(end, c) for c in others) < 5
+
+
+def test_published_basemap_only_guangci_changed_since_revision_2(published):
+    """1.16：和 revision 2 比，只有廣慈/奉天宮的線別、那兩段軌道（拿掉一段 BL approx、加上一段 R）與說明改了。"""
+    if published["basemapRevision"] != 3:
+        pytest.skip("只比對 1.16 這一版（revision 3）；之後的版本另有自己的比對")
+    old = json.loads((Path(__file__).parent / "fixtures" / "basemap_r2_digest.json").read_text("utf-8"))
+
+    def h(obj):
+        return hashlib.sha256(json.dumps(obj, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode()).hexdigest()
+
+    changed = {k for k in published if h(published[k]) != old["keys"].get(k)}
+    assert changed == {"tracks", "stationLines", "basemapRevision", "notes"}
+    gid = next(s["id"] for s in _latest()[1] if s["name"] == "廣慈/奉天宮")
+    assert {k: v for k, v in published["stationLines"].items() if k != gid} == {
+        k: v for k, v in old["stationLines"].items() if k != gid}
+    assert old["stationLines"][gid] == ["BL"] and published["stationLines"][gid] == ["R"]
+    new = {h(t): t for t in published["tracks"]}
+    removed, added = set(old["tracks"]) - set(new), [new[k] for k in set(new) - set(old["tracks"])]
+    assert len(removed) == 1 and [(t["line"], t["approx"]) for t in added] == [("R", False)]
+    assert [n for n in published["notes"] if "東延段" not in n] == [n for n in old["notes"] if "東延段" not in n]
+
+
 def test_station_too_far_from_any_track_fails():
     tracks = [bm.Track("BL", LineString([(121.40, 25.0), (121.45, 25.0)]))]
     with pytest.raises(bm.BasemapError, match="超過"):
@@ -176,9 +229,38 @@ def test_station_too_far_from_any_track_fails():
 
 
 def test_config_station_lines_and_routes_are_valid():
-    assert set(bm.load_station_line_overrides()) == {"新埔", "七張"}
+    assert set(bm.load_station_line_overrides()) == {"新埔", "七張", "廣慈/奉天宮"}
     rules = bm.load_routes()
     assert {r.line for r in rules if r.line} == set(bm.LINE_IDS)
+    # 1.16：信義線東延段已通車，路網圖這段畫成淡水信義線
+    assert [r.line for r in rules if r.route == "信義線東延段"] == ["R"]
+
+
+def test_station_lines_rows_have_reasons_and_guangci_cites_official_source():
+    """1.16：每列附理由；廣慈/奉天宮的修正依外部事實（通車、所屬路線），附官方來源網址（捷運工程局）。"""
+    with bm.STATION_LINES.open(encoding="utf-8") as f:
+        rows = {r["station_name"]: r for r in csv.DictReader(f)}
+    assert all(r["reason"].strip() for r in rows.values())
+    gc = rows["廣慈/奉天宮"]
+    assert gc["lines"].split() == ["R"]
+    assert gc["source_url"].startswith("https://www.dorts.gov.taipei/")
+    assert bm.load_station_line_overrides()["廣慈/奉天宮"] == ["R"]
+
+
+def test_extension_route_carries_guangci_to_xinyi_line():
+    """路網圖的信義線東延段對到 R 之後，站在東延段旁就是 R，不再依最近距離判成板南線、也不補直線。"""
+    rules = [bm.RouteRule("信義線", "R"), bm.RouteRule("信義線東延段", "R"), bm.RouteRule("南港線", "BL")]
+    feats = [({"RouteName": "信義線"}, LineString([(121.5300, 25.0330), (121.5707, 25.0328)])),
+             ({"RouteName": "信義線東延段"}, LineString([(121.5707, 25.0328), (121.5790, 25.0365), (121.5838, 25.0382)])),
+             ({"RouteName": "南港線"}, LineString([(121.5600, 25.0410), (121.6180, 25.0549)]))]
+    tracks = bm.build_rail(feats, rules, {})
+    gc = _st("廣慈/奉天宮", 121.582567, 25.037892)
+    sl = bm.assign_station_lines([gc], tracks)
+    assert sl.lines["廣慈/奉天宮"] == ["R"] and sl.method["廣慈/奉天宮"] == "geometry" and sl.gaps == []
+    # 東延段不畫時（改之前）：150 m 內沒有軌道，最近的是板南線 → nearest 判成 BL 並補直線
+    old = bm.build_rail(feats, [rules[0], bm.RouteRule("信義線東延段", ""), rules[2]], {})
+    before = bm.assign_station_lines([gc], old)
+    assert before.lines["廣慈/奉天宮"] == ["BL"] and before.method["廣慈/奉天宮"] == "nearest" and before.gaps
 
 
 # ── 水利署 SHP、來源檢查 ─────────────────────────────────────────
