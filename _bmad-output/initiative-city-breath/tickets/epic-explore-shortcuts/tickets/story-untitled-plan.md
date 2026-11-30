@@ -1,7 +1,7 @@
 ---
 title: "搭乘畫面打磨：近看的站與軌道"
 ticket: 7
-status: built
+status: done
 ---
 
 ## Intent
