@@ -9,6 +9,7 @@
 // 產品計畫 v2（3.21）：全城視角不畫站柱（決定 3），放大到門檻、選了區（那區的站）或選中的站才長出來，約 0.4 秒，
 // 減少動態時直接出現；站珠與廣場一直都在。選了區時這區的站名先放、流向標籤讓路（決定 5），名牌依全日人數挑。
 // 搭乘模式（8.6）：鏡頭貼著軌道走，站柱一律收起（不擋鏡頭、行進中不給資訊）、不標站名、點不到站；站珠與廣場照常。
+// 8.7 細軌（2026-11-23 Piwi 選定）：搭乘中廣場縮成貼地的薄月台，站珠縮小、放在薄月台上（不高過視線），離鏡頭近時淡出。
 import { useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import { useEffect, useMemo, useRef } from "react";
@@ -32,10 +33,19 @@ const BEAD_R = 0.27;
 const BEAD_GAP = 0.2;
 /** 選中的站珠放大幾倍（原型 1.6）。 */
 const BEAD_ON = 1.6;
-/** 搭乘中（8.6）站珠縮成幾倍：鏡頭貼著軌道，原大小的站珠會像一顆大球擋在前面；停靠的站也不放大。 */
-const BEAD_RIDE = 0.45;
-/** 搭乘中離鏡頭多近的站珠開始縮小、多近時不見（場景單位）：經過時不從腳下掃過一顆大球。 */
-const BEAD_RIDE_NEAR: [number, number] = [1.3, 0.6];
+/** 廣場厚度（plazaGeo 的高）。 */
+const PLAZA_H = 0.08;
+/** 搭乘中（8.7 細軌）廣場縮成幾倍：[水平, 高度]；半徑 0.5 → 0.17、厚 0.08 → 0.024，貼地的薄月台，只標出站在哪。 */
+const PLAZA_RIDE: [number, number] = [0.34, 0.3];
+/** 搭乘中站珠縮成幾倍（8.6 是 0.45；8.7 半徑 0.27 → 0.065）：鏡頭貼著軌道，原大小的站珠會像一顆大球擋在前面；停靠的站也不放大。 */
+const BEAD_RIDE = 0.24;
+/**
+ * 搭乘中站珠中心離站的地面多高：剛好放在薄月台上（月台頂＋站珠半徑 ≈ 0.09，和路線線同高，像串在軌道上的一顆珠）。
+ * 8.7 第一階段的 a 抬到 0.95（鏡頭約 0.66 之上），遠看像浮在天上的氣球，所以壓回地面。
+ */
+const BEAD_RIDE_Y = PLAZA_H * PLAZA_RIDE[1] + BEAD_R * BEAD_RIDE;
+/** 搭乘中離鏡頭多近的站珠開始縮小、多近時不見（場景單位；8.6 是 [1.3, 0.6]）：經過時不從腳下掃過一顆球。 */
+const BEAD_RIDE_NEAR: [number, number] = [2.4, 1.5];
 /** 點站時站珠從幾成彈回（原型 stPop 0.4 → 1，elastic.out(1.3, 0.35) 0.7 秒）。 */
 const POP_FROM = 0.4;
 /** 停止營運時站珠往 --station 褪多少（熄燈）。 */
@@ -105,8 +115,8 @@ function beadMaterial(): MeshStandardMaterial {
 
 function buildMeshes(tier: Tier, n: number) {
   const d = DETAIL[tier];
-  const plazaGeo = new CylinderGeometry(0.46, 0.5, 0.08, d.plaza);
-  plazaGeo.translate(0, 0.04, 0);
+  const plazaGeo = new CylinderGeometry(0.46, 0.5, PLAZA_H, d.plaza);
+  plazaGeo.translate(0, PLAZA_H / 2, 0);
   const colGeo = new CylinderGeometry(0.1, 0.13, 1, d.column);
   colGeo.translate(0, 0.5, 0);
   const beadGeo = new SphereGeometry(BEAD_R, d.bead[0], d.bead[1]);
@@ -318,16 +328,22 @@ export function Stations({
         const base = g.ground * press + liftOf(f.district);
         const h = S.shown[i] * S.grow[i];
         o.position.set(g.x, base, g.z);
-        o.scale.set(1, 1, 1);
+        // 搭乘中（8.7）：廣場縮成貼地的薄月台
+        if (riding) o.scale.set(PLAZA_RIDE[0], PLAZA_RIDE[1], PLAZA_RIDE[0]);
+        else o.scale.set(1, 1, 1);
         o.updateMatrix();
         meshes.plaza.setMatrixAt(i, o.matrix);
         o.scale.set(1, Math.max(h, 1e-3), 1);
         o.updateMatrix();
         meshes.column.setMatrixAt(i, o.matrix);
-        o.position.y = base + 0.08 + h + BEAD_GAP;
+        o.position.y = base + PLAZA_H + h + BEAD_GAP;
         if (riding) {
+          // 8.7：站珠放在薄月台上，遠處的站看得出是站；近了照距離縮小，一直坐在月台上（不懸空），縮到看不見
+          o.position.y = base + BEAD_RIDE_Y;
           const d = Math.min(1, Math.max(0, (o.position.distanceTo(camera.position) - BEAD_RIDE_NEAR[1]) / (BEAD_RIDE_NEAR[0] - BEAD_RIDE_NEAR[1])));
-          o.scale.setScalar(Math.max(1e-3, BEAD_RIDE * d * d * (3 - 2 * d)));
+          const s = Math.max(1e-3, BEAD_RIDE * d * d * (3 - 2 * d));
+          o.position.y = base + PLAZA_H * PLAZA_RIDE[1] + BEAD_R * s;
+          o.scale.setScalar(s);
         } else o.scale.setScalar((f.id === station ? BEAD_ON * (pop.id === f.id ? pop.v : 1) : 1) * wave.pulse[i]);
         o.updateMatrix();
         meshes.bead.setMatrixAt(i, o.matrix);

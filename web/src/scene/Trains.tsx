@@ -39,8 +39,8 @@ const RADIUS = 0.13;
 const RIDE = 0.11;
 /** 段頭段尾多長的距離內縮放進出（場景單位）。 */
 const END_FADE = 0.4;
-/** 搭乘中離鏡頭多近的車開始縮小、多近時完全不見（場景單位）。 */
-const RIDE_NEAR: [number, number] = [4.0, 2.0];
+/** 搭乘中離鏡頭多近的車開始縮小、多近時完全不見（場景單位；8.7 從 [4, 2] 提早，近處的車不在鏡頭前變成一大塊）。 */
+const RIDE_NEAR: [number, number] = [6.0, 3.5];
 
 const DETAIL: Record<Tier, [number, number]> = { full: [3, 8], lite: [2, 5] };
 
