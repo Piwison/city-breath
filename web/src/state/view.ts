@@ -56,7 +56,14 @@ export interface ViewState {
    * 「回到全景」後、直式／橫式切換回開場鏡頭時是 false。首頁的「回到全景」只在這個是 true 或選了東西時出現。不進網址。
    */
   away: boolean;
+  /**
+   * 「關於與資料來源」面板（3.17）：null＝關著；top＝從「⋯更多」打開、停在頂端；sources＝從卡片或圖層底部的
+   * 「資料：…・來源 ›」打開、捲到來源清單。蓋在底座或小卡上面，關掉回到原本的畫面。不進網址、不保存。
+   */
+  about: AboutSection | null;
 }
+
+export type AboutSection = "top" | "sources";
 
 export type SheetDetent = "peek" | "full";
 
@@ -105,6 +112,7 @@ let state: ViewState = {
   sheet: "peek",
   ride: null,
   away: false,
+  about: null,
 };
 const listeners = new Set<() => void>();
 /** 已送過 commute_result_shown 的起訖組（「起站>迄站」）；換起訖、收起通勤時重設。 */
@@ -162,6 +170,16 @@ export function setDayType(dayType: DayType) {
 
 export function setLayer(key: LayerKey, on: boolean) {
   if (state.layers[key] !== on) set({ layers: { ...state.layers, [key]: on } });
+}
+
+/** 打開「關於」（3.17）：top＝頂端，sources＝來源清單。開著時換段落，面板捲到那一段。 */
+export function openAbout(section: AboutSection = "top") {
+  if (state.about !== section) set({ about: section });
+}
+
+/** 關掉「關於」。 */
+export function closeAbout() {
+  if (state.about !== null) set({ about: null });
 }
 
 /** 鏡頭離開／回到開場構圖（3.24 的「回到全景」）。 */

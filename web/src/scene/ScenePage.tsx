@@ -10,6 +10,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { NeutralToneMapping } from "three";
+import { About, type AboutBasemap } from "../about/About";
 import { bootDone } from "../boot";
 import { CommuteCard } from "../card/CommuteCard";
 import { DistrictCard } from "../card/DistrictCard";
@@ -170,6 +171,8 @@ type Loaded = {
   search: SearchModel;
   /** 搭乘模式（8.6）：板南線的真實軌道路徑與停靠站；建不出來是 null（不出搭乘入口） */
   ride: RidePath | null;
+  /** 「關於」（3.17）用的 basemap.json 部分：來源、附註、路線名與班距 */
+  aboutBasemap: AboutBasemap;
 };
 
 /** 搭乘模式第 0 期只開板南線（8.6）。 */
@@ -224,6 +227,7 @@ function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink;
   const station = useView((s) => s.station);
   const commute = useView((s) => s.commute);
   const riding = useView((s) => s.ride !== null);
+  const about = useView((s) => s.about !== null);
   if (data && commuteReady(commute)) return <SceneCommuteCard data={data} commute={commute} />;
   if (data && station)
     return (
@@ -267,8 +271,8 @@ function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink;
       onFind={() => startSearch(() => ui.setSearching(true))}
       menu={ui.menu}
       onMenu={ui.setMenu}
-      // 搜尋面板、通勤面板（還在選起訖）蓋著時收起底座
-      hidden={ui.searching || commute !== null}
+      // 搜尋面板、通勤面板（還在選起訖）、關於（3.17）蓋著時收起底座
+      hidden={ui.searching || commute !== null || about}
     />
   );
 }
@@ -350,6 +354,7 @@ export default function ScenePage() {
   const sheet = useView((s) => s.sheet);
   const riding = useView((s) => s.ride !== null);
   const still = useView((s) => s.still);
+  const aboutOpen = useView((s) => s.about !== null);
   const calm = reduced || still;
   const top = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
@@ -494,6 +499,7 @@ export default function ScenePage() {
           months: monthsList,
           search: searchModel(stations.stations, basemap.stationLines, basemap.lines),
           ride: buildRidePath(view.tracks, RIDE_LINE, rideStations),
+          aboutBasemap: { sources: basemap.sources, notes: basemap.notes, lines: basemap.lines, headway: basemap.headway },
         });
       })
       .catch((e: Error) => alive && setError(e.message));
@@ -581,7 +587,7 @@ export default function ScenePage() {
       <div ref={dock} onPointerDownCapture={riding ? pauseRide : undefined}>
         <Bottom data={data} legend={overlays.legend} calm={calm} ui={ui} />
         {/* 回到全景（3.24）：只在鏡頭動過或選了東西時，貼在底座或小卡右上方；更多清單、搜尋面板開著時不出 */}
-        {data && <RecenterButton hidden={menu || searching} onHome={() => overlays.camera.home?.()} />}
+        {data && <RecenterButton hidden={menu || searching || aboutOpen} onHome={() => overlays.camera.home?.()} />}
         {/* 搜尋與通勤面板（4.1）：按鈕在底座（3.24）；停靠時從車站卡打開的通勤面板照常 */}
         <FindStation
           model={data?.search}
@@ -590,6 +596,10 @@ export default function ScenePage() {
           open={searching}
           onOpenChange={setSearching}
         />
+        {/* 關於與資料來源（3.17）：更多清單的第一項或卡底的來源連結打開，蓋在底座或小卡上面 */}
+        {data && (
+          <About month={data.month} basemap={data.aboutBasemap} stations={data.stations.stations} districts={data.districts.districts} />
+        )}
       </div>
       {data && riding && (
         <RideControls

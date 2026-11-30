@@ -6,18 +6,20 @@
 // 通勤面板由 state/view.ts 的 commute 決定開不開：
 // 起訖還沒選齊是這裡的通勤面板，選齊了（commuteReady）換成通勤卡（4.2；首頁由 ScenePage 的 Bottom 開，替代頁在這裡開）。
 // 打開搜尋送 commute_input_started（AD-20，不帶 props；StationSearch.tsx 的 startSearch）。
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { CommuteCard } from "../card/CommuteCard";
-import { loadBasemap, loadMeta, loadMonths, loadStations } from "../data/load";
+import { About, type AboutBasemap } from "../about/About";
+import { loadBasemap, loadDistricts, loadMeta, loadMonths, loadStations } from "../data/load";
 import { searchModel, type SearchModel } from "../data/stationSearch";
-import type { Station } from "../data/types";
+import type { DistrictsFile, Station } from "../data/types";
 import { useMeta } from "../data/useMeta";
 import { pickHour } from "../state/clock";
 import { parseQuery, planLink } from "../state/url";
 import {
   clearCommute,
   commuteReady,
+  openAbout,
   openCommute,
   restoreCommute,
   selectStation,
@@ -28,15 +30,8 @@ import {
 } from "../state/view";
 import { CommuteInput, type CommuteData } from "./CommutePanel";
 import { StationSearch } from "./StationSearch";
+import { Sheet } from "./Sheet";
 import "./find.css";
-
-function CloseIcon() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 /** 找你的站的放大鏡（HomeDeck 的按鈕也用）。 */
 export function PinIcon() {
@@ -45,40 +40,6 @@ export function PinIcon() {
       <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.8" />
       <path d="M10.4 10.4L14 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
-  );
-}
-
-/**
- * 下方面板的外框：標題、×、Esc 關閉；關掉時焦點回到打開它的按鈕。
- * Esc 只關面板：在捕獲階段先接住並 preventDefault，蓋在底下的車站卡（CardFrame 聽 window 的 keydown）就不跟著關。
- */
-function Sheet({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
-  const back = useRef<Element | null>(null);
-  useEffect(() => {
-    back.current = document.activeElement;
-    const onKey = (e: KeyboardEvent) => {
-      // 分享面板（dialog）開著時 Esc 歸它
-      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open]")) return;
-      e.preventDefault();
-      onClose();
-    };
-    addEventListener("keydown", onKey, true);
-    return () => {
-      removeEventListener("keydown", onKey, true);
-      const el = back.current;
-      if (el instanceof HTMLElement && el.isConnected) el.focus({ preventScroll: true });
-    };
-  }, [onClose]);
-  return (
-    <section className="hud find-sheet" data-wide={wide ? "" : undefined} role="dialog" aria-label={title}>
-      <header className="find-sheet-head">
-        <h2>{title}</h2>
-        <button type="button" className="find-close" aria-label={`關閉${title}`} onClick={onClose}>
-          <CloseIcon />
-        </button>
-      </header>
-      {children}
-    </section>
   );
 }
 
@@ -165,6 +126,7 @@ const closeFallbackCard = () => setCommute({ d: null });
  */
 export function FallbackFind() {
   const [data, setData] = useState<CommuteData>();
+  const [aboutBasemap, setAboutBasemap] = useState<AboutBasemap>();
   const [error, setError] = useState<string>();
   const commute = useView((s) => s.commute);
   useEffect(() => {
@@ -189,6 +151,7 @@ export function FallbackFind() {
           pickHour(plan.commute.h);
           restoreCommute(plan.commute);
         }
+        setAboutBasemap({ sources: basemap.sources, notes: basemap.notes, lines: basemap.lines, headway: basemap.headway });
         setData({ month: latest, meta, stations: st.stations, model });
       })
       .catch((e: Error) => alive && setError(e.message));
@@ -222,6 +185,34 @@ export function FallbackFind() {
           </div>,
           document.body,
         )}
+      {/* 關於與資料來源（3.17）：替代頁沒有「⋯更多」，放一顆連結；通勤卡底部的來源連結也打開同一張 */}
+      <button type="button" className="find-link" aria-haspopup="dialog" onClick={() => openAbout("top")}>
+        關於與資料來源 ›
+      </button>
+      {aboutBasemap && <FallbackAbout month={data.month} stations={data.stations} basemap={aboutBasemap} />}
     </div>
+  );
+}
+
+/** 替代頁的關於：行政區（districts.json）打開時才載（決定 29），掛在 body（同通勤卡的理由）。 */
+function FallbackAbout({ month, stations, basemap }: { month: string; stations: readonly Station[]; basemap: AboutBasemap }) {
+  const open = useView((s) => s.about !== null);
+  const [districts, setDistricts] = useState<DistrictsFile>();
+  useEffect(() => {
+    if (!open || districts) return;
+    let alive = true;
+    loadDistricts(month)
+      .then((d) => alive && setDistricts(d))
+      .catch(() => alive && setDistricts({ v: 0, month, districts: [] }));
+    return () => {
+      alive = false;
+    };
+  }, [open, districts, month]);
+  if (!open || !districts) return null;
+  return createPortal(
+    <div className="fallback-card-layer">
+      <About month={month} basemap={basemap} stations={stations} districts={districts.districts} />
+    </div>,
+    document.body,
   );
 }

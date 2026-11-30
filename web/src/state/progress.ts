@@ -11,6 +11,14 @@ export const PROGRESS_KEY = "city-breath:progress:v1";
 /** 最近用過的站最多幾個。 */
 export const RECENT_MAX = 5;
 
+/**
+ * 這個瀏覽器存了什麼（3.17「關於」的「只存在這個瀏覽器」逐項列出）：已上線的欄位才列。
+ * 3.23（我的站）、8.3（徽章）上線時各自在這裡加一行；3.11（看過的提示）同理。
+ */
+export const STORED_ITEMS: readonly { field: string; label: string; detail: string }[] = [
+  { field: "recentStations", label: "最近用過的站", detail: `在車站搜尋裡選過的站（含通勤的起站、迄站），最多 ${RECENT_MAX} 站，下次搜尋時排在最上面` },
+];
+
 /** 站 ID 的格式（AD-2：s＋sha1 前 8 碼；和 state/url.ts 收的一樣寬鬆，不在這裡判定站存不存在）。 */
 const STATION_ID = /^[A-Za-z0-9_-]{1,32}$/;
 

@@ -1,8 +1,8 @@
 // 首頁的三條路（3.24，Piwi 2026-11-21 選原型 C「一個底座」；DESIGN.md 版面、體驗原則 9、10）。
 // 畫面下方一張玻璃底座：上半是③看城市呼吸（TimeBar：播放、時間與月份日型、平日／假日、細拖曳條），分隔線，
 // 下排「找你的站（②，次）｜搭板南線（①，主，最大、置中）｜⋯更多」。按 ⋯ 底座就地翻成更多清單（不另開一層），再按翻回；
-// Esc、點場景、開卡、上車也翻回。更多清單：分享這一刻、圖層、播放速度、靜態模式、怎麼看這張圖（文字圖例）。
-// 「關於」等 3.17 有內容再加進清單（3.24 時還沒有任何關於內容，不放空的一項）。
+// Esc、點場景、開卡、上車也翻回。更多清單：關於（3.17，第一項）、分享這一刻、圖層、播放速度、靜態模式、怎麼看這張圖（文字圖例）。
+// 按「關於」：清單翻回、底座收起，從下方浮起關於面板（about/About.tsx；開不開在 state/view.ts 的 about）。
 // 「回到全景」是貼在底座（或小卡）右上方的膠囊，只在鏡頭被移動過（state/view.ts 的 away）或選了區、站、流向時出現。
 // 搭乘結束（到終點或按下車）的分享鈕也在這裡：開 3.15 的分享面板，只有複製連結（ride＋station，打開回到那一站、暫停中）。
 // 更多清單開不開是首頁的暫時 UI 狀態（ScenePage 持有，同 4.1 搜尋面板），不進網址、不保存；其餘畫面狀態都在 state/。
@@ -13,7 +13,7 @@ import { whenLabel } from "../data/periods";
 import type { FlowSource, StationIndex } from "../data/views";
 import { PinIcon } from "../find/FindStation";
 import { setStillMode } from "../state/clock";
-import { getView, setPlaying, setSpeed, useView } from "../state/view";
+import { getView, openAbout, setPlaying, setSpeed, useView } from "../state/view";
 import { SharePanel, ShareIcon, type ShareTarget } from "../share/SharePanel";
 import { FlowLegend, type LegendLink } from "./FlowLegend";
 import { LayerList } from "./LayerPanel";
@@ -57,6 +57,13 @@ function HomeIcon() {
 }
 
 const ICONS = {
+  about: (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M8 7.2v4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="8" cy="4.9" r="0.95" fill="currentColor" />
+    </svg>
+  ),
   layers: (
     <svg viewBox="0 0 16 16" aria-hidden="true">
       <path d="M8 1.8L14.5 5 8 8.2 1.5 5z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
@@ -122,6 +129,7 @@ export function MoreMenu({
   stations,
   legend,
   onShare,
+  onAbout,
   initial = null,
 }: {
   month?: string;
@@ -129,6 +137,8 @@ export function MoreMenu({
   stations?: StationIndex;
   legend: LegendLink;
   onShare: () => void;
+  /** 按「關於」（3.17）：翻回底座並打開關於面板 */
+  onAbout: () => void;
   /** 一開始展開哪一項（測試用） */
   initial?: Expand;
 }) {
@@ -139,6 +149,12 @@ export function MoreMenu({
   const toggle = (k: Exclude<Expand, null>) => setOpen((o) => (o === k ? null : k));
   return (
     <ul className="deck-menu" aria-label="更多">
+      <li>
+        <button type="button" className="mitem" aria-haspopup="dialog" disabled={!month} onClick={onAbout}>
+          {ICONS.about}
+          <span className="label">關於與資料來源</span>
+        </button>
+      </li>
       <li>
         <button type="button" className="mitem" aria-haspopup="dialog" disabled={!month} onClick={onShare}>
           <ShareIcon />
@@ -153,7 +169,7 @@ export function MoreMenu({
         </button>
         {open === "layers" && (
           <div id={`${id}-layers`} className="mbody">
-            <LayerList />
+            <LayerList month={month} />
           </div>
         )}
       </li>
@@ -259,6 +275,10 @@ export function HomeDeck({
             onShare={() => {
               onMenu(false);
               setShare(momentTarget(month));
+            }}
+            onAbout={() => {
+              onMenu(false);
+              openAbout("top");
             }}
           />
         </div>

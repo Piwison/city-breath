@@ -1,5 +1,7 @@
 // 圖層（3.24 起在首頁「⋯更多」裡；原本是右上角的面板）：流向、河川、綠地、捷運路線、區名的開關。開關是畫面狀態，只在 state/view.ts，不保存（AD-16）。
 // 車站柱（3.1）是真實資料；建築與樹（3.13）、列車（3.14）是示意層，名稱旁標「示意」，雲是裝飾（AD-23）。音效的開關由之後的票加進 LAYERS。
+// 3.17：原本清單下面手寫的一段來源與示意說明搬到「關於」（來源只由資料檔產生），這裡只留一行「資料：…・來源 ›」。
+import { SourceLine } from "../card/SourceLine";
 import { setLayer, useView, type LayerKey } from "../state/view";
 
 const LAYERS: { key: LayerKey; name: string; note?: string }[] = [
@@ -14,8 +16,8 @@ const LAYERS: { key: LayerKey; name: string; note?: string }[] = [
   { key: "label", name: "區名" },
 ];
 
-/** 圖層開關清單與來源註記（3.24 起在首頁「⋯更多」的「圖層」裡展開；原本是右上角的浮層）。 */
-export function LayerList() {
+/** 圖層開關清單與一行來源（3.24 起在首頁「⋯更多」的「圖層」裡展開；原本是右上角的浮層）。month 還沒載到時不放來源。 */
+export function LayerList({ month }: { month?: string }) {
   const layers = useView((s) => s.layers);
   return (
     <div className="layer-list" role="group" aria-label="圖層">
@@ -31,9 +33,7 @@ export function LayerList() {
           <input type="checkbox" checked={layers[key]} onChange={(e) => setLayer(key, e.target.checked)} />
         </label>
       ))}
-      <p className="src">
-        流向：臺北大眾捷運公司「每日分時各站 OD 流量統計資料」，依行政區加總後取該月平日或假日平均（小時是進站時段）；線寬與人數成正比，少於 10 人的不顯示。地形：Copernicus DEM GLO-30（ESA），切成六層台地，垂直誇張 1.5 倍。捷運路線：臺北市政府捷運工程局路網圖，路線色取自臺北捷運路線資料服務（環狀線暫定）。河川：臺北市政府工務局水利工程處、經濟部水利署。綠地：臺北市政府工務局，新北市沒有公開範圍。車站柱：同一份 OD 資料的各站每小時進站＋出站（該月平日或假日平均），柱高依人數的平方根，全城視角不畫柱、放大或點一區才出現；環狀線的出站由新北捷運營運、不在資料裡，只算進站；凌晨停止營運時沒有柱、站珠熄燈。建築與樹是示意，不是真實建物：疏密依附近車站的平日全日進出站人數，整區高低隨這小時該區車站的進出人數起伏；山上、河上與公園不蓋房子。列車是示意，不是真實列車的位置：同一條線相鄰兩班的間隔依臺北捷運公司公告的各線每小時發車班距（區間的中點）換算，尖峰較密；營運時間外沒有列車，環狀線沒有班距資料不畫。雲只是裝飾。
-      </p>
+      {month && <SourceLine month={month} />}
     </div>
   );
 }

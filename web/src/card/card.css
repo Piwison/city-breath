@@ -170,6 +170,18 @@
 
 .card-body { display: grid; gap: 10px; min-width: 0; }
 .card-foot { display: grid; gap: 6px; padding-top: 2px; border-top: 1px solid var(--hud-line); }
+/* 卡片與圖層底部的一行來源（3.17）：「資料：2026 年 9 月・來源 ›」，按了打開關於的來源清單 */
+.source-line {
+  justify-self: start;
+  min-height: var(--tap);
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--hud-muted);
+  font-size: var(--text-2xs);
+  text-align: left;
+}
+.source-line span { color: var(--hud-accent); font-weight: 700; }
 .card-note { font-size: var(--text-2xs); line-height: 1.5; color: var(--hud-muted); }
 .card-sec { font-size: var(--text-xs); font-weight: 500; color: var(--hud-muted); }
 

@@ -1,7 +1,9 @@
 // 行政區卡（3.6；原型 renderDistrictCard 移植）：這一小時／整天、這區的人去哪與誰來這裡前 3（點了聚焦那條緞帶、
 // 鏡頭飛過去）、這區的車站與這個時段的進出人數（第一個是「這個時段最忙」，點了開車站小卡），卡內圖例寫明藍與橘紅的意思（走查 F5）。
 // 產品計畫 v2（3.21）：排名只列跨區，另一行「留在區內 N 人」（決定 12）；不用表示即時的字眼（決定 2、體驗原則 3）。
+// 3.17：卡底一行來源（SourceLine，打開關於）；站名像別區的站加一句官方界線的註（決定 15，data/about.ts boundaryNotes）。
 // 數字都由 views.ts／traits.ts 的純函式算：null 不排名、不當 0（AD-3），整天只加有公開人數的小時。
+import { boundaryNotes } from "../data/about";
 import { districtAnswer } from "../data/answer";
 import { formatCount, SUPPRESS_BELOW, UNDER } from "../data/format";
 import { whenLabel } from "../data/periods";
@@ -12,6 +14,7 @@ import { FlowLegend, type LegendLink } from "../scene/FlowLegend";
 import { closeCard, selectStation, setFocus, setRange, useView } from "../state/view";
 import { CardFrame } from "./CardFrame";
 import { ShareAction } from "../share/SharePanel";
+import { SourceLine } from "./SourceLine";
 
 // 人數一律經 data/format.ts（少於 10 人不寫數字，3.22）
 export const monthLabel = (month: string) => `${month.slice(0, 4)} 年 ${Number(month.slice(5))} 月`;
@@ -79,6 +82,8 @@ export function DistrictCard({ id, flows, districts, source, stations, legend }:
   const list = busiestStations(stations.stations, stations.byDistrict.get(id) ?? [], dayType, whole ? "day" : hour);
   const busiest = list.find((x) => x.volume.value !== null)?.index;
   const outKey = FLOW_KEYS.district;
+  // 決定 15（3.17）：站名像別區、但官方界線判在這一區的站（例：中山站在大同區），加一句註
+  const surprises = boundaryNotes(stations.stations, districts.districts).filter((n) => n.districtId === id);
   const answer = districtAnswer({
     name: d?.name ?? id,
     dayType,
@@ -97,7 +102,12 @@ export function DistrictCard({ id, flows, districts, source, stations, legend }:
       actions={<ShareAction target={() => ({ kicker: "行政區", title: d?.name ?? id, when, summary: answer })} />}
       onClose={closeCard}
       answer={answer}
-      footer={<FlowLegend source={source} stations={stations} link={legend} />}
+      footer={
+        <>
+          <FlowLegend source={source} stations={stations} link={legend} />
+          <SourceLine month={flows.month} />
+        </>
+      }
     >
       <div className="card-range" role="group" aria-label="範圍">
         <button type="button" aria-pressed={!whole} onClick={() => setRange("hour")}>
@@ -148,6 +158,11 @@ export function DistrictCard({ id, flows, districts, source, stations, legend }:
           );
         })}
       </div>
+      {surprises.length > 0 && (
+        <p className="card-note card-boundary">
+          車站屬於哪一區照官方界線判定：{surprises.map((n) => `${n.display}站`).join("、")}在{d?.name ?? id}，和站名給人的印象不同。
+        </p>
+      )}
       <p className="card-note">
         {monthLabel(flows.month)}
         {dayType === "weekday" ? "平日" : "假日"}平均。
