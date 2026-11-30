@@ -1,6 +1,7 @@
-// 8.7 搭乘畫面打磨（第一階段）：同一段路、同一個時刻，base（8.6 原樣）、a 細軌、b 月台各拍三個位置＋全景。
-// node compare.cjs <style> [outDir] [base]；先 `npx vite preview --port 4199`（main 的建置可另開一個 port 當 base 對照）。
-// style＝base|a|b（網址 ?ridestyle=）；檔名前綴用 --prefix=xxx 改（例：main 的建置拍成 main-*）。
+// 8.7 搭乘畫面打磨：同一段路、同一個時刻拍三個位置＋全景。
+// node compare.cjs <prefix> [outDir] [base]；先 `npx vite preview --port 4199`（main 的建置可另開一個 port 當對照）。
+// 第一階段用 `?ridestyle=base|a|b` 切換造型（base-*、a-*、b-*，已拿掉）；第二階段只剩定案的細軌，prefix 只是檔名前綴（final-*）。
+// --prefix=xxx 仍可覆寫檔名前綴。
 // 位置與 8.6 design/reviews/8.6-ride-bannan/ 的 02、09、03 相同：
 //   02＝首頁按「搭板南線」從頂埔出發（鏡頭飛下來 1.2 秒後走約 1.8 秒）；
 //   09＝台北車站停靠中（連結打開、暫停）按繼續，往善導寺走約 1.7 秒，17 點；
@@ -10,7 +11,7 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 const ARGS = process.argv.slice(2).filter((a) => !a.startsWith("--"));
-const STYLE = ARGS[0] || "a";
+const STYLE = ARGS[0] || "final";
 const OUT = ARGS[1] || __dirname;
 const BASE = ARGS[2] || "http://localhost:4199";
 const PREFIX = (process.argv.find((a) => a.startsWith("--prefix=")) || "").slice(9) || STYLE;
@@ -21,7 +22,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--proxy-bypass-list=<-loopback>"];
 const VIEW = { viewport: { width: 390, height: 844 }, hasTouch: true, deviceScaleFactor: 2 };
-const q = (s) => `${s}&ridestyle=${STYLE}`;
+const q = (s) => s;
 
 /** 假時鐘往前 n 格（每格 100 毫秒，各觸發一次 requestAnimationFrame），每格之間讓瀏覽器真的畫出來。 */
 async function frames(page, n) {
