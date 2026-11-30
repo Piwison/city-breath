@@ -81,7 +81,8 @@ describe("板南線搭乘路徑", () => {
     // 頂埔站離真實軌道在 STOP_NEAR 內（不是靠 approx 直線接上的）
     const dingpu = stations.find((s) => s.name === "頂埔")!;
     expect(distTo(segmentsOf(false), ...project(dingpu.lon, dingpu.lat))).toBeLessThanOrEqual(STOP_NEAR);
-    // 仍是 approx 補段的站（廣慈/奉天宮：路網圖缺段以直線補）不在路線上
+    // 只靠 approx 補段接上的站不在路線上（1.16 起板南線已沒有 approx 段：廣慈/奉天宮改歸信義線，不在 bl 裡）
+    expect(bl.some((s) => s.name === "廣慈/奉天宮")).toBe(false);
     const approxEnds = basemap.tracks.filter((t) => t.line === "BL" && t.approx).map((t) => t.coords.at(-1)!);
     for (const [lon, lat] of approxEnds) {
       const st = bl.find((s) => Math.abs(s.lon - lon) < 1e-4 && Math.abs(s.lat - lat) < 1e-4);
