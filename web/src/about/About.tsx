@@ -188,8 +188,10 @@ export function AboutView({ month, basemap, stations, districts, meta, section =
             <b>人數怎麼進位</b>：平均＝這個月同一種日子（平日或假日）的總人次 ÷ 天數，四捨五入到整數（剛好一半時取偶數）。行政區的數字是區內各站的總人次先加起來再除以天數，所以和各站的數字相加可能差幾人。
           </li>
           <li>
-            <b>沒有車站的區</b>：{cities}共 {cover.total} 區，其中 {cover.withStations} 區有捷運站。其他 {cover.without}{" "}
-            區沒有區塊、區名與人數，也點不到；落在底座範圍裡的只畫地形與河川。
+            <b>沒有車站的區</b>：
+            {cover.total
+              ? `${cities}共 ${cover.total} 區，其中 ${cover.withStations} 區有捷運站。其他 ${cover.without} 區沒有區塊、區名與人數，也點不到；落在底座範圍裡的只畫地形與河川。`
+              : "沒有捷運站的區沒有區塊、區名與人數，也點不到；落在底座範圍裡的只畫地形與河川。"}
           </li>
           <li>
             <b>支線班距</b>：{branches.length ? `${branches.join("、")}用各自公告的班距；` : ""}
