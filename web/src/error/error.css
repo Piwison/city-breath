@@ -1,0 +1,36 @@
+/* 整頁錯誤畫面（6.5）：和不支援 3D 的替代頁同一個底（白天的天色漸層）與玻璃卡；只用 tokens，沒有動畫。 */
+.error-page {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow: auto;
+  background: linear-gradient(180deg, var(--sky-top-day), var(--sky-horizon-day));
+}
+.error-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+  border-radius: var(--radius);
+}
+.error-box { display: grid; gap: 10px; }
+.error-brand { font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.08em; color: var(--hud-muted); }
+.error-title { font-size: var(--text-md); font-weight: 700; color: var(--hud-ink); }
+.error-body { font-size: var(--text-sm); line-height: 1.6; color: var(--hud-ink); }
+.error-retry {
+  justify-self: start;
+  min-height: var(--tap);
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--hud-accent);
+  color: var(--hud-on);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  touch-action: manipulation;
+}
+.error-retry:focus-visible { outline-color: var(--hud-ink); }
+.error-detail { font-size: var(--text-2xs); color: var(--hud-muted); overflow-wrap: anywhere; }

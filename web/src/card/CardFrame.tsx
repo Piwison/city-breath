@@ -30,6 +30,7 @@ import {
 } from "react";
 import type { DayType } from "../data/types";
 import { seek } from "../state/clock";
+import { FOCUS, handsFocus, rescueFocus, usingKeyboard } from "../state/focus";
 import { cardOpened, getView, setDayType, setPlaying, setSheet, useView, type SheetDetent } from "../state/view";
 import { DRAG_SLOP, peekOffset, reducedTarget, rubberband, sheetTarget, type SheetTarget } from "./sheet";
 import "./card.css";
@@ -139,8 +140,16 @@ export function CardFrame({ title, kicker, when, actions, back, timeRow = true, 
   const drag = useRef<Drag | null>(null);
   const swallowClick = useRef(false);
   // 打開就暫停（F1）；關掉不恢復播放
+  // 鍵盤（6.5）：打開卡片的按鈕常常跟著不見（搜尋面板收起、底座換成卡片），焦點掉了就接到卡片本身；
+  // 從行政區選單（data-hands-focus）打開的直接接走。關卡時焦點回到打開它的那個元素（還在的話），不然回底座。
   useEffect(() => {
     cardOpened();
+    const el = ref.current;
+    const from = document.activeElement;
+    const opener = from instanceof HTMLElement && from !== document.body && !el?.contains(from) ? from : null;
+    if (usingKeyboard() && handsFocus(from)) el?.focus({ preventScroll: true });
+    else rescueFocus(FOCUS.panel, () => ref.current);
+    return () => rescueFocus(FOCUS.opener, () => opener);
   }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -283,6 +292,7 @@ export function CardFrame({ title, kicker, when, actions, back, timeRow = true, 
       className="hud card"
       role="region"
       aria-labelledby={titleId}
+      tabIndex={-1}
       data-kind={kind}
       data-sheet={sheet}
       onPointerDown={onPointerDown}

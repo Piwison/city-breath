@@ -24,6 +24,8 @@ import { setService } from "../state/service";
 import { clearViewQuery, parseQuery, perfDebug, planLink, syncUrl, type ParsedQuery } from "../state/url";
 import { commuteReady, getView, restoreCommute, restoreSelection, setDayType, setMonth, setPlaying, useView, type ViewState } from "../state/view";
 import { useMeta } from "../data/useMeta";
+import { ErrorScreen } from "../error/ErrorScreen";
+import { FOCUS, rescueFocus } from "../state/focus";
 import { monthLabel } from "../card/DistrictCard";
 import { searchModel, type SearchModel } from "../data/stationSearch";
 import { FindStation } from "../find/FindStation";
@@ -32,6 +34,7 @@ import { Blocks } from "./Blocks";
 import { CameraRig, type CameraLink } from "./CameraRig";
 import { Clouds } from "./Clouds";
 import { Daylight, type FrameLight } from "./Daylight";
+import { DistrictKeys } from "./DistrictKeys";
 import { DistrictLabelLayer, DistrictLabelProjector, type LabelBoard, type LabelEls } from "./DistrictLabels";
 import { DistrictLift, type PressLink } from "./DistrictLift";
 import { ScaleProbe, type LegendLink } from "./FlowLegend";
@@ -286,6 +289,12 @@ function RideControls({ data, calm, onHome }: { data: Loaded; calm: boolean; onH
   const card = useView((s) => s.station !== null || commuteReady(s.commute));
   // 停靠時從車站卡打開的通勤面板（還在選起訖）蓋住下方：先收起控制，關掉面板就回來
   const picking = useView((s) => s.commute !== null && !commuteReady(s.commute));
+  const first = useRef<HTMLButtonElement>(null);
+  const shown = !!ride && !picking && !ride.left;
+  // 鍵盤（6.5）：按「搭板南線」後底座收起、焦點掉了，就接到「暫停」
+  useEffect(() => {
+    if (shown) rescueFocus(FOCUS.panel, () => first.current);
+  }, [shown]);
   if (!ride || picking) return null;
   const i = data.stations.byId.get(ride.station);
   const name = i === undefined ? "" : data.stations.stations[i].display;
@@ -294,7 +303,7 @@ function RideControls({ data, calm, onHome }: { data: Loaded; calm: boolean; onH
   if (ride.left) return <RideEnd line={line} station={name} docked={ride.docked} onHome={onHome} />;
   return (
     <div className="ride-controls" role="group" aria-label="搭乘板南線" data-card={card || undefined}>
-      <button type="button" className="hud ride-btn" onClick={() => toggleRide(calm)}>
+      <button ref={first} type="button" className="hud ride-btn" onClick={() => toggleRide(calm)}>
         {ride.playing ? (
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M5 3v10M11 3v10" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
@@ -515,12 +524,9 @@ export default function ScenePage() {
     return () => setService(null);
   }, [data]);
 
-  // 資料載入失敗：收起品牌載入畫面，露出錯誤訊息（整頁錯誤畫面在 6.5；不支援 WebGL 由 SceneFallback 收）
-  useEffect(() => {
-    if (error) bootDone();
-  }, [error]);
-
   if (!webgl) return <SceneFallback />;
+  // 資料載入失敗或斷線（6.5）：整頁錯誤畫面＋「再試一次」（收起品牌載入畫面也在裡面）；不支援 WebGL 由 SceneFallback 收
+  if (error) return <ErrorScreen detail={error} />;
 
   return (
     <main ref={main} className="scene-page">
@@ -574,11 +580,6 @@ export default function ScenePage() {
           <PerfPanel />
         </Suspense>
       )}
-      {error && (
-        <p className="scene-status" role="alert">
-          資料載入失敗：{error}
-        </p>
-      )}
       <div ref={top} className="scene-top">
         {/* 3.24 起上方不放按鈕（都收進底座的「⋯更多」）；只剩打開的連結有問題時的說明 */}
         {notice && <LinkNotice text={notice} onClose={() => setNotice(null)} />}
@@ -601,6 +602,8 @@ export default function ScenePage() {
           <About month={data.month} basemap={data.aboutBasemap} stations={data.stations.stations} districts={data.districts.districts} />
         )}
       </div>
+      {/* 鍵盤選行政區（6.5）：Tab 順序在底座之後，Tab 到才出現；搭乘中、搜尋與關於蓋著時不出 */}
+      {data && !riding && !searching && !aboutOpen && <DistrictKeys districts={data.view.districts} />}
       {data && riding && (
         <RideControls
           data={data}

@@ -1,7 +1,7 @@
 // 「找你的站」的搜尋清單（4.1，決定 15）：可打字（顯示名、正規站名、「/」的每一段都找得到）、依路線分組、站序照路線、
 // 轉乘站在每條線下都出現；最近用過的 5 站在最上面（state/progress.ts，AD-22）。主按鈕的搜尋、通勤的起站與迄站共用這一份，
 // 不支援 3D 的替代頁也是。挑到的站記成「最近用過」；挑迄站時，出站未入檔（環狀線）的站不選，改顯示說明（走查 A7）。
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { filterGroups, recentIn, type SearchModel, type SearchStation } from "../data/stationSearch";
 import { lineToken } from "../data/views";
 import { rememberStation, useRecentStations } from "../state/progress";
@@ -26,6 +26,24 @@ function Dots({ s }: { s: SearchStation }) {
       ))}
     </span>
   );
+}
+
+/**
+ * 清單裡的 ↑↓（6.5，只用鍵盤也挑得到站）：在輸入框按 ↓ 到第一站；在站上按 ↓↑ 到下一站、上一站（跨路線分組），
+ * 第一站再按 ↑ 回到輸入框。回傳要移到的元素，沒有就是 null（交給瀏覽器）。
+ */
+export function arrowTarget(
+  key: string,
+  active: Element | null,
+  input: HTMLInputElement | null,
+  items: readonly HTMLElement[],
+): HTMLElement | null {
+  if (key !== "ArrowDown" && key !== "ArrowUp") return null;
+  if (active === input) return key === "ArrowDown" ? (items[0] ?? null) : null;
+  const i = items.indexOf(active as HTMLElement);
+  if (i < 0) return null;
+  if (key === "ArrowDown") return items[i + 1] ?? null;
+  return i === 0 ? input : items[i - 1];
 }
 
 export function StationSearch({
@@ -68,6 +86,16 @@ export function StationSearch({
     onPick(s.id);
   };
   const first = recent[0] ?? groups[0]?.stations[0];
+  const list = useRef<HTMLDivElement>(null);
+  const onArrows = (e: KeyboardEvent<HTMLDivElement>) => {
+    const items = [...(list.current?.querySelectorAll<HTMLElement>(".find-item") ?? [])];
+    const to = arrowTarget(e.key, document.activeElement, input.current, items);
+    if (!to) return;
+    e.preventDefault();
+    to.focus();
+    // 換到的那一站捲進畫面（輸入框在面板頂端，不必捲）
+    if (to !== input.current) to.scrollIntoView({ block: "nearest" });
+  };
 
   const item = (i: number, key: string) => {
     const s = model.stations[i];
@@ -84,7 +112,7 @@ export function StationSearch({
   };
 
   return (
-    <div className="find-search">
+    <div className="find-search" onKeyDown={onArrows}>
       <div className="find-input">
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
@@ -119,7 +147,7 @@ export function StationSearch({
           「{refused}」是環狀線的站：{RING_NOTE}
         </p>
       )}
-      <div id={listId} className="find-list">
+      <div ref={list} id={listId} className="find-list">
         {recent.length > 0 && (
           <section aria-label="最近用過">
             <h3 className="find-head">最近用過</h3>

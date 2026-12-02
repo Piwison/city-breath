@@ -14,6 +14,7 @@ import { loadBasemap, loadDistricts, loadMeta, loadMonths, loadStations } from "
 import { searchModel, type SearchModel } from "../data/stationSearch";
 import type { DistrictsFile, Station } from "../data/types";
 import { useMeta } from "../data/useMeta";
+import { ErrorScreen } from "../error/ErrorScreen";
 import { pickHour } from "../state/clock";
 import { parseQuery, planLink } from "../state/url";
 import {
@@ -163,7 +164,8 @@ export function FallbackFind() {
   useEffect(() => {
     if (!commute) openCommute(null);
   }, [commute]);
-  if (error) return <p role="alert">資料載入失敗：{error}</p>;
+  // 資料載不到（6.5）：替代頁維持原本的靜態說明，這裡放錯誤畫面同一段說明與「再試一次」
+  if (error) return <ErrorScreen inline detail={error} />;
   if (!data) return <p className="commute-status">載入車站中…</p>;
   return (
     <div className="find-inline">
