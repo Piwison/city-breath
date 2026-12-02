@@ -17,7 +17,16 @@ from .district_flows import district_profiles, district_raw, inbound_raw, total_
 from .schedules import link as link_schedules
 from .districts import DistrictResult
 from .stations import Station
-from .suppress import Suppressed, district_groups, inbound_groups, new_in_v3, od_groups, venue_origin_groups
+from .suppress import (
+    Suppressed,
+    district_groups,
+    hide_priority,
+    inbound_groups,
+    od_groups,
+    venue_day_floor,
+    venue_day_groups,
+    venue_month_groups,
+)
 from .suppress import apply as apply_suppression
 
 SOURCE = {
@@ -54,13 +63,15 @@ def suppress_od(
     service_hours: list[int],
     district_cells: DistrictCells | None = None,
     published_allday: Iterable[tuple] = (),
+    venue_cells: VenueCells | None = None,
 ) -> Suppressed:
-    """把起站×迄站×日型×小時的平均（與全日格、行政區格、來源區格）經 suppress.py 隱藏。
+    """把起站×迄站×日型×小時的平均（與全日格、行政區格、來源區格、逐日場館來源區格）經 suppress.py 隱藏。
 
     回傳 ``Suppressed``；od 格的鍵是 ``(oi, di, t, h)``，全日格 ``("A", oi, di, t)``（``allday_raw``，
-    只放要公開的配對），行政區格 ``("D", fi, ti, t, h)``，來源區格 ``("I", fi, di, t, h)``。
-    這幾種格子彼此有共同的組（見 ``suppress.od_groups``、``district_groups``、``inbound_groups``），
-    所以一定要在同一次 ``apply`` 一起處理。
+    只放要公開的配對），行政區格 ``("D", fi, ti, t, h)``，來源區格 ``("I", fi, di, t, h)``，逐日場館來源區格
+    ``("V", 日期, 場館站, fi, h)``（``venue_cells``，要和 ``district_cells`` 一起給）。
+    這幾種格子彼此有共同的組（見 ``suppress.od_groups``、``district_groups``、``inbound_groups``、
+    ``venue_month_groups``、``venue_day_groups``），所以一定要在同一次 ``apply`` 一起處理。
     """
     index = {s.name: i for i, s in enumerate(stations)}
     origins = sorted(index[name] for name in od)
@@ -79,6 +90,7 @@ def suppress_od(
         raise ValueError("全日格只能是有分片的起站到出站有紀錄的迄站")
     raw.update(allday_raw)
     groups = od_groups(origins, recorded, pairs, service_hours)
+    floor: list[tuple] = []
     if district_cells is not None:
         args = (len(district_cells.index), district_cells.dest, origins, recorded,
                 district_cells.station_district, service_hours)
@@ -86,7 +98,17 @@ def suppress_od(
         raw.update(district_cells.inbound)
         groups += district_groups(*args)
         groups += inbound_groups(*args)
-    return apply_suppression(raw, groups, prefer=new_in_v3(published_allday))
+        if venue_cells is not None:
+            raw.update(venue_cells.raw)
+            n = len(district_cells.index)
+            groups += venue_month_groups(venue_cells.days, venue_cells.open_hours, venue_cells.stations, n,
+                                         service_hours)
+            groups += venue_day_groups(venue_cells.open_hours, venue_cells.stations, n)
+            # 1.10–1.16 的逐日檔每天單獨隱藏時藏過的格照樣藏：不新公開舊版藏過的格（AD-3）
+            floor = venue_day_floor(venue_cells.raw, venue_cells.open_hours, venue_cells.stations, n)
+    elif venue_cells is not None:
+        raise ValueError("逐日場館來源區格要和來源區格（district_cells）一起隱藏")
+    return apply_suppression(raw, groups, prefer=hide_priority(published_allday), keep_hidden=floor)
 
 
 def districts_json(rows: list[dict], agg: MonthAggregate, stations: list[Station], codes: dict[str, str]) -> list[dict]:
@@ -127,8 +149,89 @@ class DistrictCells:
         return cls(index, dest, raw, [pos[codes[s.name]] for s in stations], inbound, sums)
 
 
-def district_flows_json(month: str, cells: DistrictCells, values: dict, service_hours: list[int]) -> dict:
-    """``weekday[h][起區][迄區]``：平均人次或 ``None``；停止營運的小時整格 ``None``。"""
+@dataclass
+class VenueCells:
+    """逐日檔場館站的「來源區 × 小時」到站人次（1.10），1.17 起與月檔一起經 suppress.py。"""
+
+    stations: list[int]  # 場館站索引，依索引排序
+    days: list[tuple[str, str]]  # (ISO 日期, 日型)，依日期
+    open_hours: dict[str, list[int]]  # ISO 日期 → 當日全市有人次的小時（AD-5）
+    raw: dict  # ("V", 日期, 場館站, 區索引, 小時) → 人次（整數）；沒人是 None
+
+    @classmethod
+    def build(
+        cls,
+        agg: MonthAggregate,
+        stations: list[Station],
+        codes: dict[str, str],
+        venue_stations: dict[int, list[str]],
+        district_index: list[str],
+    ) -> VenueCells:
+        """來源區由起站所屬區加總（AD-9，區索引同 district-flows）；檢查各來源區之和等於當日公開的出站量。"""
+        for vi in venue_stations:
+            if not stations[vi].exits_recorded:
+                raise ValueError(f"場館站 {stations[vi].name} 的出站不在資料中，無法輸出來源行政區")
+        index = {s.name: i for i, s in enumerate(stations)}
+        pos = {code: i for i, code in enumerate(district_index)}
+        of = [pos[codes[s.name]] for s in stations]
+        venues = sorted(venue_stations)
+        city: dict = defaultdict(lambda: [0] * 24)
+        exits: dict[tuple, int] = defaultdict(int)  # (日期, 場館站, h) → 當日出站
+        for d, name, h, ent, ext in agg.daily_hourly:
+            city[d][h] += int(ent)
+            if index[name] in venue_stations:
+                exits[(d, index[name], h)] += int(ext)
+        arrivals: dict[tuple, int] = defaultdict(int)  # (日期, 場館站, 區索引, h) → 人次
+        for d, o, dest, h, cnt in agg.daily_arrivals:
+            vi = index[dest]
+            if vi in venue_stations:
+                arrivals[(d, vi, of[index[o]], h)] += int(cnt)
+        days = [(d.isoformat(), t) for d, t in agg.days]
+        open_hours = {d.isoformat(): [h for h in HOURS if city[d][h] > 0] for d, _ in agg.days}
+        raw: dict = {}
+        for d, _ in agg.days:
+            iso = d.isoformat()
+            for vi in venues:
+                for h in open_hours[iso]:
+                    total = 0
+                    for fi in range(len(district_index)):
+                        n = arrivals.get((d, vi, fi, h))
+                        raw[("V", iso, vi, fi, h)] = n
+                        total += n or 0
+                    if total != exits.get((d, vi, h), 0):  # 組定義的前提：各來源區之和＝公開的出站量
+                        raise RuntimeError(f"{iso} {stations[vi].name} {h} 點：來源區合計 {total} ≠ 出站 {exits.get((d, vi, h), 0)}")
+        return cls(venues, days, open_hours, raw)
+
+
+def withheld_paths(hidden: Iterable[tuple]) -> dict[tuple, list[list]]:
+    """次要隱藏的鍵 → 各檔的 ``withheld``（為了防反推而一併隱藏、本身不一定少於 10 人的格；1.17，M1）。
+
+    回傳 ``{歸屬: [索引路徑, …]}``，路徑照 JSON 陣列的取用順序、排序過：
+    od ``("od", 起站, t)`` → ``[h, 迄站]``；district-flows ``("D", t)`` → ``[h, 起區, 迄區]``；
+    inbound ``("I", 迄站, t)`` → ``[h, 區]``；逐日場館 ``("V", 日期, 場館站)`` → ``[區索引, h]``（寫檔時換成 origins 的位置）。
+    全日格（``"A"``）被藏就不列在清單裡（M2），不需要標。
+    """
+    out: dict[tuple, list[list]] = defaultdict(list)
+    for k in hidden:
+        if k[0] == "D":
+            _, fi, ti, t, h = k
+            out[("D", t)].append([h, fi, ti])
+        elif k[0] == "I":
+            _, fi, di, t, h = k
+            out[("I", di, t)].append([h, fi])
+        elif k[0] == "V":
+            _, d, vi, fi, h = k
+            out[("V", d, vi)].append([fi, h])
+        elif k[0] != "A":
+            oi, di, t, h = k
+            out[("od", oi, t)].append([h, di])
+    return {key: sorted(paths) for key, paths in out.items()}
+
+
+def district_flows_json(
+    month: str, cells: DistrictCells, values: dict, service_hours: list[int], withheld: dict | None = None
+) -> dict:
+    """``weekday[h][起區][迄區]``：平均人次或 ``None``；停止營運的小時整格 ``None``；``withheld`` 見 ``withheld_paths``。"""
     n = len(cells.index)
     out = {"v": CONTRACT_VERSION, "month": month, "districts": cells.index}
     for t in DAY_TYPES:
@@ -136,6 +239,7 @@ def district_flows_json(month: str, cells: DistrictCells, values: dict, service_
             [[values.get(("D", fi, ti, t, h)) for ti in range(n)] for fi in range(n)] if h in service_hours else None
             for h in HOURS
         ]
+    out["withheld"] = {t: (withheld or {}).get(("D", t), []) for t in DAY_TYPES}
     return out
 
 
@@ -154,13 +258,16 @@ def inbound_json(
     values: dict,
     service_hours: list[int],
     origins: list[int],
+    withheld: dict | None = None,
 ) -> dict:
     """一個迄站的 inbound 分片。所有數字取自 suppress.py 的結果 ``values``，不另外判斷門檻。
 
     - ``top[h]``：該小時隱藏後仍公開的 od 格中最大的 5 個起站（不含同站進出），值與 od 分片相同；
       只從公開格挑，所以排名不帶 od 分片以外的資訊。同值依站索引。
     - ``districts[h][i]``：從 ``cells.index[i]`` 這區的車站在 h 點進站、在此站出站的平均（含同站進出）。
-    - ``allDay``：全日總人次前 10 的起站，值是全日格（與起站側的 topDestinations 同一格）。
+    - ``allDay``：全日總人次前 10 的起站中，全日格公開的那些（與起站側的 topDestinations 同一格）；
+      被隱藏的不列、不佔名次（1.17，M2），所以可能少於 10 筆。
+    - ``withheld``：``districts`` 中次要隱藏的格 ``[h, 區]``（畫面寫「不公開」）。
     停止營運的小時（AD-5）整格 ``None``。
     """
     di = index[s.name]
@@ -176,12 +283,12 @@ def inbound_json(
             shown.sort(key=lambda x: (-x[0], x[1]))
             tops.append([{"station": oi, "avg": v} for v, oi in shown[:TOP_ORIGINS_HOURLY]])
             by_district.append([values[("I", fi, di, t, h)] for fi in range(len(cells.index))])
+        allday = ((index[o], values[("A", index[o], di, t)]) for _, o in top_origins[(s.name, t)])
         body[t] = {
             "top": tops,
             "districts": by_district,
-            "allDay": [
-                {"station": index[o], "avg": values[("A", index[o], di, t)]} for _, o in top_origins[(s.name, t)]
-            ],
+            "allDay": [{"station": oi, "avg": v} for oi, v in allday if v is not None],  # null 不列、不佔名次（M2）
+            "withheld": (withheld or {}).get(("I", di, t), []),
         }
     return body
 
@@ -192,7 +299,10 @@ def export_month(
     out_root: Path,
     districts: DistrictResult,
     sources: list[dict] | None = None,
+    venue_stations: dict[int, list[str]] | None = None,
 ) -> dict:
+    """寫出月份資料夾（逐日檔除外）。``venue_stations``（venues.resolve_venues 的結果）給了，逐日場館來源區格就和
+    月檔一起經 suppress.py（1.17）；回傳的 ``suppressed`` 交給 ``export_daily`` 寫逐日檔。"""
     out = out_root / agg.month
     index = {s.name: i for i, s in enumerate(stations)}
     by_name = {s.name: s for s in stations}
@@ -252,8 +362,15 @@ def export_month(
     published_allday = [
         ("A", index[name], index[d], t) for (name, t), ranked in top_dests.items() for _, d in ranked[:V2_TOP_DESTINATIONS]
     ]
-    suppression = suppress_od(od, stations, allday_raw, agg.service_hours, district_cells, published_allday)
+    venue_cells = (
+        VenueCells.build(agg, stations, districts.station_codes, venue_stations, district_cells.index)
+        if venue_stations
+        else None
+    )
+    suppression = suppress_od(od, stations, allday_raw, agg.service_hours, district_cells, published_allday,
+                              venue_cells)
     od_values = suppression.values
+    withheld = withheld_paths(suppression.secondary_hidden)
 
     sizes: dict[str, int] = {}
 
@@ -277,12 +394,14 @@ def export_month(
             shard[t + "Departures"] = [
                 round(sum(v for v in row if v)) if h in agg.service_hours else None for h, row in enumerate(by_type[t])
             ]
+        # 次要隱藏的格（畫面寫「不公開」，1.17）：[h, 迄站]
+        shard["withheld"] = {t: withheld.get(("od", oi, t), []) for t in DAY_TYPES}
         sizes[f"od/{s.id}.json"] = _write(out / "od" / f"{s.id}.json", shard)
 
     # district-flows.json：行政區×行政區×小時×日型（數字與 od 分片一起經 suppress.py）
     sizes["district-flows.json"] = _write(
         out / "district-flows.json",
-        district_flows_json(agg.month, district_cells, od_values, agg.service_hours),
+        district_flows_json(agg.month, district_cells, od_values, agg.service_hours, withheld),
     )
 
     # inbound/{id}.json：打開車站卡的「誰來」才載入（1.13，AD-6、AD-10）；環狀線站沒有出站紀錄，不產生
@@ -295,15 +414,20 @@ def export_month(
         if not s.exits_recorded:
             continue
         shard = inbound_json(agg.month, s, index, top_origins, district_cells, od_values, agg.service_hours,
-                             origin_indices)
+                             origin_indices, withheld)
         sizes[f"inbound/{s.id}.json"] = _write(inbound_dir / f"{s.id}.json", shard)
 
     # stations.json：主畫面與車站個性卡
     st_out = []
     for s in stations:
         p = profiles[s.name]
+        # 全日前 10：只列全日格公開的目的地，被隱藏的不列、不佔名次（1.17，M2）
         tops = {
-            t: [{"station": index[d], "avg": od_values[("A", index[s.name], index[d], t)]} for _, d in top_dests[(s.name, t)]]
+            t: [
+                {"station": index[d], "avg": v}
+                for _, d in top_dests[(s.name, t)]
+                if (v := od_values[("A", index[s.name], index[d], t)]) is not None
+            ]
             for t in DAY_TYPES
         }
         type_id = clusters.assignment.get(s.name)
@@ -355,8 +479,10 @@ def export_month(
         "notes": [
             "環狀線（新北捷運營運）車站只出現在進站欄位，出站人次未計入本資料。",
             "起訖人次為進出站配對，不是實際乘車路徑。",
-            f"起訖平均人次少於 {SUPPRESS_BELOW} 一律不顯示數字。",
-            "若某組起訖只有一格不顯示、可由公開的總量減出，同組最小的一格也會一併不顯示。",
+            f"起訖平均人次少於 {SUPPRESS_BELOW} 一律不顯示數字，畫面寫「少於 {SUPPRESS_BELOW} 人」。",
+            "若某一格能用公開的總量減出來，同一組再多藏一格（優先藏這一版才新增的格與逐日檔的場館來源區格），"
+            f"畫面寫「不公開」：這種格的人數不一定少於 {SUPPRESS_BELOW}，各檔的 withheld 列出它們。",
+            "全日最常去、最常來的前 10 站只列公開人數的起訖，不顯示數字的不列、不佔名次。",
             "車站所屬行政區依國土測繪中心界線與車站出口平均座標判定，位在區界上的車站可能與一般認知不同。",
             "行政區起訖的平均是區內各站總人次先加總再除以天數；抵達環狀線車站的人次不在資料中，"
             "區內有環狀線車站的行政區，「誰來」會偏少。",
@@ -374,12 +500,14 @@ def export_month(
         "meta": meta,
         "clusters": clusters,
         "suppression": suppression_summary(suppression),
+        "suppressed": suppression,
+        "venueCells": venue_cells,
     }
 
 
 # ── daily/{YYYY-MM-DD}.json（1.10；AD-3、AD-5、AD-6、AD-10、AD-13、AD-15）──────────
 # 每天一檔，進入某一天才載入。站層級總量（每站每小時進、出）不受 < 10 限制；場館站的
-# 「來源行政區 × 小時」到站人次是起訖數字，經 suppress.py（venue_origin_groups）隱藏。
+# 「來源行政區 × 小時」到站人次是起訖數字，1.17 起與月檔在同一次 suppress.py 隱藏（export_month）。
 
 
 def export_daily(
@@ -388,86 +516,69 @@ def export_daily(
     districts: DistrictResult,
     venue_stations: dict[int, list[str]],
     out_root: Path,
+    month_result: dict,
 ) -> dict:
-    """寫出 ``{month}/daily/{date}.json``；``venue_stations`` 是 venues.resolve_venues 的結果。
+    """寫出 ``{month}/daily/{date}.json``；``month_result`` 是同一份輸入、同一組 ``venue_stations`` 的
+    ``export_month`` 回傳值（場館來源區格的隱藏結果在裡面）。
 
     回傳 ``{"sizes": {相對路徑: bytes}, "suppression": {...}}``。
     """
+    cells: VenueCells | None = month_result.get("venueCells")
+    sup: Suppressed = month_result["suppressed"]
+    if venue_stations and (cells is None or cells.stations != sorted(venue_stations)):
+        raise ValueError("逐日檔的場館站要和 export_month 用同一組 venue_stations")
     out = out_root / agg.month / "daily"
     if out.is_dir():  # 整個資料夾重產，不留舊檔
         for old in out.glob("*.json"):
             old.unlink()
     n = len(stations)
     index = {s.name: i for i, s in enumerate(stations)}
-    code_of = [districts.station_codes[s.name] for s in stations]  # AD-9：區只來自 districts.py
-    origin_districts = sorted(set(code_of))
-    for vi in venue_stations:
-        if not stations[vi].exits_recorded:
-            raise ValueError(f"場館站 {stations[vi].name} 的出站不在資料中，無法輸出來源行政區")
+    codes = sorted({districts.station_codes[s.name] for s in stations})  # 區索引同 district-flows（AD-9）
 
     entries = {d: [[0] * 24 for _ in range(n)] for d, _ in agg.days}
     exits = {d: [[0] * 24 for _ in range(n)] for d, _ in agg.days}
-    city = {d: [0] * 24 for d, _ in agg.days}
     for d, name, h, ent, ext in agg.daily_hourly:
         i = index[name]
         entries[d][i][h] = int(ent)
         exits[d][i][h] = int(ext)
-        city[d][h] += int(ent)
 
-    arrivals: dict[tuple, int] = defaultdict(int)  # (date, 場館站, 來源區, h) → 人次
-    for d, o, dest, h, cnt in agg.daily_arrivals:
-        vi = index[dest]
-        if vi in venue_stations:
-            arrivals[(d, vi, code_of[index[o]], h)] += int(cnt)
-
+    withheld = withheld_paths(sup.secondary_hidden)
     sizes: dict[str, int] = {}
-    stats = {"cells": 0, "primary": 0, "secondary": 0}
     for d, day_type in agg.days:
-        open_hours = [h for h in HOURS if city[d][h] > 0]  # 當日全市沒有人次的小時＝停止營運（AD-5）
-        closed = [h for h in HOURS if h not in open_hours]
+        iso = d.isoformat()
+        open_hours = cells.open_hours[iso] if cells else [h for h in HOURS if any(r[h] for r in entries[d])]
+        closed = [h for h in HOURS if h not in open_hours]  # 當日全市沒有人次的小時＝停止營運（AD-5）
         ent_out, ext_out = entries[d], exits[d]
         for i in range(n):
             for h in closed:
                 ent_out[i][h] = None
                 ext_out[i][h] = None
 
-        raw = {
-            (vi, dc, h): arrivals.get((d, vi, dc, h))
-            for vi in venue_stations
-            for dc in origin_districts
-            for h in open_hours
-        }
-        for vi in venue_stations:  # 各來源區之和必須等於公開的出站量，否則組定義不成立
-            for h in open_hours:
-                total = sum(raw[(vi, dc, h)] or 0 for dc in origin_districts)
-                if total != ext_out[vi][h]:
-                    raise RuntimeError(f"{d} {stations[vi].name} {h} 點：來源區合計 {total} ≠ 出站 {ext_out[vi][h]}")
-        sup = apply_suppression(raw, venue_origin_groups(list(venue_stations), origin_districts, open_hours))
-        stats["cells"] += len(raw)
-        stats["primary"] += sup.primary_hidden
-        stats["secondary"] += len(sup.secondary_hidden)
-
         venues_out = []
-        for vi, ids in venue_stations.items():
-            origins, rows = [], []
-            for dc in origin_districts:
-                row = [sup.values[(vi, dc, h)] if h in open_hours else None for h in HOURS]
-                if any(v is not None for v in row):  # 整天都不公開的區不列出（等同全為 null）
-                    origins.append(dc)
+        for vi, ids in sorted(venue_stations.items()):
+            hidden = {(fi, h) for fi, h in withheld.get(("V", iso, vi), [])}
+            origins, rows, marks = [], [], []
+            for fi, code in enumerate(codes):
+                row = [sup.values[("V", iso, vi, fi, h)] if h in open_hours else None for h in HOURS]
+                mine = sorted(h for f, h in hidden if f == fi)
+                # 整天沒有公開也沒有「不公開」格的區不列出（等同全為 null、都是少於 10 人）
+                if any(v is not None for v in row) or mine:
+                    marks += [[len(origins), h] for h in mine]
+                    origins.append(code)
                     rows.append(row)
-            venues_out.append({"station": vi, "venueIds": ids, "origins": origins, "arrivals": rows})
+            venues_out.append({"station": vi, "venueIds": ids, "origins": origins, "arrivals": rows, "withheld": marks})
 
         body = {
             "v": CONTRACT_VERSION,
             "month": agg.month,
-            "date": d.isoformat(),
+            "date": iso,
             "dayType": day_type,
             "entries": ent_out,
             "exits": [row if s.exits_recorded else None for s, row in zip(stations, ext_out)],
             "venues": venues_out,
         }
-        sizes[f"daily/{d.isoformat()}.json"] = _write(out / f"{d.isoformat()}.json", body)
-    return {"sizes": sizes, "suppression": stats}
+        sizes[f"daily/{iso}.json"] = _write(out / f"{iso}.json", body)
+    return {"sizes": sizes, "suppression": month_result["suppression"]["venue"]}
 
 
 # ── events.json（7.1；AD-2、AD-4、AD-10、AD-13、AD-14）──────────────────────────
@@ -495,9 +606,9 @@ def export_events(
 
 
 def suppression_summary(suppression: Suppressed) -> dict[str, dict[str, int]]:
-    """build 摘要：od 格、全日格、行政區格、來源區格各自的格數、主要隱藏、次要隱藏。"""
-    kinds = {"A": "allday", "D": "district", "I": "inbound"}
-    out = {kind: {"cells": 0, "primary": 0, "secondary": 0} for kind in ("od", "allday", "district", "inbound")}
+    """build 摘要：od 格、全日格、行政區格、來源區格、逐日場館來源區格各自的格數、主要隱藏、次要隱藏。"""
+    kinds = {"A": "allday", "D": "district", "I": "inbound", "V": "venue"}
+    out = {kind: {"cells": 0, "primary": 0, "secondary": 0} for kind in ("od", "allday", "district", "inbound", "venue")}
     kind = lambda k: kinds.get(k[0], "od")  # noqa: E731
     for k in suppression.values:
         out[kind(k)]["cells"] += 1

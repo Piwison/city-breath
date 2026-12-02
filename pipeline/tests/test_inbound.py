@@ -137,8 +137,8 @@ def test_inbound_shard_shape_and_values(tmp_path, monkeypatch):
 
 def test_allday_top_lists_use_suppressed_cells(tmp_path, monkeypatch):
     _, m = _build(tmp_path, monkeypatch, CLEAN)
-    # 假日 A1→B1 只有 4 人：前 10 照樣列出名次，但 avg 為 null（AD-3）
-    assert m.stations[0]["topDestinations"]["holiday"] == [{"station": 4, "avg": 50}, {"station": 2, "avg": None}]
+    # 假日 A1→B1 只有 4 人：全日格少於 10 → 不列、不佔名次（1.17，6.5 審查 M2）
+    assert m.stations[0]["topDestinations"]["holiday"] == [{"station": 4, "avg": 50}]
     allday = m.inbound[4]["weekday"]["allDay"]
     # 全日：B1 80、A1 70、A2 45、R 30（不含同站進出）
     assert [(a["station"], a["avg"]) for a in allday] == [(2, 80), (0, 70), (1, 45), (3, 30)]
@@ -152,6 +152,15 @@ def test_small_cell_cascades_and_every_group_stays_protected(tmp_path, monkeypat
     wk = m.inbound[4]["weekday"]
     assert m.od[3]["weekday"][9][4] is None  # R→V 5 人
     assert result["suppression"]["od"]["secondary"] > 0
+    # 次要隱藏的格（為了防反推而藏、本身 ≥ 10）列在 withheld，少於 10 人的格不列（1.17，M1）
+    sup = result["suppressed"]
+    assert [9, 4] not in m.od[3]["withheld"]["weekday"]
+    marked = sum(len(j["withheld"][t]) for j in m.od.values() for t in ("weekday", "holiday"))
+    marked += sum(len(j[t]["withheld"]) for j in m.inbound.values() for t in ("weekday", "holiday"))
+    marked += sum(len(m.flows["withheld"][t]) for t in ("weekday", "holiday"))
+    assert marked == sum(k[0] != "A" for k in sup.secondary_hidden) > 0
+    for o, j in m.od.items():
+        assert all(j[t][h][d] is None for t in ("weekday", "holiday") for h, d in j["withheld"][t])
     # 前 5 只從仍公開的格挑，值與 od 分片相同
     assert all(x["avg"] is not None and m.od[x["station"]]["weekday"][9][4] == x["avg"] for x in wk["top"][9])
     assert 3 not in [x["station"] for x in wk["top"][9]]
@@ -221,12 +230,18 @@ def test_committed_inbound_shape(month):
                 # 起站格與 od 分片是同一批格子（AD-10）
                 assert all(od[x["station"]][t][h][d] == x["avg"] for x in b["top"][h])
                 assert all(v is None or v >= SUPPRESS_BELOW for v in b["districts"][h])
-            assert all(a["avg"] is None or a["avg"] >= SUPPRESS_BELOW for a in b["allDay"])
+            # 全日前 10：只列公開的格，null 不列、不佔名次（1.17，M2），所以照人數由多到少
+            assert all(a["avg"] is not None and a["avg"] >= SUPPRESS_BELOW for a in b["allDay"])
+            assert [a["avg"] for a in b["allDay"]] == sorted((a["avg"] for a in b["allDay"]), reverse=True)
             assert all(a["station"] != d for a in b["allDay"])
+            # withheld：次要隱藏的來源區格 [h, 區]，只標 null 格、照順序不重複
+            assert b["withheld"] == sorted(b["withheld"]) and len({tuple(x) for x in b["withheld"]}) == len(b["withheld"])
+            assert all(b["districts"][h][i] is None for h, i in b["withheld"])
     for s in stations:
         for t in ("weekday", "holiday"):
             tops = s["topDestinations"][t]
-            assert len(tops) <= 10 and all(x["avg"] is None or x["avg"] >= SUPPRESS_BELOW for x in tops)
+            assert len(tops) <= 10 and all(x["avg"] is not None and x["avg"] >= SUPPRESS_BELOW for x in tops)
+            assert [x["avg"] for x in tops] == sorted((x["avg"] for x in tops), reverse=True)
 
 
 @pytest.mark.parametrize("month", MONTHS)
