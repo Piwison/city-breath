@@ -68,10 +68,11 @@ R5 (parent R29、R28): 上線品質：冒煙測試在 CI 必過、整頁錯誤�
 - Decision: 2026-11-14 replan（產品計畫 v2）：本 epic 改成「過了兩道關卡才上線」。6.2 加計數骨架與六個事件（原屬 4.4）、品牌載入畫面（原屬 3.11）、資料與場景平行載入，實測移到新的 6.4。新增 6.4 真機實測（hitl，`?debug=perf` 面板、測試步驟、兩支手機的紀錄，關卡 1）、6.5 上線品質（web/e2e/ 冒煙測試進 CI 並統一截圖、整頁錯誤畫面、鍵盤、三塊獨立審查、LICENSE 與來源清單）、6.6 真人測試（hitl，關卡 2）。6.3 改等 6.5、6.6（不再等首頁、通勤卡、活動日三個 epic 全部完成）。epic 在建置順序裡移到 epic-commute-card 之後、epic-event-days 之前。
 - Decision: 2026-11-14 6.2 不改 after：仍只等 3.15（Piwi 2026-11-11）；3.15 現在等 3.22、3.21，所以 6.2 自然落在階段 1 尾端。2026-11-11 那條「6.2 要不要等 3.17」的 Open question 不再需要：3.17 在階段 2，預覽網址在關卡 1 只給 Piwi 與測試手機用。
 - Decision: 2026-11-14 tracer bullet 仍是 6.2。
-- Open question: 6.5 的程式碼授權種類（MIT，或不授權、只公開閱讀）等 Piwi 決定；決定前 6.5 的 LICENSE 不算完成。
+- Decision（原 Open question）: 6.5 的程式碼授權種類：Piwi 2026-12-02 選定 Apache-2.0。repo 根目錄 LICENSE 是 Apache License 2.0 全文（Copyright 2026 Piwi）；資料、底圖、字型、套件各自照來源授權，列在根目錄 SOURCES.md（與關於頁同一份 sources，測試比對）。
 - Open question: 要 Piwi 出力：借一支中階 Android（6.4）、找 5 位測試者（6.6）、在 GitHub 開 main 的分支保護（所有檢查通過才合併）。
 - Decision: 2026-11-18（Piwi）：Vercel 用 Hobby 方案，自訂事件延後（4.4 延後，6.5 不再等它）；6.2 的 Web Analytics 只看瀏覽次數。robots.txt 改成不擋爬蟲（讓連結預覽抓得到），不收錄只靠 X-Robots-Tag: noindex。
 - Decision: 2026-11-19（Piwi）：6.4 真機實測後判定關卡 1 通過，進階段 2；逐項 fps 數字未提供，紀錄寫明。移除 3.16、4.1 的關卡 1 unknown。決定 9（山上樹的密度、清晨影子的顆粒）沒有提出要改，維持現狀。
 - Decision: 2026-11-20 replan（Piwi，搭乘模式優先、首頁三條路）：8.6 的關卡 A 併入 6.6 真人測試，不另外找試用者：6.6 的 6 個任務之一改成搭一趟板南線並問搭乘的問題（想不想搭完一整條線、停靠的卡看不看得懂），iPhone 與中階 Android 用 `?debug=perf` 量搭乘全程 fps；6.6 加等 8.6，關卡 A 的過關條件（多數想搭完、30 fps）寫進 6.6。為了不超過 6 個任務（R28），原來的「找到自己常用的車站」與「說出那站平日 8 點最常去哪」合成一個任務。Piwi 沒有自己的 Android 手機：先從測試者裡找用中階 Android 的人在他自己的手機上跑，沒有再借一支。
 - Decision: 2026-11-20 6.5 改等 3.17、3.24、4.2（3.16、3.11 延到上線後，Piwi）；冒煙測試與鍵盤加上三條路（搭板南線一趟、找你的站、「⋯更多」）與搭乘的三顆控制。6.3 的上線檢查加搭乘結束時的分享，「分享這一刻」改在「⋯更多」裡。
 - Decision: 2026-11-20 epic-explore-shortcuts 在建置順序裡移到本 epic 之前（順序 1、2、3、4、8、6、7、5），6.6 等 8.6 不會報 order_conflict。
+- Decision: 2026-12-02（Piwi，6.5 三份獨立審查後）：審查紀錄在 design/reviews/6.5-review-*.md。少於 10 人的隱藏規則的 critical 與兩個 medium 開 1.17（epic-data-pipeline，逐日來源區與月檔一起隱藏；一併隱藏的格寫「不公開」；git 歷史不動），6.3 等 1.17；通勤卡蓋在車站卡上不要了，開 3.25（epic-city-breath-home，卡片不重疊，先做 2–3 版原型給 Piwi 挑），6.6 等 3.25。場景點選與分享卡的 high、medium 在 6.5 修完。
