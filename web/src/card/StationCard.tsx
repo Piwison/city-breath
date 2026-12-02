@@ -27,6 +27,7 @@ import { FlowLegend, type LegendLink } from "../scene/FlowLegend";
 import { CardFrame } from "./CardFrame";
 import { ShareAction } from "../share/SharePanel";
 import { monthLabel } from "./DistrictCard";
+import { SourceLine } from "./SourceLine";
 
 // 人數一律經 data/format.ts：少於 10 人不寫數字（3.22）；數字欄的單位寫在標籤上
 const fmt = (v: number | null) => formatNumber(v, "—");
@@ -117,7 +118,12 @@ export function StationCardView({
       back={backTo ? { label: backTo, onClick: () => selectStation(null) } : undefined}
       onClose={closeCard}
       answer={answer}
-      footer={legend ? <FlowLegend source={source} stations={stations} link={legend} /> : undefined}
+      footer={
+        <>
+          {legend && <FlowLegend source={source} stations={stations} link={legend} />}
+          <SourceLine month={stations.month} />
+        </>
+      }
     >
       <div className="card-lines">
         {stations.lines(i).map((l) => (

@@ -1,0 +1,42 @@
+/* 「關於與資料來源」（3.17）。外框是 find.css 的 .find-sheet（玻璃面、從下緣浮起、淡入用 --dur-enter，減少動態時歸零）；
+   這裡只把面板拉高到蓋過小卡（小卡完整高 70dvh），內容在面板裡捲。顏色與字型只用 token。 */
+.find-sheet.about-sheet { height: min(84dvh, 760px); }
+.about-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -12px; padding: 0 12px 8px; }
+.about-body { display: grid; gap: 18px; font-size: var(--text-sm); line-height: var(--leading); }
+.about-body section { display: grid; gap: 8px; }
+.about-anchor { scroll-margin-top: 4px; }
+.about-body h3 { margin: 0; font-size: var(--text-sm); font-weight: 700; }
+.about-body h4 { margin: 4px 0 0; font-size: var(--text-xs); font-weight: 700; color: var(--hud-muted); }
+
+.about-hero { display: grid; gap: 2px; padding: 4px 0 2px; scroll-margin-top: 8px; }
+.about-name { margin: 0; font-size: var(--text-lg); font-weight: 700; letter-spacing: 0.04em; }
+.about-tagline { margin: 0; font-size: var(--text-sm); font-weight: 500; }
+.about-month { margin: 6px 0 0; font-size: var(--text-xs); font-weight: 700; color: var(--hud-accent); }
+.about-lede { margin: 4px 0 0; font-size: var(--text-xs); color: var(--hud-muted); }
+
+.about-dl { margin: 0; display: grid; gap: 10px; }
+.about-dl div { display: grid; gap: 2px; }
+.about-dl dt { font-size: var(--text-xs); font-weight: 700; color: var(--hud-muted); }
+.about-dl dd { margin: 0; font-size: var(--text-xs); }
+
+.about-list { margin: 0; padding: 0 0 0 1.1em; display: grid; gap: 6px; font-size: var(--text-xs); }
+.about-list b { font-weight: 700; }
+.about-note { margin: 0; font-size: var(--text-xs); color: var(--hud-muted); }
+
+/* 來源清單：每一筆的名稱是連到資料集頁的連結，整列至少 --tap 高 */
+.about-sources { list-style: none; margin: 0; padding: 0; display: grid; }
+.about-sources li { display: grid; border-top: 1px solid var(--hud-line); }
+.about-sources li:first-child { border-top: 0; }
+.about-sources a {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 6px 0 0;
+  color: var(--hud-accent);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+.about-sources span { padding: 0 0 8px; font-size: var(--text-2xs); color: var(--hud-muted); overflow-wrap: anywhere; }

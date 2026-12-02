@@ -34,3 +34,7 @@
   summary: 廣慈/奉天宮被管線判成板南線（`nearest`），basemap.json 有一段從南港展覽館拉到廣慈/奉天宮約 4 km 的 BL approx 直線，地圖上看得到；它實際是信義線東延段的站。
   evidence: 1.12 起就有（basemap.json 的 `stationLines` 與 `tracks[]` approx 段），不是 8.6 造成的。8.6 的搭乘路徑不走 approx，所以不停這站。修法是在 `pipeline/config/station_lines.csv` 加人工修正（改成 R，附理由）或補信義線東延段的軌道，要 Piwi 決定這站該畫成哪條線。
   resolution: 2026-11-21 Piwi 決定改歸信義線，開票 1.16。
+
+- source_plan: `_bmad-output/initiative-city-breath/tickets/epic-data-pipeline/tickets/story-untitled-16-plan.md`
+  summary: 拿到水利署河川河道檔（`data/raw/basemap/RIVERPOLY.zip`）時，用 `city-breath build` 整份重建 basemap.json，驗證跟現在的合併版一致。
+  evidence: 1.16 重建時水利署網址回「Request Rejected」、本機沒有那份 zip，basemap.json 改用 `design/reviews/1.16-guangci-xinyi/merge_basemap.py` 把 tracks、stationLines、basemapRevision、notes 換進已發布的檔。Piwi 2026-12-01 同意合併版先上，下次拿到河川檔時整份重建一次，比對結果應與合併版逐位元組相同（不同就查原因）。

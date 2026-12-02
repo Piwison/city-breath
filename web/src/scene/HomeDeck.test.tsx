@@ -126,13 +126,14 @@ describe("首頁沒動過（3.24 verify）", () => {
 });
 
 describe("⋯更多（3.24）", () => {
-  it("底座翻成清單：分享這一刻、圖層、播放速度、靜態模式、怎麼看這張圖（沒有關於、沒有待你確認）；三顆照留", () => {
+  it("底座翻成清單：關於（3.17，第一項）、分享這一刻、圖層、播放速度、靜態模式、怎麼看這張圖（沒有待你確認）；三顆照留", () => {
     const html = home(deck(true));
     const t = text(html);
-    const order = ["分享這一刻", "圖層", "播放速度", "靜態模式", "怎麼看這張圖"].map((s) => t.indexOf(s));
+    const order = ["關於與資料來源", "分享這一刻", "圖層", "播放速度", "靜態模式", "怎麼看這張圖"].map((s) => t.indexOf(s));
     expect(order.every((i) => i >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(t).not.toContain("關於");
+    // 清單第一顆按鈕就是關於
+    expect(buttons(html.slice(html.indexOf('class="deck-menu"')))[0]).toBe("關於與資料來源");
     expect(t).not.toContain("待你確認");
     // 時間軸那一面換成清單；下排三顆還在、⋯ 標成展開
     expect(html).not.toContain('aria-label="時間"');
@@ -141,13 +142,13 @@ describe("⋯更多（3.24）", () => {
   });
 
   it("播放速度與靜態模式和原本的鍵同一份狀態（1x／2x、開／關）", () => {
-    let html = renderToStaticMarkup(<MoreMenu month={month} source={source} stations={stations} legend={legend} onShare={noop} />);
+    let html = renderToStaticMarkup(<MoreMenu month={month} source={source} stations={stations} legend={legend} onShare={noop} onAbout={noop} />);
     expect(html).toContain('aria-label="播放速度 1 倍，按一下換成 2 倍"');
     expect(text(html)).toContain("|1x|");
     expect(html).toMatch(/aria-pressed="false"[^>]*>[\s\S]*?靜態模式[\s\S]*?關/);
     setSpeed(2);
     setStillMode(true);
-    html = renderToStaticMarkup(<MoreMenu month={month} source={source} stations={stations} legend={legend} onShare={noop} />);
+    html = renderToStaticMarkup(<MoreMenu month={month} source={source} stations={stations} legend={legend} onShare={noop} onAbout={noop} />);
     expect(html).toContain('aria-label="播放速度 2 倍，按一下換成 1 倍"');
     expect(html).toMatch(/aria-pressed="true"[^>]*>[\s\S]*?靜態模式[\s\S]*?開/);
     expect(getView().hour).toBe(8);
@@ -155,18 +156,19 @@ describe("⋯更多（3.24）", () => {
   });
 
   it("怎麼看這張圖：原本時間軸下方的文字圖例（線寬、顏色、光點、柱高）", () => {
-    const t = text(renderToStaticMarkup(<MoreMenu month={month} source={source} stations={stations} legend={legend} onShare={noop} initial="legend" />));
+    const t = text(renderToStaticMarkup(<MoreMenu month={month} source={source} stations={stations} legend={legend} onShare={noop} onAbout={noop} initial="legend" />));
     expect(t).toContain("線寬＝每小時人次");
     expect(t).toContain("一顆光點＝");
     expect(t).toContain("柱子越高人越多");
     expect(t).toContain(`${Number(month.slice(5))} 月平日平均`);
   });
 
-  it("圖層：同一份開關清單與來源註記", () => {
-    const html = renderToStaticMarkup(<MoreMenu month={month} source={source} stations={stations} legend={legend} onShare={noop} initial="layers" />);
+  it("圖層：同一份開關清單，底下一行來源連結（3.17 起來源與示意說明在關於）", () => {
+    const html = renderToStaticMarkup(<MoreMenu month={month} source={source} stations={stations} legend={legend} onShare={noop} onAbout={noop} initial="layers" />);
     for (const s of ["行政區流向", "捷運路線", "車站", "河川", "公園綠地", "建築與樹", "列車", "雲", "區名"]) expect(text(html)).toContain(s);
     expect((html.match(/type="checkbox"/g) ?? []).length).toBe(9);
-    expect(html).toContain("每日分時各站 OD 流量統計資料");
+    expect(html).not.toContain("每日分時各站 OD 流量統計資料");
+    expect(text(html)).toContain(`資料：${month.slice(0, 4)} 年 ${Number(month.slice(5))} 月・|來源 ›`);
   });
 });
 

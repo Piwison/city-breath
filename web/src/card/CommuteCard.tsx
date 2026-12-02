@@ -20,6 +20,7 @@ import { ShareAction, type ShareTarget } from "../share/SharePanel";
 import { pickHour } from "../state/clock";
 import { clearCommute, commuteResultShown, setCommute, useView } from "../state/view";
 import { CardFrame } from "./CardFrame";
+import { SourceLine } from "./SourceLine";
 import { monthLabel } from "../share/card";
 
 export interface CommuteCardProps {
@@ -111,6 +112,7 @@ export function CommuteCardView({ commute, month, stations, byId, meta, onClose 
       back={{ label: "換起訖站", onClick: () => setCommute({ d: null }) }}
       onClose={onClose}
       answer={answer}
+      footer={<SourceLine month={month} />}
     >
       {od.status === "error" ? (
         <p className="card-note" role="alert">

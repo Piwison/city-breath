@@ -3,7 +3,7 @@ title: '廣慈/奉天宮改歸信義線'
 type: 'bugfix'
 ticket: '16'
 created: '2026-12-01'
-status: 'built'
+status: done
 baseline_revision: '563b1b232842c8159749ba6cecdd5535ca663e3f'
 route: 'oneshot'
 route_source: 'auto'
@@ -41,6 +41,10 @@ oneshot：改動集中在兩個設定檔、`basemap.py` 的版本號與說明文
 **測試**：`test_basemap.py` 加 4 個：設定檔（東延段→R、修正列附 `https://www.dorts.gov.taipei/` 來源）、合成資料重現改前（nearest→BL＋缺段）與改後（geometry→R、無缺段）、已發布檔（這站 R、BL 軌道離這站 150 m 外、沒有接南港展覽館的 BL approx、R 真實軌道經過這站且一端在象山 150 m 內接在信義線端點上）、與 revision 2 摘要（`tests/fixtures/basemap_r2_digest.json`）比只差這站的線別與那兩段軌道（revision 不是 3 時 skip）。把 revision 2 的檔放回去跑，已發布檔那個測試會失敗。web：`stationSearch.test.ts` 淡水信義線站序前三站改成「廣慈/奉天宮、象山、台北101/世貿」，板南線不含這站；`ridePath.test.ts` 那段註解改寫並確認這站不在板南線。
 
 **沒問就決定的事**：(1) 用路網圖的東延段線形而非 OSM（同為真實軌跡、官方、已登記，不加新來源）；(2) 尾軌照畫；(3) 找你的站裡這站排在象山的外側、清單第一個（`lineOrder` 從南端開始，原本第一站是象山；R01 廣慈、R02 象山的官方站號也是這個順序），沒有改排序邏輯；(4) basemap.json 以合併方式重建（理由見上）。
+
+**Piwi 2026-12-01 確認**（PR #63 合併後）：
+- 找你的站裡淡水信義線站序照官方站號：廣慈/奉天宮排第一（R01）、象山第二（R02）。票面「排在象山之後」以此為準。
+- basemap.json 用合併方式重建可以接受；下次拿到水利署河川檔（RIVERPOLY.zip）時整份重建一次（記在 `deferred-work.md`）。
 
 **審查**：這個工作階段開不了子代理，quick 審查改由自己對照 diff 檢查（AD-2 線別只在管線、AD-21 來源與 revision、AD-12 前端沒有新經緯度換算、沒有色碼）；建議 PR 上再跑一次 `bmad-code-review`。
 
