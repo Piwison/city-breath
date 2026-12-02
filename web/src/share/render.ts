@@ -14,7 +14,7 @@ import { DAY_LABEL, cardFileName, type CommuteCard, type ShareCard } from "./car
 /** IG／Threads 限動的 9:16。 */
 export const CARD_W = 1080;
 export const CARD_H = 1920;
-/** 限動上下會被帳號列與回覆框蓋住的高度；文字只放在這之間。 */
+/** 限動上下會被帳號列與回覆框蓋住的高度；文字只放在這之間（含上方天空帶的網站名）。 */
 export const SAFE_TOP = 250;
 export const SAFE_BOTTOM = 250;
 /** 390px 手機稿放大到卡片寬度的倍率，字級與圓角照 token 換算。 */
@@ -22,9 +22,16 @@ export const SCALE = CARD_W / 390;
 
 const MARGIN = Math.round(16 * SCALE);
 const PAD = Math.round(24 * SCALE);
-export const PANEL = { x: MARGIN, y: SAFE_TOP - PAD, w: CARD_W - 2 * MARGIN, h: CARD_H - SAFE_TOP - SAFE_BOTTOM + 2 * PAD };
-/** 文字可以出現的範圍。 */
-export const CONTENT_BOX = { x: PANEL.x + PAD, y: SAFE_TOP, w: PANEL.w - 2 * PAD, h: CARD_H - SAFE_TOP - SAFE_BOTTOM };
+/**
+ * 天空帶的網站名（決定 18）佔的高度：網站名的上緣貼在 SAFE_TOP，面板從它下面開始。
+ * 6.5 審查「分享卡」M1：原本網站名畫在 SAFE_TOP 之上（IG 限動的進度條與帳號列那一段），保守起見移進安全區；
+ * Piwi 之後用真的 IG 限動確認。
+ */
+export const BRAND_BAND = Math.round(34 * SCALE);
+const PANEL_Y = SAFE_TOP + BRAND_BAND;
+export const PANEL = { x: MARGIN, y: PANEL_Y, w: CARD_W - 2 * MARGIN, h: CARD_H - SAFE_BOTTOM + PAD - PANEL_Y };
+/** 文字可以出現的範圍（網站名之外）。 */
+export const CONTENT_BOX = { x: PANEL.x + PAD, y: PANEL_Y + PAD, w: PANEL.w - 2 * PAD, h: CARD_H - SAFE_BOTTOM - (PANEL_Y + PAD) };
 
 type Size = "2xs" | "xs" | "sm" | "md" | "lg" | "xl";
 export interface Theme {
@@ -139,11 +146,15 @@ function tokens(text: string): string[] {
   return out;
 }
 
-/** 依寬度斷行；超過 maxLines 時最後一行以「…」結尾。 */
+/**
+ * 依寬度斷行；超過 maxLines 時最後一行以「…」結尾。單一段英數（例如很長的網域）本身就比一行寬時逐字拆開
+ * （6.5 審查「分享卡」L1），所以每一行都不會超出 maxWidth。
+ */
 export function wrapText(ctx: Ctx, theme: Theme, text: string, size: number, weight: 400 | 700, maxWidth: number, maxLines = Infinity): string[] {
   const lines: string[] = [];
   let cur = "";
-  for (const tok of tokens(text)) {
+  const units = tokens(text).flatMap((t) => (width(ctx, theme, { text: t.trim(), size, weight }) > maxWidth ? [...t] : [t]));
+  for (const tok of units) {
     const next = cur + tok;
     if (cur && width(ctx, theme, { text: next.trimEnd(), size, weight }) > maxWidth) {
       lines.push(cur.trimEnd());
@@ -226,12 +237,14 @@ function drawCommute(ctx: Ctx, box: Box, card: CommuteCard, theme: Theme) {
   const dot = Math.round(8 * SCALE);
   const nameX = box.x + dot * 2 + Math.round(12 * SCALE);
   const nameW = box.x + box.w - nameX;
-  const fit = (name: string) => fitText(ctx, theme, name, { max: Math.round(size.xl * 0.8), min: size.md, weight: 700, maxWidth: nameW, maxLines: 2 });
-  const o = fit(card.origin);
-  const d = fit(card.dest);
-  const origin = lines(o.lines, { size: o.size, weight: 700, color: theme.ink }, 1.2);
-  const via = lines([`${DAY_LABEL[card.dayType]} ${card.hour} 點出發`], { size: size.sm, weight: 400, color: theme.muted }, 2.4);
-  const dest = lines(d.lines, { size: d.size, weight: 700, color: theme.ink }, 1.2);
+  const fit = (name: string, maxLines: number) =>
+    fitText(ctx, theme, name, { max: Math.round(size.xl * 0.8), min: size.md, weight: 700, maxWidth: nameW, maxLines });
+  const viaLine = (leading: number) => lines([`${DAY_LABEL[card.dayType]} ${card.hour} 點出發`], { size: size.sm, weight: 400, color: theme.muted }, leading);
+  const names = (maxLines: number) => {
+    const o = fit(card.origin, maxLines);
+    const d = fit(card.dest, maxLines);
+    return { o, d, origin: lines(o.lines, { size: o.size, weight: 700, color: theme.ink }, 1.2), dest: lines(d.lines, { size: d.size, weight: 700, color: theme.ink }, 1.2) };
+  };
 
   // 大數字用字色：通勤色在夜晚面板上只有約 3:1，留給路線與站珠
   const big = card.companions === null
@@ -254,7 +267,15 @@ function drawCommute(ctx: Ctx, box: Box, card: CommuteCard, theme: Theme) {
   const note = lines(wrapText(ctx, theme, "起訖是進出站配對，不是實際乘車路徑。", size.xs, 400, box.w), { size: size.xs, weight: 400, color: theme.muted }, 1.5);
   const tail = rank.length ? [...rank, space(Math.round(4 * SCALE)), ...note] : note;
 
-  // 路線在上、說明貼底，多的空間平分給兩段間距
+  // 路線在上、說明貼底，多的空間平分給兩段間距。起訖站名各最多兩行；放不下時先收緊「出發」那一行的上下間距，
+  // 還是放不下就各縮成一行加「…」（真實站名最長 8 個字，不會走到這一步）
+  const fits = (n: ReturnType<typeof names>, v: Line[]) =>
+    heightOf(n.origin) + heightOf(v) + heightOf(n.dest) + heightOf(number) + heightOf(tail) <= box.h;
+  let n = names(2);
+  let via = viaLine(2.4);
+  if (!fits(n, via)) via = viaLine(1.6);
+  if (!fits(n, via)) n = names(1);
+  const { o, d, origin, dest } = n;
   const route = heightOf(origin) + heightOf(via) + heightOf(dest);
   const free = Math.max(0, box.h - route - heightOf(number) - heightOf(tail));
   const gap = Math.floor(free / 2);
@@ -306,13 +327,15 @@ function footerLines(ctx: Ctx, card: ShareCard, theme: Theme, w: number): Line[]
   ];
 }
 
-/** 天空帶上的網站名：貼在面板上緣上方（下方天空留白，決定 18）。 */
-function drawBrand(ctx: Ctx, theme: Theme, x: number, panelTop: number, sizes: { name: number; sub: number } = { name: theme.size.lg, sub: theme.size.sm }) {
-  const brand = line([
+const brandLine = (theme: Theme, sizes: { name: number; sub: number }) =>
+  line([
     { text: "城市呼吸", size: sizes.name, weight: 700, color: theme.skyInk },
     { text: "  北捷人流脈搏", size: sizes.sub, weight: 400, color: theme.skyInk },
   ]);
-  drawLines(ctx, theme, [brand], x, panelTop - brand.height - Math.round(14 * SCALE));
+
+/** 分享卡的網站名：上緣貼在 IG 安全區的上界（SAFE_TOP），在面板上方的天空帶裡（6.5 審查 M1）。 */
+function drawCardBrand(ctx: Ctx, theme: Theme, x: number) {
+  drawLines(ctx, theme, [brandLine(theme, { name: theme.size.lg, sub: theme.size.sm })], x, SAFE_TOP);
 }
 
 /** 連結預覽圖（Open Graph、Twitter card，決定 20）：1200×630。 */
@@ -397,7 +420,7 @@ export function drawShareCard(ctx: Ctx, card: ShareCard, theme: Theme): void {
   ctx.stroke();
 
   // 網站名：上方天空帶（決定 18）；面板裡不再有品牌列
-  drawBrand(ctx, theme, box.x, PANEL.y);
+  drawCardBrand(ctx, theme, box.x);
   const rule = (y: number) => {
     ctx.fillStyle = theme.line;
     ctx.fillRect(box.x, y, box.w, Math.max(2, Math.round(SCALE / 2)));

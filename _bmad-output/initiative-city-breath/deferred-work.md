@@ -13,6 +13,7 @@
 - source_plan: `_bmad-output/initiative-city-breath/tickets/epic-city-breath-home/tickets/story-untitled-6-plan.md`
   summary: 行政區只能用指標點畫布選取，鍵盤與螢幕報讀沒有進入行政區卡的路（原型同樣）。
   evidence: 3.6 的選取在 `web/src/scene/Selection.tsx` 只聽畫布的 pointer 事件；可由 4.1 的找車站搜尋加上行政區、或 3.15 的網址直接開卡補上。
+  resolution: 2026-12-02 6.5 解決：Tab 順序在首頁底座之後有一顆「選行政區」按鈕（`web/src/scene/DistrictKeys.tsx`），只在鍵盤焦點落在它身上時出現；←→ 換區、Enter 開行政區卡（同一條 `selectDistrict`），焦點進卡片，Esc 關卡回到按鈕。螢幕報讀唸得到區名與用法；冒煙測試 `web/e2e/keyboard.spec.ts` 只用鍵盤走一遍。
 - source_plan: `_bmad-output/initiative-city-breath/tickets/epic-city-breath-home/tickets/story-untitled-6-plan.md`
   summary: 按下行政區時的壓扁只作用在 Terrain 的 `district-<id>` group，3.13 的建築與樹只跟著抬起、不跟著壓扁。
   evidence: `DistrictLift` 改 group 的 scale.y；`Blocks` 的 shader 只讀 `lift`（`lifts.ref`），沒有按壓比例。要一起壓扁得在 Blocks 加一個 uniform。
@@ -38,3 +39,13 @@
 - source_plan: `_bmad-output/initiative-city-breath/tickets/epic-data-pipeline/tickets/story-untitled-16-plan.md`
   summary: 拿到水利署河川河道檔（`data/raw/basemap/RIVERPOLY.zip`）時，用 `city-breath build` 整份重建 basemap.json，驗證跟現在的合併版一致。
   evidence: 1.16 重建時水利署網址回「Request Rejected」、本機沒有那份 zip，basemap.json 改用 `design/reviews/1.16-guangci-xinyi/merge_basemap.py` 把 tracks、stationLines、basemapRevision、notes 換進已發布的檔。Piwi 2026-12-01 同意合併版先上，下次拿到河川檔時整份重建一次，比對結果應與合併版逐位元組相同（不同就查原因）。
+
+- source_plan: `_bmad-output/initiative-city-breath/tickets/epic-source-and-launch/tickets/story-launch-quality-plan.md`
+  summary: 站的點選沒有遮擋判斷：被抬起的區或山擋住的站珠，投影點在 22px 內一樣點得到（6.5 審查「場景點選」L3）。
+  evidence: `web/src/scene/Stations.tsx` 算 spots 只看投影 `P.z <= 1`；審查沒有在瀏覽器找到實際被 3D 遮住的例子。修法候選：算 spots 時對 21 區地塊做一次 raycast 比深度（只在 spots 重算時做，不是每格）。
+- source_plan: `_bmad-output/initiative-city-breath/tickets/epic-source-and-launch/tickets/story-launch-quality-plan.md`
+  summary: 站名牌只有中心 22px 點得到，名牌兩端點下去會落到後面的區或別的站（6.5 審查「場景點選」L4）。
+  evidence: `Stations.tsx` 名牌只登記中心一點；名牌寬約「字數 × 11 + 20」px。修法候選：點擊時先查 `board.stationRects`（外擴到至少 44px 高）再找最近的站珠；要和 H1 的流向標籤判斷一起排優先序。
+- source_plan: `_bmad-output/initiative-city-breath/tickets/epic-source-and-launch/tickets/story-launch-quality-plan.md`
+  summary: 長按（按著不動一陣子再放開）也算點，會選區、鏡頭飛走（6.5 審查「場景點選」L2）。
+  evidence: `web/src/scene/tap.ts` 沒有時間上限；DESIGN.md 沒寫長按要怎樣。要不要加約 500ms 的上限由 Piwi 看 6.6 真人測試時有沒有人因此誤選再決定。

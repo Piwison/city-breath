@@ -3,7 +3,7 @@ title: '關於與資料來源'
 type: 'feature'
 ticket: '17'
 created: '2026-12-01'
-status: 'built'
+status: done
 baseline_revision: 'abc2a5427e8afbc7a614274d07d08cf29a8a9f74'
 route: 'full'
 route_source: 'auto'

@@ -152,6 +152,17 @@ risk = "low"
 v6_key = "0-7"
 
 [[entry]]
+id = 17
+type = "story"
+title = "逐日來源區與月檔一起隱藏；一併隱藏的格寫「不公開」"
+description = "6.5 獨立審查「少於 10 人的隱藏規則」（design/reviews/6.5-review-suppression.md）的 critical C1、medium M1、M2 與 low L1、L2，Piwi 2026-12-02 決定修法。(1) C1：逐日檔場館站的「來源區×小時」格（daily venues[].arrivals）與月平均 inbound 的來源區格是同一個量的不同彙總（月平均＝該日型每天加總÷天數），兩邊分開隱藏，月檔被藏的格能從逐日檔精確算回、再接既有的組反推出少於 10 人的格（每月約 300–530 格）。在 `pipeline/src/city_breath_pipeline/suppress.py` 加一種組：每個（場館站, 來源區, 日型, 小時）一組，成員＝月平均 `(\"I\", 區, 場館站, 日型, 小時)` ＋該日型每一天的逐日格；`export_daily` 的逐日隱藏併進 `suppress_od` 同一次處理（逐日「同日同站同小時」的組照舊加入），次要隱藏優先藏逐日格（大日子前端還沒上線）。git 歷史不動：北捷原始檔本來就公開精確的小數字，AD-3 要註明這一點。(2) M1：為了防反推而一併隱藏的格（本身不一定少於 10 人）管線要分開標記，畫面寫「不公開」；真的少於 10 人照寫「少於 10 人」；`web/src/data/format.ts` 分兩種字樣，行政區卡、answer.ts、About 的「少於 10 人的方向不列出」改成不斷言人數的說法；關於頁補一句「不公開」的意思。(3) M2：`topDestinations` 與 inbound `allDay` 不再讓 null 照名次排（null 不列、不佔名次，或一律排最後、彼此不排序，照 data-contract 寫定）。(4) L2：meta.json 的 notes「同組最小的一格也會一併不顯示」改成現行做法（優先藏新格，與 About 的說法一致）。(5) L1：分享圖的大數字（`web/src/share/render.ts`）改經 format.ts，`share/card.ts` 的 commuteCard 在 companions 少於 10 時 rank 也是 null。契約升版：export.py、types.ts、docs/data-contract.md 同時改（AD-1、AD-18），全部月份與逐日檔重建。"
+verify = "pytest：對每個已發布月份，若某（場館站, 來源區, 日型, 小時）每一天的逐日格都公開，月平均那格也公開；月平均是 null 時，逐日至少一格 null；重組 suppress.py 的所有組（含新組）沒有一組只剩一格 null；次要隱藏的格與少於 10 人的格在輸出裡分得開；topDestinations／allDay 沒有 null 排在公開值之上；meta.json 的 notes 與現行做法一致。vitest：format.ts 兩種字樣、under10.test 加通勤卡與分享圖（companions: 7 不印數字）、關於頁有「不公開」的說明；所有月份 JSON 的 v 一致、CI 版本掃描通過；審查腳本（daily_cross、daily_chain、rank_leak）在新輸出上找不到反例。"
+covers = ["R3", "R4", "R6"]
+after = []
+hitl = false
+risk = "medium"
+
+[[entry]]
 id = 14
 type = "story"
 title = "停班停課日從平均排除"

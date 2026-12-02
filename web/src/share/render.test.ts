@@ -75,7 +75,8 @@ function draw(c: CommuteCard, theme: Theme = resolveTheme(c.hour)) {
 describe("版型", () => {
   it("是 IG 限動的 9:16，安全區在畫面內", () => {
     expect(CARD_W / CARD_H).toBeCloseTo(9 / 16);
-    expect(CONTENT_BOX.y).toBe(SAFE_TOP);
+    // 網站名佔安全區最上面一段（6.5 審查 M1），內容從它下面開始
+    expect(CONTENT_BOX.y).toBeGreaterThan(SAFE_TOP);
     expect(CONTENT_BOX.y + CONTENT_BOX.h).toBe(CARD_H - SAFE_BOTTOM);
   });
 
@@ -189,12 +190,26 @@ describe("排版工具", () => {
   });
 
   it("wrapText 網址不拆開、句讀不放行首、超過行數加「…」", () => {
-    const l = wrapText(f.ctx, theme, "資料來源：臺北大眾捷運股份有限公司，data.gov.tw/dataset/128506", 40, 400, 400);
+    const l = wrapText(f.ctx, theme, "資料來源：臺北大眾捷運股份有限公司，data.gov.tw/dataset/128506", 40, 400, 640);
     expect(l.some((s) => s.includes("data.gov.tw/dataset/128506"))).toBe(true);
     expect(l.every((s) => !/^[，。、]/.test(s))).toBe(true);
     const cut = wrapText(f.ctx, theme, "一二三四五六七八九十一二三四五六七八九十", 40, 400, 200, 2);
     expect(cut).toHaveLength(2);
     expect(cut[1].endsWith("…")).toBe(true);
+  });
+
+  it("6.5 審查 L1：單一段英數比一行還寬（很長的網域）時逐字拆開、超過行數加「…」，每行都不超寬", () => {
+    const host = `city-breath-git-${"a".repeat(40)}-piwison.vercel.app`;
+    const one = wrapText(f.ctx, theme, host, 40, 700, 600, 1);
+    expect(one).toHaveLength(1);
+    expect(one[0].endsWith("…")).toBe(true);
+    const many = wrapText(f.ctx, theme, host, 40, 700, 600);
+    expect(many.length).toBeGreaterThan(1);
+    expect(many.join("")).toBe(host);
+    for (const s of [...one, ...many]) {
+      f.ctx.font = `700 40px x`;
+      expect(f.ctx.measureText(s).width).toBeLessThanOrEqual(600);
+    }
   });
 });
 
@@ -205,7 +220,8 @@ describe("3.15 版型：天空帶、短網址、自帶字型（決定 16、18、
     expect(brand).toHaveLength(2);
     for (const t of brand) {
       expect(t.y).toBeLessThan(PANEL.y);
-      expect(t.y - t.size).toBeGreaterThan(0);
+      // 6.5 審查 M1：字頂在 IG 限動上方會被蓋住的那一段（SAFE_TOP）以下
+      expect(t.y - t.size).toBeGreaterThanOrEqual(SAFE_TOP);
     }
     expect(texts.filter((t) => t.y > PANEL.y && t.text.includes("城市呼吸"))).toHaveLength(0);
   });

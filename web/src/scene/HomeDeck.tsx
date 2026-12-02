@@ -7,12 +7,13 @@
 // 搭乘結束（到終點或按下車）的分享鈕也在這裡：開 3.15 的分享面板，只有複製連結（ride＋station，打開回到那一站、暫停中）。
 // 更多清單開不開是首頁的暫時 UI 狀態（ScenePage 持有，同 4.1 搜尋面板），不進網址、不保存；其餘畫面狀態都在 state/。
 // 動畫只有淡入（@starting-style＋--dur-enter），減少動態時時長歸零＝直接切換，不滑不彈。
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { monthLabel } from "../card/DistrictCard";
 import { whenLabel } from "../data/periods";
 import type { FlowSource, StationIndex } from "../data/views";
 import { PinIcon } from "../find/FindStation";
 import { setStillMode } from "../state/clock";
+import { FOCUS, deckPath, rememberDeckPath, rescueFocus, usingKeyboard } from "../state/focus";
 import { getView, openAbout, setPlaying, setSpeed, useView } from "../state/view";
 import { SharePanel, ShareIcon, type ShareTarget } from "../share/SharePanel";
 import { FlowLegend, type LegendLink } from "./FlowLegend";
@@ -119,6 +120,17 @@ export function rideTarget(line: string, station: string): ShareTarget {
 
 type Expand = "layers" | "legend" | null;
 
+/** 更多清單裡的 ↑↓（6.5）：在清單的按鈕之間移動焦點（頭尾不相接）；不是 ↑↓ 或不在清單按鈕上就不處理。 */
+function menuArrows(e: ReactKeyboardEvent<HTMLUListElement>) {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>(".mitem:not(:disabled)")];
+  const i = items.indexOf(document.activeElement as HTMLButtonElement);
+  if (i < 0) return;
+  const next = items[e.key === "ArrowDown" ? Math.min(items.length - 1, i + 1) : Math.max(0, i - 1)];
+  e.preventDefault();
+  next.focus();
+}
+
 /**
  * 更多清單（底座翻過來的那一面）。每一項的功能和 3.24 之前相同：分享這一刻開 3.15 的分享面板（只有複製連結）、
  * 圖層是同一份開關、播放速度 1x／2x、靜態模式（停在 8 點、光點換成光帶）、怎麼看這張圖是原本時間軸下方的文字圖例。
@@ -148,7 +160,7 @@ export function MoreMenu({
   const id = useId();
   const toggle = (k: Exclude<Expand, null>) => setOpen((o) => (o === k ? null : k));
   return (
-    <ul className="deck-menu" aria-label="更多">
+    <ul className="deck-menu" aria-label="更多" onKeyDown={menuArrows}>
       <li>
         <button type="button" className="mitem" aria-haspopup="dialog" disabled={!month} onClick={onAbout}>
           {ICONS.about}
@@ -248,7 +260,21 @@ export function HomeDeck({
 }) {
   const [share, setShare] = useState<ShareTarget | null>(null);
   const more = useRef<HTMLButtonElement>(null);
+  const find = useRef<HTMLButtonElement>(null);
+  const ride = useRef<HTMLButtonElement>(null);
+  const face = useRef<HTMLDivElement>(null);
   const menuId = useId();
+
+  // 鍵盤（6.5）：底座回來（關卡、回到首頁）或面板關掉時焦點掉了，就接到上一次按的那條路（state/focus.ts 記著，
+  // 底座換成卡片再回來也記得），沒按過就接到「搭板南線」
+  useEffect(() => {
+    if (hidden) return;
+    rescueFocus(FOCUS.deck, () => ({ find, ride, more })[deckPath()].current);
+  }, [hidden]);
+  // 用鍵盤翻開更多清單：焦點進清單的第一項（清單在按鈕前面，不然要倒退 Tab 才到得了）
+  useEffect(() => {
+    if (menu && usingKeyboard()) face.current?.querySelector<HTMLButtonElement>(".mitem:not(:disabled)")?.focus({ preventScroll: true });
+  }, [menu]);
 
   // Esc 翻回（分享面板開著時 Esc 歸它），焦點回到 ⋯
   useEffect(() => {
@@ -266,7 +292,7 @@ export function HomeDeck({
   return (
     <section className="hud scene-dock home-deck" aria-label="首頁" data-menu={menu || undefined} hidden={hidden}>
       {menu ? (
-        <div id={menuId} className="deck-face">
+        <div ref={face} id={menuId} className="deck-face">
           <MoreMenu
             month={month}
             source={source}
@@ -289,11 +315,30 @@ export function HomeDeck({
       )}
       <div className="deck-divider" aria-hidden="true" />
       <div className="deck-paths">
-        <button type="button" className="deck-side deck-find" aria-haspopup="dialog" disabled={!findReady} onClick={onFind}>
+        <button
+          ref={find}
+          type="button"
+          className="deck-side deck-find"
+          aria-haspopup="dialog"
+          disabled={!findReady}
+          onClick={() => {
+            rememberDeckPath("find");
+            onFind();
+          }}
+        >
           <PinIcon />
           找你的站
         </button>
-        <button type="button" className="deck-ride" disabled={!rideReady} onClick={onRide}>
+        <button
+          ref={ride}
+          type="button"
+          className="deck-ride"
+          disabled={!rideReady}
+          onClick={() => {
+            rememberDeckPath("ride");
+            onRide();
+          }}
+        >
           <TrainIcon />
           搭板南線
         </button>
@@ -303,7 +348,10 @@ export function HomeDeck({
           className="deck-side deck-more"
           aria-expanded={menu}
           aria-controls={menu ? menuId : undefined}
-          onClick={() => onMenu(!menu)}
+          onClick={() => {
+            rememberDeckPath("more");
+            onMenu(!menu);
+          }}
         >
           <MoreIcon />
           更多
@@ -348,8 +396,11 @@ export function RideShare({ line, station, className }: { line: string; station:
 
 /** 下車後的小卡（3.24）：在哪一站下車、分享（只有複製連結）、回到首頁。 */
 export function RideEnd({ line, station, docked, onHome }: { line: string; station: string; docked: boolean; onHome: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  // 鍵盤（6.5）：按「下車」後控制列換成這張小卡，焦點接到第一顆（分享）
+  useEffect(() => rescueFocus(FOCUS.panel, () => ref.current?.querySelector("button")), []);
   return (
-    <section className="hud ride-end" aria-label="搭乘結束">
+    <section ref={ref} className="hud ride-end" aria-label="搭乘結束">
       <h2>{docked ? `在${station}下車` : `在${station}附近下車`}</h2>
       <p>把這一站傳給朋友：連結打開會停在{station}、暫停中。</p>
       <div className="ride-end-btns">

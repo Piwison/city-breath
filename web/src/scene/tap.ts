@@ -1,0 +1,72 @@
+// 點場景的判斷（3.6、3.1；6.5 獨立審查「場景點選」H1、M1–M4 後抽成純函式）：Selection.tsx 只收集輸入、照結果做事。
+// 優先序：搭乘中不選 → 不是主按鍵、拖曳過、不是在畫布上放開都不算點 → 面板開著只收面板 → 點在流向標籤上不選 →
+// 站（22px 內）→ 區 → 空白處關卡。
+
+/** 移動超過幾像素就不算點（整段按住期間的最大位移，不只比按下與放開兩點）。 */
+export const TAP_SLOP = 6;
+
+/** 這一下是不是主按鍵：滑鼠左鍵（不按 Ctrl／⌘，那是旋轉）、觸控或觸控筆的第一根手指。 */
+export function isPrimaryPress(e: Pick<PointerEvent, "pointerType" | "button" | "ctrlKey" | "metaKey" | "isPrimary">): boolean {
+  if (!e.isPrimary) return false;
+  if (e.pointerType === "mouse") return e.button === 0 && !e.ctrlKey && !e.metaKey;
+  return e.button === 0 || e.button === -1;
+}
+
+/** 點擊位置落在哪個矩形裡（矩形是 [中心 x, 中心 y, 寬, 高]，螢幕像素、相對畫布）。 */
+export function inRects(rects: readonly (readonly [number, number, number, number])[], x: number, y: number): boolean {
+  return rects.some(([cx, cy, w, h]) => Math.abs(x - cx) <= w / 2 && Math.abs(y - cy) <= h / 2);
+}
+
+export interface TapInput {
+  /** 搭乘中（點畫面只暫停搭乘，由 ScenePage 處理） */
+  riding: boolean;
+  /** 主按鍵（isPrimaryPress） */
+  primary: boolean;
+  /** 按住期間離按下點最遠的距離（像素） */
+  maxMove: number;
+  /** 在畫布上放開 */
+  onCanvas: boolean;
+  /** 「找你的站」、通勤面板或「關於」開著（沒有遮罩，面板外露出的場景點得到） */
+  panelOpen: boolean;
+  /** 點在流向標籤上（標籤不接手指、點擊會穿過去） */
+  onLabel: boolean;
+  /** 22px 內最近的可點站（nearestSpot） */
+  station: string | null;
+  /** 這一站所在的區（stations.json 的 district，AD-9） */
+  stationDistrict: string | null;
+  /** 點到的區（raycast；只在需要時才算） */
+  districtAt: () => string | null;
+  /** 目前的選取 */
+  current: { district: string | null; station: string | null; commute: boolean };
+}
+
+export type TapResult =
+  | { kind: "none" }
+  /** 只收起面板：不選東西、鏡頭不動 */
+  | { kind: "dismiss" }
+  /** 選站；district 不是 undefined 時行政區一起換成這站的區（選了區之後點別區的站，M4） */
+  | { kind: "station"; id: string; district?: string }
+  | { kind: "district"; id: string }
+  /** 同一區再點一次：從車站卡回到行政區卡 */
+  | { kind: "back" }
+  /** 點空白處：只關卡片，鏡頭留在原地（決定 6） */
+  | { kind: "close" };
+
+export function tapResult(t: TapInput): TapResult {
+  if (t.riding || !t.primary || !t.onCanvas || t.maxMove > TAP_SLOP) return { kind: "none" };
+  if (t.panelOpen) return { kind: "dismiss" };
+  // 流向標籤是不透明的膠囊，看不到底下的站：點在上面不選站也不選區（之後的「點緞帶聚焦」接在這裡）
+  if (t.onLabel) return { kind: "none" };
+  if (t.station) {
+    const { district } = t.current;
+    const move = district !== null && t.stationDistrict !== null && t.stationDistrict !== district;
+    return move ? { kind: "station", id: t.station, district: t.stationDistrict! } : { kind: "station", id: t.station };
+  }
+  const id = t.districtAt();
+  if (id) {
+    if (id !== t.current.district) return { kind: "district", id };
+    return t.current.station ? { kind: "back" } : { kind: "none" };
+  }
+  const { district, station, commute } = t.current;
+  return district || station || commute ? { kind: "close" } : { kind: "none" };
+}

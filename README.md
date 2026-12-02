@@ -6,6 +6,10 @@
 - `web/`：React + Three.js（React Three Fiber）靜態網站：台北盆地的微縮城市場景，行政區流向、車站卡與通勤卡
 - 開發規範與指令見 [CLAUDE.md](CLAUDE.md)，資料格式見 [docs/data-contract.md](docs/data-contract.md)
 
+## 授權
+
+程式碼以 [Apache License 2.0](LICENSE) 授權。資料、底圖、字型與套件各自照它們來源的授權（例如北捷資料是政府資料開放授權條款第 1 版），出處與授權列在 [SOURCES.md](SOURCES.md)。
+
 ## 2026-09 資料驗證結果
 
 | 項目 | 結果 |

@@ -22,9 +22,23 @@ import { pickHour, startClock } from "../state/clock";
 import { atLineEnd, canRide, endRide, leaveRide, nextStop, pauseRide, restoreRide, setRideRoute, startRide, toggleRide } from "../state/ride";
 import { setService } from "../state/service";
 import { clearViewQuery, parseQuery, perfDebug, planLink, syncUrl, type ParsedQuery } from "../state/url";
-import { commuteReady, getView, restoreCommute, restoreSelection, setDayType, setMonth, setPlaying, useView, type ViewState } from "../state/view";
+import {
+  commuteReady,
+  getView,
+  restoreCommute,
+  restoreSelection,
+  setDayType,
+  setMenu,
+  setMonth,
+  setPlaying,
+  setSearching,
+  useView,
+  type ViewState,
+} from "../state/view";
 import { useMeta } from "../data/useMeta";
-import { monthLabel } from "../card/DistrictCard";
+import { BAD_LINK, LinkNotice, staleLink } from "../share/LinkNotice";
+import { ErrorScreen } from "../error/ErrorScreen";
+import { FOCUS, rescueFocus } from "../state/focus";
 import { searchModel, type SearchModel } from "../data/stationSearch";
 import { FindStation } from "../find/FindStation";
 import { startSearch } from "../find/StationSearch";
@@ -32,6 +46,7 @@ import { Blocks } from "./Blocks";
 import { CameraRig, type CameraLink } from "./CameraRig";
 import { Clouds } from "./Clouds";
 import { Daylight, type FrameLight } from "./Daylight";
+import { DistrictKeys } from "./DistrictKeys";
 import { DistrictLabelLayer, DistrictLabelProjector, type LabelBoard, type LabelEls } from "./DistrictLabels";
 import { DistrictLift, type PressLink } from "./DistrictLift";
 import { ScaleProbe, type LegendLink } from "./FlowLegend";
@@ -128,7 +143,7 @@ function World({
       <Clouds box={box} reduced={reduced} />
       <DistrictLabelProjector view={view} els={overlays.labels} visible={showLabels} board={overlays.board} />
       <CameraRig reduced={reduced} box={box} link={overlays.camera} />
-      <SelectionInput view={view} stations={overlays.stations} press={overlays.press} />
+      <SelectionInput view={view} index={stations} stations={overlays.stations} press={overlays.press} board={overlays.board} />
       <SelectionCamera view={view} index={stations} reduced={reduced} />
       <RideCamera path={ride} view={view} reduced={reduced} />
     </>
@@ -181,20 +196,6 @@ const RIDE_LINE: LineId = "BL";
 /** 有小卡開著（行政區卡、車站卡，或蓋在最上面的通勤卡 4.2）。 */
 const anyCard = (s: ViewState) => s.district !== null || s.station !== null || commuteReady(s.commute);
 
-/** 打開的連結有問題時的說明（3.15）：點 × 才收。 */
-function LinkNotice({ text, onClose }: { text: string; onClose: () => void }) {
-  return (
-    <div className="hud scene-notice" role="status">
-      <p>{text}</p>
-      <button type="button" aria-label="知道了，關閉說明" onClick={onClose}>
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-      </button>
-    </div>
-  );
-}
-
 /** 首頁的通勤卡（4.2）：meta.json 用到才載（分享卡頁尾）；換了起訖就重開一張。 */
 function SceneCommuteCard({ data, commute }: { data: Loaded; commute: { o: string; d: string; h: number } }) {
   const meta = useMeta(data.month);
@@ -210,7 +211,7 @@ function SceneCommuteCard({ data, commute }: { data: Loaded; commute: { o: strin
   );
 }
 
-/** 首頁的暫時 UI 狀態（ScenePage 持有，不進網址、不保存）：搜尋面板與更多清單開不開（3.24）。 */
+/** 首頁的暫時 UI 狀態（不進網址、不保存）：搜尋面板與更多清單開不開（3.24；6.5 起在 state/view.ts）。 */
 interface HomeUi {
   searching: boolean;
   setSearching: (open: boolean) => void;
@@ -286,6 +287,12 @@ function RideControls({ data, calm, onHome }: { data: Loaded; calm: boolean; onH
   const card = useView((s) => s.station !== null || commuteReady(s.commute));
   // 停靠時從車站卡打開的通勤面板（還在選起訖）蓋住下方：先收起控制，關掉面板就回來
   const picking = useView((s) => s.commute !== null && !commuteReady(s.commute));
+  const first = useRef<HTMLButtonElement>(null);
+  const shown = !!ride && !picking && !ride.left;
+  // 鍵盤（6.5）：按「搭板南線」後底座收起、焦點掉了，就接到「暫停」
+  useEffect(() => {
+    if (shown) rescueFocus(FOCUS.panel, () => first.current);
+  }, [shown]);
   if (!ride || picking) return null;
   const i = data.stations.byId.get(ride.station);
   const name = i === undefined ? "" : data.stations.stations[i].display;
@@ -294,7 +301,7 @@ function RideControls({ data, calm, onHome }: { data: Loaded; calm: boolean; onH
   if (ride.left) return <RideEnd line={line} station={name} docked={ride.docked} onHome={onHome} />;
   return (
     <div className="ride-controls" role="group" aria-label="搭乘板南線" data-card={card || undefined}>
-      <button type="button" className="hud ride-btn" onClick={() => toggleRide(calm)}>
+      <button ref={first} type="button" className="hud ride-btn" onClick={() => toggleRide(calm)}>
         {ride.playing ? (
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <path d="M5 3v10M11 3v10" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
@@ -359,9 +366,9 @@ export default function ScenePage() {
   const top = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const main = useRef<HTMLElement>(null);
-  // 首頁的暫時 UI 狀態（3.24）：搜尋面板、更多清單開不開。開卡、上車就把更多清單翻回來
-  const [searching, setSearching] = useState(false);
-  const [menu, setMenu] = useState(false);
+  // 首頁的暫時 UI 狀態（3.24）：搜尋面板、更多清單開不開（state/view.ts）。開卡、上車就把更多清單翻回來
+  const searching = useView((s) => s.searching);
+  const menu = useView((s) => s.menu);
   const ui = useMemo<HomeUi>(() => ({ searching, setSearching, menu, setMenu }), [searching, menu]);
   useEffect(() => {
     if (cardOpen || riding) setMenu(false);
@@ -372,7 +379,7 @@ export default function ScenePage() {
   const link = useRef<ParsedQuery | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
-    const q = parseQuery(location.search);
+    const q = parseQuery();
     link.current = q;
     const bad = q.invalid.length > 0;
     if (q.state.dayType && !bad) setDayType(q.state.dayType);
@@ -386,7 +393,7 @@ export default function ScenePage() {
     setMonth(data.month);
     // 搭乘路線（8.6）先登記，連結裡的 ride 才查得到
     setRideRoute(data.ride ? { line: data.ride.line, len: data.ride.len, stops: data.ride.stops } : null);
-    const q = link.current ?? parseQuery(location.search);
+    const q = link.current ?? parseQuery();
     const plan = planLink(q, {
       months: data.months,
       latest: data.month,
@@ -405,12 +412,12 @@ export default function ScenePage() {
       setDayType("weekday");
       if (!getView().playing) startClock({ reducedMotion: reduced });
       clearViewQuery();
-      setNotice("這個連結裡的站、行政區或時段在資料裡找不到，先帶你看全城。");
+      setNotice(BAD_LINK);
     } else if (plan.kind === "restore" && plan.ride) {
       // 搭乘的連結（8.6）：回到同一站、暫停中、車站卡開著
       restoreRide(plan.ride.line, plan.ride.station);
       if (plan.staleMonth)
-        setNotice(`這個連結是 ${monthLabel(plan.staleMonth)}的，網站顯示的是最新的 ${monthLabel(data.month)}資料。`);
+        setNotice(staleLink(plan.staleMonth, data.month));
     } else if (plan.kind === "restore") {
       restoreSelection(plan.district, plan.station);
       // 通勤卡（4.2）：起訖與時段一起還原，蓋在車站卡（若有）上面
@@ -419,7 +426,7 @@ export default function ScenePage() {
         restoreCommute(plan.commute);
       }
       if (plan.staleMonth)
-        setNotice(`這個連結是 ${monthLabel(plan.staleMonth)}的，網站顯示的是最新的 ${monthLabel(data.month)}資料。`);
+        setNotice(staleLink(plan.staleMonth, data.month));
     }
     return syncUrl();
   }, [data, reduced]);
@@ -515,12 +522,9 @@ export default function ScenePage() {
     return () => setService(null);
   }, [data]);
 
-  // 資料載入失敗：收起品牌載入畫面，露出錯誤訊息（整頁錯誤畫面在 6.5；不支援 WebGL 由 SceneFallback 收）
-  useEffect(() => {
-    if (error) bootDone();
-  }, [error]);
-
   if (!webgl) return <SceneFallback />;
+  // 資料載入失敗或斷線（6.5）：整頁錯誤畫面＋「再試一次」（收起品牌載入畫面也在裡面）；不支援 WebGL 由 SceneFallback 收
+  if (error) return <ErrorScreen detail={error} />;
 
   return (
     <main ref={main} className="scene-page">
@@ -574,11 +578,6 @@ export default function ScenePage() {
           <PerfPanel />
         </Suspense>
       )}
-      {error && (
-        <p className="scene-status" role="alert">
-          資料載入失敗：{error}
-        </p>
-      )}
       <div ref={top} className="scene-top">
         {/* 3.24 起上方不放按鈕（都收進底座的「⋯更多」）；只剩打開的連結有問題時的說明 */}
         {notice && <LinkNotice text={notice} onClose={() => setNotice(null)} />}
@@ -601,6 +600,8 @@ export default function ScenePage() {
           <About month={data.month} basemap={data.aboutBasemap} stations={data.stations.stations} districts={data.districts.districts} />
         )}
       </div>
+      {/* 鍵盤選行政區（6.5）：Tab 順序在底座之後，Tab 到才出現；搭乘中、搜尋與關於蓋著時不出 */}
+      {data && !riding && !searching && !aboutOpen && <DistrictKeys districts={data.view.districts} />}
       {data && riding && (
         <RideControls
           data={data}

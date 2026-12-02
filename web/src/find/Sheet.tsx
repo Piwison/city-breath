@@ -1,5 +1,6 @@
 // 下方面板的外框（4.1 搜尋與通勤面板；3.17 關於）：從 FindStation.tsx 拆出來，關於面板也用，不必反過來依賴搜尋。
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { FOCUS, rescueFocus } from "../state/focus";
 import "./find.css";
 
 function CloseIcon() {
@@ -29,8 +30,14 @@ export function Sheet({
   className?: string;
 }) {
   const back = useRef<Element | null>(null);
-  useEffect(() => {
+  const ref = useRef<HTMLElement>(null);
+  // 打開它的按鈕：要在裡面的輸入框搶到焦點之前記（子元件的 effect 先跑，layout effect 又比所有 effect 早）
+  useLayoutEffect(() => {
     back.current = document.activeElement;
+  }, []);
+  useEffect(() => {
+    // 鍵盤（6.5）：打開它的按鈕跟著不見（例：更多清單翻回），裡面又沒有輸入框搶焦點時，焦點接到面板本身
+    rescueFocus(FOCUS.panel, () => ref.current);
     const onKey = (e: KeyboardEvent) => {
       // 分享面板（dialog）開著時 Esc 歸它
       if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open]")) return;
@@ -45,7 +52,7 @@ export function Sheet({
     };
   }, [onClose]);
   return (
-    <section className={`hud find-sheet${className ? ` ${className}` : ""}`} data-wide={wide ? "" : undefined} role="dialog" aria-label={title}>
+    <section ref={ref} tabIndex={-1} className={`hud find-sheet${className ? ` ${className}` : ""}`} data-wide={wide ? "" : undefined} role="dialog" aria-label={title}>
       <header className="find-sheet-head">
         <h2>{title}</h2>
         <button type="button" className="find-close" aria-label={`關閉${title}`} onClick={onClose}>

@@ -1,0 +1,72 @@
+// 冒煙測試共用（6.5）：開首頁、統一截圖、只用 Tab 走到某顆按鈕、檢查焦點看得見。
+// 等待一律看畫面狀態（品牌載入畫面收起、底座的按鈕可以按），不用固定秒數：CI 沒有 GPU，場景是軟體渲染、很慢。
+/// <reference types="node" />
+import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, type Page } from "@playwright/test";
+
+/** 截圖統一放這裡；CI 把整個資料夾存成產物「e2e-screenshots」。 */
+export const SHOTS = join(dirname(fileURLToPath(import.meta.url)), "screenshots");
+
+/** 截一張整個視窗（390×844、DPR 2）。名字照「流程-序號-畫面」。 */
+export async function shot(page: Page, name: string): Promise<void> {
+  mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: join(SHOTS, `${name}.png`) });
+}
+
+/** 首頁底座（沒開卡時）。 */
+export const deck = (page: Page) => page.locator("section.home-deck");
+
+/**
+ * 打開首頁（或帶查詢字串的分享連結）並等到可以操作：品牌載入畫面收起、場景畫出第一格。
+ * home＝也等首頁底座的三條路都能按（打開的是卡片連結時不等底座）。
+ */
+export async function open(page: Page, path = "/", { home = true } = {}): Promise<void> {
+  await page.goto(path);
+  await expect(page.locator("#boot")).toHaveCount(0, { timeout: 90_000 });
+  if (home) {
+    await expect(deck(page).getByRole("button", { name: "搭板南線" })).toBeEnabled();
+    await expect(deck(page).getByRole("button", { name: "找你的站" })).toBeEnabled();
+  }
+}
+
+/** 目前焦點元素的名字：aria-label，沒有就是看得到的字。 */
+export function focusedName(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const a = document.activeElement as HTMLElement | null;
+    if (!a || a === document.body) return "";
+    return (a.getAttribute("aria-label") ?? a.textContent ?? "").replace(/\s+/g, " ").trim();
+  });
+}
+
+/** 等焦點落到名字符合的元素上（焦點常在資料載好、元件掛上後才移過去，不能只看一次）。 */
+export async function expectFocusOn(page: Page, name: string | RegExp): Promise<void> {
+  const poll = expect.poll(() => focusedName(page), { message: `焦點要在「${name}」` });
+  await (typeof name === "string" ? poll.toBe(name) : poll.toMatch(name));
+}
+
+/** 只按 Tab，直到焦點落在名字符合的元素上（最多 max 次）。 */
+export async function tabTo(page: Page, name: RegExp, max = 80): Promise<void> {
+  for (let i = 0; i < max; i++) {
+    await page.keyboard.press("Tab");
+    if (name.test(await focusedName(page))) return;
+  }
+  throw new Error(`按了 ${max} 次 Tab 還是到不了 ${name}（停在「${await focusedName(page)}」）`);
+}
+
+/** 焦點看得見：焦點元素（或包著它的輸入框外框）是 :focus-visible，而且畫得出框。 */
+export async function expectFocusRing(page: Page): Promise<void> {
+  const ring = await page.evaluate(() => {
+    const a = document.activeElement as HTMLElement | null;
+    if (!a || a === document.body) return { focused: false, visible: false, drawn: false };
+    const box = a.closest<HTMLElement>(".find-input, .commute-hour") ?? a;
+    const cs = getComputedStyle(box);
+    return {
+      focused: true,
+      visible: a.matches(":focus-visible"),
+      drawn: cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0,
+    };
+  });
+  expect(ring, "焦點要看得見").toEqual({ focused: true, visible: true, drawn: true });
+}

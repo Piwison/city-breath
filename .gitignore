@@ -9,3 +9,8 @@ __pycache__/
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# 瀏覽器冒煙測試的產物（CI 存成 e2e-screenshots）
+web/e2e/screenshots/
+web/e2e/results/
+web/e2e/report/

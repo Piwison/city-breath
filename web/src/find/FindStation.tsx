@@ -2,7 +2,7 @@
 // 這裡只畫面板。按了從下方浮起搜尋面板（打字、依路線分組、最近用過的站在最上面）；選一站＝selectStation()：鏡頭飛到那站（Selection.tsx
 // 的 SelectionCamera，減少動態時直接切）、開車站卡（3.12），卡上的「從這站找通勤」打開通勤面板。播放中也能直接按（不暫停；
 // 選了站、開了卡才暫停，和點地圖一樣）。也可以不搜尋、直接點地圖。
-// 搜尋面板的開關是首頁的暫時 UI 狀態（ScenePage 持有、經 open／onOpenChange 傳進來；不進網址、不保存）；
+// 搜尋面板的開關是首頁的暫時 UI 狀態（state/view.ts 的 searching，ScenePage 經 open／onOpenChange 傳進來；不進網址、不保存）；
 // 通勤面板由 state/view.ts 的 commute 決定開不開：
 // 起訖還沒選齊是這裡的通勤面板，選齊了（commuteReady）換成通勤卡（4.2；首頁由 ScenePage 的 Bottom 開，替代頁在這裡開）。
 // 打開搜尋送 commute_input_started（AD-20，不帶 props；StationSearch.tsx 的 startSearch）。
@@ -14,8 +14,10 @@ import { loadBasemap, loadDistricts, loadMeta, loadMonths, loadStations } from "
 import { searchModel, type SearchModel } from "../data/stationSearch";
 import type { DistrictsFile, Station } from "../data/types";
 import { useMeta } from "../data/useMeta";
+import { ErrorScreen } from "../error/ErrorScreen";
 import { pickHour } from "../state/clock";
-import { parseQuery, planLink } from "../state/url";
+import { BAD_LINK_FALLBACK, LinkNotice, NEEDS_3D, staleLink } from "../share/LinkNotice";
+import { clearViewQuery, parseQuery, planLink, showLatestMonth } from "../state/url";
 import {
   clearCommute,
   commuteReady,
@@ -128,6 +130,7 @@ export function FallbackFind() {
   const [data, setData] = useState<CommuteData>();
   const [aboutBasemap, setAboutBasemap] = useState<AboutBasemap>();
   const [error, setError] = useState<string>();
+  const [notice, setNotice] = useState<string | null>(null);
   const commute = useView((s) => s.commute);
   useEffect(() => {
     let alive = true;
@@ -137,19 +140,38 @@ export function FallbackFind() {
         if (!alive) return;
         const model = searchModel(st.stations, basemap.stationLines, basemap.lines);
         setMonth(latest);
-        // 通勤卡的分享連結（4.2）：替代頁也回到同一張通勤卡（日型、起訖、時段）；連結看不懂就照常給空的面板
-        const plan = planLink(parseQuery(location.search), {
+        // 通勤卡的分享連結（4.2）：替代頁也回到同一張通勤卡（日型、起訖、時段）。
+        // 6.5 審查「分享卡」M3：其他連結和 3D 首頁一樣說明並整理網址——看不懂的退回通勤面板、清掉網址；
+        // 行政區卡、車站卡、搭乘的連結要 3D 才畫得出來，說明後清掉網址；舊月份照樣還原通勤卡並註明、網址換成最新月份
+        const query = parseQuery();
+        const districtIds = new Set(basemap.districts.map((d) => d.id));
+        const plan = planLink(query, {
           months,
           latest,
-          hasDistrict: () => true,
+          hasDistrict: (id) => districtIds.has(id),
           hasStation: (id) => model.byId.has(id),
           canBeDest: (id) => model.stations[model.byId.get(id) ?? -1]?.exitsRecorded === true,
+          canRide: (line, id) => basemap.stationLines[id]?.includes(line as never) ?? false,
         });
-        if (plan.kind === "restore" && plan.commute) {
-          const day = parseQuery(location.search).state.dayType;
-          if (day) setDayType(day);
-          pickHour(plan.commute.h);
-          restoreCommute(plan.commute);
+        if (plan.kind === "fallback") {
+          clearViewQuery();
+          setNotice(BAD_LINK_FALLBACK);
+        } else if (plan.kind === "restore") {
+          if (plan.commute) {
+            if (query.state.dayType) setDayType(query.state.dayType);
+            pickHour(plan.commute.h);
+            restoreCommute(plan.commute);
+            if (plan.staleMonth) {
+              showLatestMonth(latest);
+              setNotice(staleLink(plan.staleMonth, latest));
+            }
+          } else if (plan.district || plan.station || plan.ride) {
+            clearViewQuery();
+            setNotice(NEEDS_3D);
+          } else if (plan.staleMonth) {
+            showLatestMonth(latest);
+            setNotice(staleLink(plan.staleMonth, latest));
+          }
         }
         setAboutBasemap({ sources: basemap.sources, notes: basemap.notes, lines: basemap.lines, headway: basemap.headway });
         setData({ month: latest, meta, stations: st.stations, model });
@@ -163,10 +185,12 @@ export function FallbackFind() {
   useEffect(() => {
     if (!commute) openCommute(null);
   }, [commute]);
-  if (error) return <p role="alert">資料載入失敗：{error}</p>;
+  // 資料載不到（6.5）：替代頁維持原本的靜態說明，這裡放錯誤畫面同一段說明與「再試一次」
+  if (error) return <ErrorScreen inline detail={error} />;
   if (!data) return <p className="commute-status">載入車站中…</p>;
   return (
     <div className="find-inline">
+      {notice && <LinkNotice inline text={notice} onClose={() => setNotice(null)} />}
       <CommuteInput data={data} />
       {/* 起訖選齊：同一張通勤卡從下方浮起（4.2）；面板留在頁面上，可以直接改起訖。
           掛在 body：替代頁的外框是玻璃面（backdrop-filter），在它裡面的卡片會被它框住，不會貼齊畫面下緣 */}
