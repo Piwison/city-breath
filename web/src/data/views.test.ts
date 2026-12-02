@@ -52,6 +52,7 @@ function synthetic(m0: DistrictMatrix, holiday0: DistrictMatrix = m0): DistrictF
     districts: ["A", "B", "C"],
     weekday: [m0, null, quiet],
     holiday: [holiday0, null, quiet],
+    withheld: { weekday: [], holiday: [] },
   };
 }
 

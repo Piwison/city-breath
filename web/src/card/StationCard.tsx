@@ -271,7 +271,7 @@ function Destinations({
     return (
       <div>
         {head}
-        <p className="card-note">這一小時每個方向都少於 10 人。</p>
+        <p className="card-note">這一小時每個方向都少於 10 人或不公開。</p>
       </div>
     );
   const all = stations.stations;
@@ -318,8 +318,8 @@ function Destinations({
         ))}
         （上面 {dest.top.length} 站依所在區加總）
       </p>
-      {dest.top.length < STATION_DESTINATIONS && <p className="card-note">其餘方向都少於 10 人，不列出。</p>}
-      <p className="card-note">點一站看那條緞帶；少於 10 人的方向不列出、也不畫。</p>
+      {dest.top.length < STATION_DESTINATIONS && <p className="card-note">其餘方向少於 10 人或不公開，不列出。</p>}
+      <p className="card-note">點一站看那條緞帶；少於 10 人或不公開的方向不列出、也不畫。</p>
     </div>
   );
 }

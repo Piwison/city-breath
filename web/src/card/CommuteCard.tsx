@@ -2,6 +2,7 @@
 // 共用卡框（兩段高度、打開就暫停、卡內時間列、標題列分享鈕）。第一行是一句答案（data/answer.ts commuteAnswer），
 // 下面依序是「早一點、晚一點出門呢？」三格（點了直接換時段，A3）、同路人數與名次、這小時從起站出發最常去的前 5 站。
 // 數字全部來自 computeCommute／nearbyHours（od 分片，AD-6），經 data/format.ts：少於 10 人寫「少於 10 人」、不排名（AD-3），
+// 為了防反推而一併隱藏的格寫「不公開」、不排名（od 分片的 withheld，1.17），
 // 停駛寫「停止營運」不寫 0（AD-5）。時段只有一份：卡上的時段＝畫面的時刻（view.hour；writeTime 同步 commute.h），
 // 卡內時間列與三格都經 clock 換時段；日型跟畫面的平日／假日。
 // 分享（3.15 面板）：預覽與「存成圖片」用 4.3 的版型（share/card.ts commuteCard，render.ts 依資料重畫，AD-17），
@@ -11,7 +12,7 @@
 import { useEffect } from "react";
 import { commuteAnswer } from "../data/answer";
 import { computeCommute, nearbyHours, type CommuteResult } from "../data/commute";
-import { formatCount, formatNumber } from "../data/format";
+import { formatCount, formatNumber, hiddenText, WITHHELD } from "../data/format";
 import { CLOSED, whenLabel } from "../data/periods";
 import type { DayType, MetaFile, Station } from "../data/types";
 import { useOdShard, type OdState } from "../data/useOdShard";
@@ -89,7 +90,10 @@ export function CommuteCardView({ commute, month, stations, byId, meta, onClose 
   const answer =
     res === undefined
       ? undefined
-      : commuteAnswer({ origin: os.display, dest: ds.display, dayType, hour: h, operating, companions: res?.companions ?? null });
+      : commuteAnswer({
+          origin: os.display, dest: ds.display, dayType, hour: h, operating,
+          companions: res?.companions ?? null, withheld: res?.withheld ?? false,
+        });
   const day = dayType === "weekday" ? "平日" : "假日";
 
   return (
@@ -126,7 +130,7 @@ export function CommuteCardView({ commute, month, stations, byId, meta, onClose 
             <h3 className="card-sec">早一點、晚一點出門呢？・點一下換時段</h3>
             <div className="commute-near" role="group" aria-label="早一小時、這個時段、晚一小時的同路人數，點一下換時段">
               {nearbyHours(od.shard, oi, di, dayType, h).map((c) => {
-                const value = c.operating ? formatCount(c.companions) : CLOSED;
+                const value = c.operating ? formatCount(c.companions, hiddenText(c.withheld)) : CLOSED;
                 return (
                   <button
                     key={c.offset}
@@ -148,12 +152,12 @@ export function CommuteCardView({ commute, month, stations, byId, meta, onClose 
           {res ? (
             <div className="card-stats">
               <div>
-                <b className="num">{formatNumber(res.companions)}</b>
+                <b className="num">{formatNumber(res.companions, res.withheld ? WITHHELD : undefined)}</b>
                 <span>平均同路（人）</span>
               </div>
               <div>
                 <b className="num">{res.rank !== null ? `第 ${res.rank}` : res.companions === null ? "不排名" : "—"}</b>
-                <span>{res.companions === null ? "少於 10 人不排名" : `熱門目的地（共 ${res.rankedOf} 站）`}</span>
+                <span>{res.companions === null ? (res.withheld ? "不公開，不排名" : "少於 10 人不排名") : `熱門目的地（共 ${res.rankedOf} 站）`}</span>
               </div>
               <div>
                 <b className="num">{formatNumber(res.departures, CLOSED)}</b>
@@ -168,7 +172,7 @@ export function CommuteCardView({ commute, month, stations, byId, meta, onClose 
             <div>
               <h3 className="card-sec">從{os.display}出發最常去・這一小時</h3>
               {res.top.length === 0 ? (
-                <p className="card-note">這一小時每個方向都少於 10 人。</p>
+                <p className="card-note">這一小時每個方向都少於 10 人或不公開。</p>
               ) : (
                 <ol className="card-rank commute-top">
                   {res.top.map((t, k) => {
@@ -199,7 +203,7 @@ export function CommuteCardView({ commute, month, stations, byId, meta, onClose 
       <p className="card-note">
         {monthLabel(month)}
         {day}平均{meta ? `（${meta.dayCounts[dayType]} 天）` : ""}。同路＝同一小時從{os.display}進站、在{ds.display}出站的人；
-        起訖是進出站配對，不是實際乘車路徑。少於 10 人不顯示數字、不排名。
+        起訖是進出站配對，不是實際乘車路徑。少於 10 人或不公開的不顯示數字、不排名。
       </p>
     </CardFrame>
   );

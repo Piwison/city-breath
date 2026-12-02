@@ -81,7 +81,7 @@ describe("搜尋清單（4.1）", () => {
     rememberStation(idOf("象山"));
     expect(calls).toEqual([]);
     const [o, d] = [file.stations.find((s) => s.display === "頂溪")!, file.stations.find((s) => s.display === "台北車站")!];
-    const result = { companions: 120, companionsLabel: "120 人", departures: 900, rank: 1, rankedOf: 40, top: [] };
+    const result = { companions: 120, withheld: false, companionsLabel: "120 人", departures: 900, rank: 1, rankedOf: 40, top: [] };
     const url = shareUrl({ month, dayType: "weekday", commute: { o: o.id, d: d.id, h: 8 } }, "https://example.test/");
     const card = JSON.stringify(commuteCard({ meta, origin: o, dest: d, dayType: "weekday", hour: 8, result, url }));
     for (const s of ["淡水", "象山", idOf("淡水"), idOf("象山")]) expect(card).not.toContain(s);

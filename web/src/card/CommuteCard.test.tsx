@@ -113,6 +113,37 @@ describe("通勤卡（4.2）", () => {
     expect(card.rank).toBeNull();
   });
 
+  it("不公開（od 分片 withheld 裡的格，1.17）：答案、數字、名次、鄰格、分享圖都寫「不公開」，不寫「少於 10 人」", async () => {
+    // 真實資料裡找一格不公開的：起站分片平日某小時、某迄站
+    let found: { o: number; d: number; h: number; shard: OdShard } | null = null;
+    for (const s of stations) {
+      const load = odFiles[`../../public/data/${month}/od/${s.id}.json`];
+      if (!load) continue;
+      const shard = await load();
+      const w = shard.withheld.weekday.find(([h, d]) => d !== byId.get(s.id) && h >= 6 && h <= 22);
+      if (w) {
+        found = { o: byId.get(s.id)!, d: w[1], h: w[0], shard };
+        break;
+      }
+    }
+    expect(found).not.toBeNull();
+    const { o, d, h, shard } = found!;
+    const res = computeCommute(shard, o, d, "weekday", h)!;
+    expect(res.companions).toBeNull();
+    expect(res.withheld).toBe(true);
+    const html = render(o, d, h, shard);
+    expect(html).toContain(`平日 ${h} 點，和你一樣從${stations[o].display}到${stations[d].display}的人數不公開`);
+    expect(html).toContain('<b class="num">不公開</b><span>平均同路（人）</span>');
+    expect(html).toContain('<b class="num">不排名</b><span>不公開，不排名</span>');
+    expect(html).toContain(`這個時段，${h} 點出發：不公開`);
+    expect(html).not.toContain(`的人少於 10 人`);
+    const target = commuteShareTarget({ origin: stations[o], dest: stations[d], dayType: "weekday", hour: h, when: "", answer: "x", result: res, meta });
+    const card = target.image!("https://city.example/?from=a&to=b&at=8");
+    expect(card.companions).toBeNull();
+    expect(card.withheld).toBe(true);
+    expect(card.rank).toBeNull();
+  });
+
   it("停止營運：答案寫明沒有列車、不寫 0；停駛的鄰格寫「停止營運」且不能點；沒有圖可存", async () => {
     const [o, d] = [at("頂溪"), at("台北車站")];
     const shard = await shardOf(stations[o].id);

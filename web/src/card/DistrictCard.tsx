@@ -5,7 +5,7 @@
 // 數字都由 views.ts／traits.ts 的純函式算：null 不排名、不當 0（AD-3），整天只加有公開人數的小時。
 import { boundaryNotes } from "../data/about";
 import { districtAnswer } from "../data/answer";
-import { formatCount, SUPPRESS_BELOW, UNDER } from "../data/format";
+import { formatCount, hiddenText, SUPPRESS_BELOW } from "../data/format";
 import { whenLabel } from "../data/periods";
 import { busiestStations } from "../data/traits";
 import type { DistrictFlowsFile, DistrictsFile } from "../data/types";
@@ -32,7 +32,7 @@ const rankName = (r: DistrictRank, names: Map<string, string>) => names.get(r.id
 
 function RankList({ list, kind, district, names }: { list: DistrictRank[]; kind: "out" | "in"; district: string; names: Map<string, string> }) {
   const focus = useView((s) => s.focus);
-  if (list.length === 0) return <p className="card-note">每個方向都少於 10 人。</p>;
+  if (list.length === 0) return <p className="card-note">每個方向都少於 10 人或不公開。</p>;
   const top = list.slice(0, 3);
   const more = list.slice(3, 5);
   const max = top[0].value || 1;
@@ -135,7 +135,7 @@ export function DistrictCard({ id, flows, districts, source, stations, legend }:
           </div>
           <p className="card-stay">
             留在區內{" "}
-            {ranks.stay !== null && ranks.stay >= SUPPRESS_BELOW ? <b className="num">{formatCount(ranks.stay)}</b> : UNDER}
+            {ranks.stay !== null && ranks.stay >= SUPPRESS_BELOW ? <b className="num">{formatCount(ranks.stay)}</b> : hiddenText(ranks.stayWithheld)}
           </p>
         </div>
       ) : (
@@ -167,7 +167,7 @@ export function DistrictCard({ id, flows, districts, source, stations, legend }:
         {monthLabel(flows.month)}
         {dayType === "weekday" ? "平日" : "假日"}平均。
         {whole ? "整天＝各小時的平均人次加總，只算有公開人數的小時；地圖上的流向仍是這一小時。" : "每小時平均人次。"}
-        去哪、誰來只列別區，留在區內的另寫一行；少於 10 人的方向不列出。
+        去哪、誰來只列別區，留在區內的另寫一行；少於 10 人或不公開的方向不列出。
         {d?.inflowPartial ? "這區有環狀線車站，出站未入檔，「誰來」會少算。" : ""}
       </p>
     </CardFrame>

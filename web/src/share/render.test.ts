@@ -59,6 +59,7 @@ const shard: OdShard = {
   holiday: Array.from({ length: 24 }, () => null),
   weekdayDepartures: Array.from({ length: 24 }, () => 400),
   holidayDepartures: Array.from({ length: 24 }, () => null),
+  withheld: { weekday: [], holiday: [] },
 };
 
 function card(dest: number, hour = 8, names: [string, string] = ["板橋", "台北車站"]): CommuteCard {
@@ -105,6 +106,30 @@ describe("通勤卡", () => {
     // 卡上出現的數字只有門檻 10、時段 8 與頁尾的月份、天數、資料集與網址
     const numbers = texts.flatMap((t) => t.text.match(/\d[\d,]*/g) ?? []);
     expect(new Set(numbers)).toEqual(new Set(["10", "8", "2026", "9", "20", "1", "128506"]));
+  });
+
+  it("不公開（1.17）：圖上寫「不公開」與原因，不寫「少於 10 人」、不出現人數與名次", () => {
+    const c: CommuteCard = { ...card(3), withheld: true };
+    const { all, texts } = draw(c);
+    expect(all()).toContain("不公開");
+    expect(all()).not.toContain("少於 10 人");
+    expect(all()).not.toMatch(/熱門目的地/);
+    // 卡上出現的數字只有時段 8 與頁尾的月份、天數、資料集與網址（連門檻 10 都不寫）
+    const numbers = texts.flatMap((t) => t.text.match(/\d[\d,]*/g) ?? []);
+    expect(new Set(numbers)).toEqual(new Set(["8", "2026", "9", "20", "1", "128506"]));
+  });
+
+  it("大數字經 format.ts（6.5 審查 L1）：companions 7 不印數字、不給名次；1234 加千分位", () => {
+    const seven = commuteCard({
+      meta, origin: { display: "板橋" }, dest: { display: "台北車站" }, dayType: "weekday", hour: 8, url: URL_,
+      result: { ...computeCommute(shard, 0, 1, "weekday", 8)!, companions: 7, rank: 3 },
+    });
+    expect(seven.rank).toBeNull();
+    const { all, texts } = draw(seven);
+    expect(all()).toContain("少於 10 人");
+    expect(texts.some((t) => /(?<![\d,])7(?![\d,])/.test(t.text))).toBe(false);
+    const big = draw({ ...card(1), companions: 1234 });
+    expect(big.all()).toContain("1,234");
   });
 
   it("頁尾有資料月份、來源與網址，而且在安全區內", () => {

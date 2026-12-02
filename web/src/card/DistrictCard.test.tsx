@@ -82,6 +82,16 @@ describe("行政區卡（3.21）", () => {
     expect(html).toMatch(/留在區內 少於 10 人/);
   });
 
+  it("對角線不公開（district-flows 的 withheld，1.17）：寫「不公開」，不寫「少於 10 人」", () => {
+    const hit = flows.withheld.weekday.find(([, a, b]) => a === b);
+    expect(hit).toBeDefined();
+    const [h, i] = hit!;
+    seek(h);
+    const html = text(card(flows.districts[i]));
+    expect(html).toMatch(/留在區內 不公開/);
+    expect(html).toContain("少於 10 人或不公開的方向不列出");
+  });
+
   it("最忙的站標「這個時段最忙」，整天標「整天最忙」；卡上沒有「此刻」", () => {
     const html = card(idOf("大安區"));
     expect(html).toContain("這個時段最忙");

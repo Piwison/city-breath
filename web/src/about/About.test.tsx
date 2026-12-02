@@ -58,13 +58,16 @@ describe("關於頁（3.17）", () => {
     expect(t).toContain(`資料：${monthText}・平日 ${meta.dayCounts.weekday} 天、假日 ${meta.dayCounts.holiday} 天的平均`);
   });
 
-  it("五項資料說明：出處、授權、起訖是什麼、少於 10 人與環狀線、活動日", () => {
+  it("五項資料說明：出處、授權、起訖是什麼、少於 10 人・不公開與環狀線、活動日", () => {
     const dts = [...html.matchAll(/<dt>([^<]*)<\/dt>/g)].map((m) => m[1]);
-    expect(dts).toEqual(["出處", "授權", "起訖是什麼", "少於 10 人與環狀線", "活動日"]);
+    expect(dts).toEqual(["出處", "授權", "起訖是什麼", "少於 10 人、不公開與環狀線", "活動日"]);
     expect(t).toContain(`${meta.source.publisher}〈${meta.source.name}〉`);
     expect(t).toContain(meta.source.license);
     expect(t).toContain("不是實際走的路線");
     expect(t).toContain("「少於 10 人」");
+    // 「不公開」的意思（1.17，6.5 審查 M1）：為了防反推而多藏的格，人數不一定少於 10
+    expect(t).toContain("「不公開」");
+    expect(t).toMatch(/不一定少於\s*10/);
     expect(t).toContain(`環狀線的 ${stationsFile.stations.filter((s) => !s.exitsRecorded).length} 個站`);
     expect(t).toContain("原因未查證");
   });
