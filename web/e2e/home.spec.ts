@@ -139,3 +139,46 @@ test("點地圖上的行政區開行政區卡，× 關掉", async ({ page }) => 
   await expect(card).toHaveCount(0);
   await expect(deck(page)).toBeVisible();
 });
+
+// ── 6.5 獨立審查後補的（場景點選 M1、分享卡 M2） ──
+
+test("「找你的站」開著時點面板外的區：只收面板，不開卡", async ({ page }) => {
+  // 桌機寬度：面板置中、兩旁露出的場景點得到區（手機上面板蓋住大半，露出的多半是天空）
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  await deck(page).getByRole("button", { name: "找你的站" }).click();
+  const search = page.getByRole("dialog", { name: "找你的站" });
+  await expect(search).toBeVisible();
+  // 挑一個在面板外、看得到的區名，點它的位置（區名不擋點擊，點到的是那一區的地塊）
+  const sheet = (await search.boundingBox())!;
+  const find = () =>
+    page.locator(".dlabel:not([hidden])").evaluateAll(
+      (els, r) =>
+        els
+          .map((e) => e.getBoundingClientRect())
+          .map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }))
+          .find((p) => p.x < r.x - 20 || p.x > r.x + r.width + 20 || p.y < r.y - 20) ?? null,
+      sheet,
+    );
+  // 面板打開後區名會重新排一次（標籤的安全區跟著變），等到排好
+  await expect.poll(find, { message: "面板外要有看得到的區名" }).not.toBeNull();
+  const spot = await find();
+  await page.mouse.click(spot!.x, spot!.y);
+  await expect(search).toHaveCount(0);
+  await expect(page.locator("section.card")).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.get("district")).toBeNull();
+  await expect(deck(page)).toBeVisible();
+});
+
+test("320px 寬的分享面板不橫向溢出", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await open(page, "/?month=2026-09&day=weekday&hour=8&from=sd3f4ec1f&to=s560caae9&at=8", { home: false });
+  const card = page.locator('section.card[data-kind="commute"]');
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "分享" }).click();
+  const panel = page.locator("dialog[open]");
+  await expect(panel.getByRole("button", { name: "複製連結" })).toBeVisible();
+  const { scroll, client } = await panel.evaluate((d) => ({ scroll: d.scrollWidth, client: d.clientWidth }));
+  expect(scroll).toBeLessThanOrEqual(client);
+  await shot(page, "share-01-panel-320");
+});

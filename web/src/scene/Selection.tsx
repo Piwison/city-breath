@@ -1,5 +1,7 @@
 // 點行政區、點站（3.6、3.1）：點擊判斷與選取後的鏡頭。
-// 點擊：按下到放開移動 < 6px、只有一根手指才算點（拖曳、捏合交給鏡頭）。
+// 點擊：只有主按鍵、整段按住期間移動都 < 6px、只有一根手指才算點（拖曳、捏合、右鍵中鍵交給鏡頭）。
+// 6.5 審查「場景點選」後判斷抽成 tap.ts 的純函式：面板（找你的站、通勤、關於）開著時點場景只收面板；點在流向標籤上
+// 不選（標籤底下看不到的站不會被打開）；選了區之後點別區的站，行政區跟著換成那站的區。
 // 優先順序：站 > 緞帶 > 區。先看站珠（螢幕距離 22px 內＝手機 44px 的目標；放大或選了區才有可點的站，
 // stationRules.ts），緞帶目前不能點（聚焦從行政區卡點，之後加在這一步），再用 raycaster 打 21 區的地塊
 // （一個平面陣列、不遞迴，threejs-core-raycaster）；點到空白處關卡。
@@ -13,13 +15,14 @@ import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { Raycaster, Vector2, type Intersection, type Mesh, type Object3D } from "three";
 import type { BaseView, StationIndex } from "../data/views";
-import { clearCommute, closeCard, getView, selectDistrict, selectStation, setAway, useView } from "../state/view";
+import { clearCommute, closeCard, dismissPanels, getView, panelOpen, selectDistrict, selectStation, setAway, useView } from "../state/view";
+import type { LabelBoard } from "./DistrictLabels";
 import type { PressLink } from "./DistrictLift";
 import type { StationLink } from "./Stations";
 import { project } from "./projection";
+import { inRects, isPrimaryPress, tapResult, TAP_SLOP } from "./tap";
 
-/** 移動超過幾像素就不算點。 */
-const TAP_SLOP = 6;
+export { TAP_SLOP };
 /** 站珠的命中半徑（螢幕像素）。 */
 export const STATION_HIT_PX = 22;
 
@@ -37,7 +40,19 @@ export function nearestSpot(spots: readonly { id: string; x: number; y: number }
   return best;
 }
 
-export function SelectionInput({ view, stations, press }: { view: BaseView; stations: StationLink; press: PressLink }) {
+export function SelectionInput({
+  view,
+  index,
+  stations,
+  press,
+  board,
+}: {
+  view: BaseView;
+  index: StationIndex;
+  stations: StationLink;
+  press: PressLink;
+  board: LabelBoard;
+}) {
   const gl = useThree((s) => s.gl);
   const get = useThree((s) => s.get);
 
@@ -68,10 +83,15 @@ export function SelectionInput({ view, stations, press }: { view: BaseView; stat
       ray.intersectObjects(meshes(), false, hits);
       return (hits[0]?.object.userData.district as string | undefined) ?? null;
     };
+    const stationDistrict = (id: string | null) => {
+      const i = id === null ? undefined : index.byId.get(id);
+      return i === undefined ? null : index.stations[i].district;
+    };
 
     // 按著的手指（pointerId）：放開可能發生在畫面外，所以放開與取消聽 window
     const active = new Set<number>();
-    let down: { x: number; y: number; id: string | null } | null = null;
+    // 這一次按下：只記主按鍵（右鍵、中鍵、Ctrl／⌘＋點是轉動與縮放鏡頭，審查 M2）；move＝整段按住期間的最大位移（M3）
+    let down: { pointer: number; x: number; y: number; id: string | null; move: number } | null = null;
     const release = () => {
       if (down?.id) press.press?.(down.id, false);
       down = null;
@@ -83,53 +103,92 @@ export function SelectionInput({ view, stations, press }: { view: BaseView; stat
         release();
         return;
       }
-      // 按在可點的站上：之後放開會選站，不壓扁後面的區
+      if (!isPrimaryPress(e)) return;
+      // 按在可點的站上：之後放開會選站，不壓扁後面的區；面板開著時這一下只收面板，也不壓扁
       const r = el.getBoundingClientRect();
-      const onStation = nearestSpot(stations.spots, e.clientX - r.left, e.clientY - r.top) !== null;
-      const id = onStation ? null : districtAt(e);
-      down = { x: e.clientX, y: e.clientY, id };
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      const quiet = panelOpen() || inRects(board.rects, x, y) || nearestSpot(stations.spots, x, y) !== null;
+      const id = quiet ? null : districtAt(e);
+      down = { pointer: e.pointerId, x: e.clientX, y: e.clientY, id, move: 0 };
       if (id) press.press?.(id, true);
+    };
+    const onMove = (e: PointerEvent) => {
+      const d = down;
+      if (!d || e.pointerId !== d.pointer) return;
+      d.move = Math.max(d.move, Math.hypot(e.clientX - d.x, e.clientY - d.y));
+      // 開始拖曳（平移鏡頭）：起手那一區彈回，不像被選了（審查 L1）
+      if (d.move > TAP_SLOP && d.id) {
+        press.press?.(d.id, false);
+        d.id = null;
+      }
     };
     const onUp = (e: PointerEvent) => {
       active.delete(e.pointerId);
       const d = down;
+      if (d && e.pointerId !== d.pointer) return;
       release();
-      if (getView().ride) return;
-      // 只算在畫布上放開、幾乎沒移動的點
-      if (!d || e.target !== el || Math.hypot(e.clientX - d.x, e.clientY - d.y) > TAP_SLOP) return;
+      if (!d) return;
       const v = getView();
       const r = el.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
       // 1. 站：spots 只有這一格點得到的站（放大、選中的區、已選站），手指在站珠 22px 內就算點站
-      const sid = nearestSpot(stations.spots, e.clientX - r.left, e.clientY - r.top);
-      if (sid) {
-        navigator.vibrate?.(6);
-        // 通勤卡（4.2）蓋在車站卡上：點地圖就收起通勤，露出點到的那張卡
-        clearCommute();
-        selectStation(sid);
-        return;
+      const sid = nearestSpot(stations.spots, x, y);
+      const result = tapResult({
+        riding: v.ride !== null,
+        primary: true,
+        maxMove: Math.max(d.move, Math.hypot(e.clientX - d.x, e.clientY - d.y)),
+        onCanvas: e.target === el,
+        panelOpen: panelOpen(v),
+        onLabel: inRects(board.rects, x, y),
+        station: sid,
+        stationDistrict: stationDistrict(sid),
+        districtAt: () => districtAt(e),
+        current: { district: v.district, station: v.station, commute: v.commute !== null },
+      });
+      switch (result.kind) {
+        case "dismiss":
+          dismissPanels();
+          return;
+        case "station":
+          navigator.vibrate?.(6);
+          // 通勤卡（4.2）蓋在車站卡上：點地圖就收起通勤，露出點到的那張卡
+          clearCommute();
+          selectStation(result.id, result.district);
+          return;
+        case "district":
+          navigator.vibrate?.(6);
+          clearCommute();
+          selectDistrict(result.id);
+          return;
+        case "back":
+          navigator.vibrate?.(6);
+          clearCommute();
+          selectStation(null);
+          return;
+        case "close":
+          closeCard();
+          return;
+        case "none":
+          return;
       }
-      // 2. 緞帶：目前不能點（3.5、3.6 從卡片聚焦）；3. 區
-      const id = districtAt(e);
-      if (id) {
-        navigator.vibrate?.(6);
-        clearCommute();
-        if (id !== v.district) selectDistrict(id);
-        else if (v.station) selectStation(null);
-      } else if (v.district || v.station || v.commute) closeCard();
     };
     const onCancel = (e: PointerEvent) => {
       active.delete(e.pointerId);
-      release();
+      if (!down || e.pointerId === down.pointer) release();
     };
     el.addEventListener("pointerdown", onDown);
+    addEventListener("pointermove", onMove);
     addEventListener("pointerup", onUp);
     addEventListener("pointercancel", onCancel);
     return () => {
       el.removeEventListener("pointerdown", onDown);
+      removeEventListener("pointermove", onMove);
       removeEventListener("pointerup", onUp);
       removeEventListener("pointercancel", onCancel);
     };
-  }, [gl, get, view, stations, press]);
+  }, [gl, get, view, index, stations, press, board]);
   return null;
 }
 

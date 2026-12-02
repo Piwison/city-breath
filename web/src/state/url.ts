@@ -77,7 +77,11 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const LINE = /^(BR|R|R-3|G|G-3|O|BL|Y)$/;
 
 /** 讀網址 query 並記下不合法的鍵（AD-16：網址只在這裡讀寫）。不丟錯。 */
-export function parseQuery(search: string): ParsedQuery {
+/** 目前網址列的 query（網址只由這個檔讀寫，AD-16）。 */
+const currentSearch = () => (typeof location === "undefined" ? "" : location.search);
+
+/** 讀網址 query 並逐鍵檢查；沒給 search 就讀目前網址列（6.5 審查「分享卡」L2：呼叫端不直接讀 location）。 */
+export function parseQuery(search: string = currentSearch()): ParsedQuery {
   const q = new URLSearchParams(search);
   const state: UrlState = {};
   const invalid: ViewKey[] = [];
@@ -235,13 +239,21 @@ export function shareLink(v: ViewState = getView(), base: string = siteBase()): 
  * write 可替換（測試用）。
  */
 export function clearViewQuery(
-  search: string = typeof location === "undefined" ? "" : location.search,
+  search: string = currentSearch(),
   write: (search: string) => void = replaceSearch,
 ): void {
   // 通勤的三個鍵一起拿掉（含格式錯、只出現一部分的）
   const kept = new URLSearchParams(search.replace(/^\?/, ""));
   for (const k of ["from", "to", "at"]) kept.delete(k);
   const next = writeQuery(kept.toString(), {}, ["month", "dayType", "hour", "district", "station", "commute", "ride"]);
+  if (next !== search.replace(/^\?/, "")) write(next);
+}
+
+/**
+ * 舊月份的連結照樣還原後，網址的月份換成畫面上的月份（替代頁沒有 syncUrl，6.5 審查「分享卡」M3）。
+ */
+export function showLatestMonth(latest: string, search: string = currentSearch(), write: (search: string) => void = replaceSearch): void {
+  const next = writeQuery(search, { month: latest });
   if (next !== search.replace(/^\?/, "")) write(next);
 }
 

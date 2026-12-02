@@ -79,3 +79,23 @@ test("斷線（瀏覽器回報沒有網路）：說沒有連上網路", async ({
   await shot(page, "error-04-offline");
   await context.setOffline(false);
 });
+
+test("不支援 3D 收到看不懂的連結：說明並清掉網址（6.5 審查「分享卡」M3）", async ({ page }) => {
+  await noWebGL(page);
+  await page.goto("/?station=nope123&hour=8");
+  const main = page.locator("main.scene-fallback");
+  const notice = main.getByRole("status");
+  await expect(notice).toContainText("這個連結裡的站、行政區或時段在資料裡找不到，先帶你查通勤。", { timeout: 90_000 });
+  expect(new URL(page.url()).search).toBe("");
+  await notice.getByRole("button", { name: "知道了，關閉說明" }).click();
+  await expect(notice).toHaveCount(0);
+});
+
+test("不支援 3D 收到車站卡的連結：說明要 3D 才看得到，清掉網址", async ({ page }) => {
+  await noWebGL(page);
+  await page.goto("/?month=2026-09&hour=8&station=s560caae9");
+  const notice = page.locator("main.scene-fallback").getByRole("status");
+  await expect(notice).toContainText("要用 3D 模型才看得到", { timeout: 90_000 });
+  expect(new URL(page.url()).searchParams.get("station")).toBeNull();
+  await shot(page, "error-05-no-webgl-3d-link");
+});

@@ -61,6 +61,13 @@ export interface ViewState {
    * 「資料：…・來源 ›」打開、捲到來源清單。蓋在底座或小卡上面，關掉回到原本的畫面。不進網址、不保存。
    */
   about: AboutSection | null;
+  /**
+   * 首頁「找你的站」的搜尋面板開著（4.1；6.5 起從 ScenePage 搬進來，審查「場景點選」L6）。不進網址、不保存。
+   * 面板沒有遮罩：開著時點場景只收面板、不選東西（Selection.tsx）。
+   */
+  searching: boolean;
+  /** 首頁底座翻成「⋯更多」清單（3.24；6.5 起搬進來）。開卡、上車、碰到場景就翻回。不進網址、不保存。 */
+  menu: boolean;
 }
 
 export type AboutSection = "top" | "sources";
@@ -113,6 +120,8 @@ let state: ViewState = {
   ride: null,
   away: false,
   about: null,
+  searching: false,
+  menu: false,
 };
 const listeners = new Set<() => void>();
 /** 已送過 commute_result_shown 的起訖組（「起站>迄站」）；換起訖、收起通勤時重設。 */
@@ -182,6 +191,30 @@ export function closeAbout() {
   if (state.about !== null) set({ about: null });
 }
 
+/** 打開／收起「找你的站」的搜尋面板。 */
+export function setSearching(searching: boolean) {
+  if (searching !== state.searching) set({ searching });
+}
+
+/** 底座翻成／翻回「⋯更多」清單。 */
+export function setMenu(menu: boolean) {
+  if (menu !== state.menu) set({ menu });
+}
+
+/** 首頁的下方面板（找你的站、通勤面板還在選起訖、關於）有沒有開著：開著時點場景只收面板（6.5）。 */
+export function panelOpen(s: ViewState = state): boolean {
+  return s.searching || s.about !== null || (s.commute !== null && !commuteReady(s.commute));
+}
+
+/** 收起下方的面板（點了面板外的場景）：搜尋、關於、還在選起訖的通勤面板。不選東西、鏡頭不動。 */
+export function dismissPanels() {
+  const patch: Partial<ViewState> = {};
+  if (state.searching) patch.searching = false;
+  if (state.about !== null) patch.about = null;
+  if (state.commute !== null && !commuteReady(state.commute)) Object.assign(patch, noCommute());
+  if (Object.keys(patch).length) set(patch);
+}
+
 /** 鏡頭離開／回到開場構圖（3.24 的「回到全景」）。 */
 export function setAway(away: boolean) {
   if (away !== state.away) set({ away });
@@ -199,11 +232,17 @@ export function selectDistrict(district: string | null) {
   if (opened) track("district_opened");
 }
 
-/** 選一站（站 ID）；行政區維持，回到行政區卡＝selectStation(null)。 */
-export function selectStation(station: string | null) {
-  if (station === state.station && state.focus === null) return;
+/**
+ * 選一站（站 ID）；行政區維持，回到行政區卡＝selectStation(null)。
+ * district：選了區之後點到別區的站（6.5 審查「場景點選」M4，Piwi 2026-12-02）：行政區跟著換成那站的區，
+ * 返回鈕、抬起的區、網址都一致；沒選區時不帶（維持全城）。
+ */
+export function selectStation(station: string | null, district?: string) {
+  const move = district !== undefined && state.district !== null && district !== state.district;
+  if (station === state.station && state.focus === null && !move) return;
   const opened = station !== null && station !== state.station;
-  set(opened ? { station, focus: null, ...noCommute() } : { station, focus: null });
+  const where = move ? { district } : {};
+  set(opened ? { station, focus: null, ...where, ...noCommute() } : { station, focus: null, ...where });
   // 計數（AD-20）：打開一張車站卡；不帶是哪一站
   if (opened) track("station_opened");
 }

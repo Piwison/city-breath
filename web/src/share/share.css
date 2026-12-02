@@ -31,7 +31,8 @@
   transition: translate var(--dur-enter) var(--ease-out), opacity var(--dur-enter) var(--ease-out),
     background-color var(--dur-phase) var(--ease-out), color var(--dur-phase) var(--ease-out);
 }
-.share-panel[open] { display: grid; gap: 10px; }
+/* 欄寬 minmax(0, 1fr)：不讓網址欄的固有寬度把面板撐出畫面（320px 寬，6.5 審查「分享卡」M2） */
+.share-panel[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 @starting-style {
   .share-panel[open] {
     translate: 0 16px;
@@ -108,6 +109,8 @@
   font-size: max(16px, var(--text-sm));
   color: var(--hud-ink);
   text-overflow: ellipsis;
+  width: 100%;
+  min-width: 0;
 }
 
 .share-actions { display: flex; gap: 8px; }
@@ -153,6 +156,8 @@
   line-height: 1.5;
   pointer-events: auto;
 }
+/* 不支援 3D 的替代頁：放在頁面裡，不浮在上方（6.5） */
+.scene-notice[data-inline] { position: static; margin: 0; max-width: none; }
 .scene-notice p { flex: 1; }
 .scene-notice button {
   flex: none;
