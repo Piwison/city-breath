@@ -462,19 +462,25 @@ async function shots() {
   const out = path.join(HERE, "shots");
   fs.mkdirSync(out, { recursive: true });
   const errors = [];
+  // shots.json：每一版的畫面與走到那裡的步驟（window.__proto.play：click 選擇器、tap 站 ID、blank 點空白處、key、wait）
   const plan = JSON.parse(fs.readFileSync(path.join(HERE, "shots.json"), "utf8"));
   for (const v of ["A", "B", "C"]) {
-    for (const s of plan) {
+    for (const s of plan[v]) {
       const ctx = await browser.newContext({ ...VIEW, reducedMotion: s.reduce ? "reduce" : "no-preference" });
       const p = await ctx.newPage();
       p.on("pageerror", (e) => errors.push(`${v} ${s.name}: ${e}`));
       p.on("console", (m) => m.type() === "error" && errors.push(`${v} ${s.name}: ${m.text()}`));
       await p.goto(`${file}?v=${v}&shot=1`);
       await p.waitForFunction(() => window.__proto && window.__proto.ready);
+      const bad = await p.evaluate(() => window.__proto.check());
+      if (bad.length) errors.push(`${v} ${s.name}: 原型算的通勤字句和建置版不一樣 ${JSON.stringify(bad)}`);
       await p.evaluate(async ([steps]) => window.__proto.play(steps), [s.steps]);
       await sleep(s.wait ?? 1500);
+      // 任何時刻畫面上只有一張卡
+      const cards = await p.locator(".card:not([data-leaving])").count();
+      if (cards > 1) errors.push(`${v} ${s.name}: 畫面上有 ${cards} 張卡`);
       await p.screenshot({ path: path.join(out, `${v}-${s.name}.png`) });
-      console.log("shot", `${v}-${s.name}`);
+      console.log("shot", `${v}-${s.name}`, `卡片 ${cards} 張`);
       await ctx.close();
     }
   }
