@@ -92,15 +92,16 @@ test("找你的站 → 車站卡 → 通勤卡 → 複製連結 → 用連結重
   expect(url.searchParams.get("from")).not.toBeNull();
   expect(url.searchParams.get("to")).not.toBeNull();
 
-  // 用那個連結重開：回到同一張通勤卡（同樣的起訖、時段與答案）
+  // 用那個連結重開：回到同一張通勤卡（同樣的起訖、時段與答案）。先關掉原本的分頁再開新的：
+  // 沒有 GPU 時兩個 WebGL 分頁同時跑，新分頁可能等不到第一格
   const again = await context.newPage();
+  await page.close();
   await open(again, `${url.pathname}${url.search}`, { home: false });
   const reopened = again.locator('section.card[data-kind="commute"]');
   await expect(reopened).toBeVisible();
   await expect(reopened.locator("h2")).toHaveText(title ?? "");
   await expect(reopened.locator(".card-answer")).toHaveText(answerText ?? "");
   await shot(again, "find-05-link-reopened");
-  await again.close();
 });
 
 test("「⋯更多」→ 關於與資料來源", async ({ page }) => {
@@ -146,23 +147,28 @@ test("「找你的站」開著時點面板外的區：只收面板，不開卡",
   // 桌機寬度：面板置中、兩旁露出的場景點得到區（手機上面板蓋住大半，露出的多半是天空）
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
+  // 先停住播放，區名不再跟著流向標籤讓位
+  await deck(page).getByRole("button", { name: "暫停" }).click();
   await deck(page).getByRole("button", { name: "找你的站" }).click();
   const search = page.getByRole("dialog", { name: "找你的站" });
   await expect(search).toBeVisible();
-  // 挑一個在面板外、看得到的區名，點它的位置（區名不擋點擊，點到的是那一區的地塊）
+  // 挑一個在面板外（兩旁或上方）、看得到的區名，點它的位置（區名不擋點擊，點到的是那一區的地塊）
   const sheet = (await search.boundingBox())!;
   const find = () =>
     page.locator(".dlabel:not([hidden])").evaluateAll(
       (els, r) =>
         els
           .map((e) => e.getBoundingClientRect())
+          .filter((b) => b.width > 0)
           .map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }))
-          .find((p) => p.x < r.x - 20 || p.x > r.x + r.width + 20 || p.y < r.y - 20) ?? null,
+          .find((p) => p.x < r.x - 8 || p.x > r.x + r.width + 8 || p.y < r.y - 8) ?? null,
       sheet,
     );
-  // 面板打開後區名會重新排一次（標籤的安全區跟著變），等到排好
-  await expect.poll(find, { message: "面板外要有看得到的區名" }).not.toBeNull();
-  const spot = await find();
+  let spot: { x: number; y: number } | null = null;
+  await expect
+    .poll(async () => (spot = spot ?? (await find())), { message: "面板外要有看得到的區名" })
+    .not.toBeNull();
+  await shot(page, "panel-01-search-open-desktop");
   await page.mouse.click(spot!.x, spot!.y);
   await expect(search).toHaveCount(0);
   await expect(page.locator("section.card")).toHaveCount(0);
