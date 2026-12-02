@@ -35,6 +35,43 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  e2e:
+    # 6.5：建置好的網站＋headless Chromium（390×844）走首頁三條路、錯誤畫面與鍵盤；截圖存成產物 e2e-screenshots。
+    # runner 沒有 GPU，WebGL 走 SwiftShader（playwright.config.ts 的啟動參數）。
+    name: 瀏覽器冒煙測試
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run e2e
+      - name: 上傳截圖
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: web/e2e/screenshots/
+          if-no-files-found: warn
+      - name: 上傳失敗紀錄（trace 與報告）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            web/e2e/report/
+            web/e2e/results/
+          if-no-files-found: ignore
+
   tickets:
     name: Ticket tree 檢查
     runs-on: ubuntu-latest

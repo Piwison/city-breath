@@ -1,0 +1,141 @@
+// 首頁的三條路（6.5 冒煙測試；3.24、產品計畫 v2 2026-11-20）：用指標（點按）走一遍。
+// 1 載入首頁、2 搭板南線一趟（停靠開車站卡、下車）、3 找你的站 → 車站卡 → 通勤卡 → 分享面板複製連結 → 用那個連結重開、
+// 4「⋯更多」→ 關於、5 點地圖開行政區卡。每一步截圖到 e2e/screenshots/。
+import { expect, test } from "@playwright/test";
+import { deck, open, shot } from "./helpers";
+
+test("首頁：載入後看得到三條路", async ({ page }) => {
+  await open(page);
+  const d = deck(page);
+  await expect(d.getByRole("button", { name: "搭板南線" })).toBeVisible();
+  await expect(d.getByRole("button", { name: "找你的站" })).toBeVisible();
+  await expect(d.getByRole("button", { name: "更多" })).toBeVisible();
+  // ③ 看城市呼吸：時間軸在底座上半
+  await expect(d.getByRole("group", { name: "時間軸" })).toBeVisible();
+  await shot(page, "home-01-three-paths");
+});
+
+test("搭板南線一趟：停靠開車站卡、暫停、下車", async ({ page }) => {
+  await open(page);
+  await deck(page).getByRole("button", { name: "搭板南線" }).click();
+  const controls = page.getByRole("group", { name: "搭乘板南線" });
+  await expect(controls).toBeVisible();
+  // 行進中畫面上只有三顆控制，沒有卡片（先玩，再給資訊）
+  await expect(controls.getByRole("button")).toHaveText([/暫停/, /下一站/, /下車/]);
+  await expect(page.locator("section.card")).toHaveCount(0);
+  await shot(page, "ride-01-moving");
+
+  // 下一站：直接到站、停靠，開那站的車站卡
+  await controls.getByRole("button", { name: "下一站" }).click();
+  const card = page.locator('section.card[data-kind="station"]');
+  await expect(card).toBeVisible();
+  const station = (await card.locator("h2").textContent())?.trim() ?? "";
+  expect(station).not.toBe("");
+  await shot(page, "ride-02-docked-card");
+
+  // 暫停／繼續
+  await controls.getByRole("button", { name: "暫停" }).click();
+  await expect(controls.getByRole("button", { name: "繼續" })).toBeVisible();
+
+  // 下車：控制換成「在 X 下車」小卡
+  await controls.getByRole("button", { name: "下車" }).click();
+  const end = page.getByRole("region", { name: "搭乘結束" });
+  await expect(end).toBeVisible();
+  await expect(end.locator("h2")).toHaveText(`在${station}下車`);
+  await shot(page, "ride-03-left");
+
+  await end.getByRole("button", { name: "回到首頁" }).click();
+  await expect(deck(page).getByRole("button", { name: "搭板南線" })).toBeVisible();
+});
+
+test("找你的站 → 車站卡 → 通勤卡 → 複製連結 → 用連結重開回到同一張卡", async ({ page, context }) => {
+  await open(page);
+  await deck(page).getByRole("button", { name: "找你的站" }).click();
+  const search = page.getByRole("dialog", { name: "找你的站" });
+  await expect(search).toBeVisible();
+  await search.getByRole("searchbox", { name: "找車站" }).fill("頂溪");
+  await shot(page, "find-01-search");
+  await search.getByRole("button", { name: "頂溪" }).click();
+
+  const station = page.locator('section.card[data-kind="station"]');
+  await expect(station).toBeVisible();
+  await expect(station.locator("h2")).toHaveText("頂溪");
+  await shot(page, "find-02-station-card");
+
+  // 從這站找通勤：起站帶入頂溪，選迄站
+  await station.getByRole("button", { name: "從這站找通勤" }).click();
+  const panel = page.getByRole("dialog", { name: "每天有多少人跟你同路？" });
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: /^迄站/ }).click();
+  await panel.getByRole("searchbox", { name: "選迄站" }).fill("台北車站");
+  await panel.getByRole("button", { name: "台北車站" }).first().click();
+
+  const commute = page.locator('section.card[data-kind="commute"]');
+  await expect(commute).toBeVisible();
+  // 第一行是一句答案（od 分片載好後才有）
+  const answer = commute.locator(".card-answer");
+  await expect(answer).toContainText("頂溪");
+  await expect(answer).toContainText("台北車站");
+  const title = (await commute.locator("h2").textContent())?.trim();
+  const answerText = (await answer.textContent())?.trim();
+  await shot(page, "find-03-commute-card");
+
+  // 分享面板：複製連結
+  await commute.getByRole("button", { name: "分享" }).click();
+  const share = page.locator("dialog[open]");
+  await expect(share).toBeVisible();
+  await share.getByRole("button", { name: "複製連結" }).click();
+  await expect(share.getByRole("button", { name: /已複製/ })).toBeVisible();
+  await shot(page, "find-04-share-copied");
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const url = new URL(link);
+  expect(url.searchParams.get("from")).not.toBeNull();
+  expect(url.searchParams.get("to")).not.toBeNull();
+
+  // 用那個連結重開：回到同一張通勤卡（同樣的起訖、時段與答案）
+  const again = await context.newPage();
+  await open(again, `${url.pathname}${url.search}`, { home: false });
+  const reopened = again.locator('section.card[data-kind="commute"]');
+  await expect(reopened).toBeVisible();
+  await expect(reopened.locator("h2")).toHaveText(title ?? "");
+  await expect(reopened.locator(".card-answer")).toHaveText(answerText ?? "");
+  await shot(again, "find-05-link-reopened");
+  await again.close();
+});
+
+test("「⋯更多」→ 關於與資料來源", async ({ page }) => {
+  await open(page);
+  await deck(page).getByRole("button", { name: "更多" }).click();
+  const menu = deck(page).getByRole("list", { name: "更多" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("button").first()).toHaveText("關於與資料來源");
+  await shot(page, "more-01-menu");
+
+  await menu.getByRole("button", { name: "關於與資料來源" }).click();
+  const about = page.getByRole("dialog", { name: "關於" });
+  await expect(about).toBeVisible();
+  await expect(about).toContainText("城市呼吸");
+  await shot(page, "more-02-about");
+  await about.getByRole("button", { name: "關閉關於" }).click();
+  await expect(about).toHaveCount(0);
+  await expect(deck(page)).toBeVisible();
+});
+
+test("點地圖上的行政區開行政區卡，× 關掉", async ({ page }) => {
+  await open(page);
+  // 區名是貼在台地上的 DOM 字（不擋點擊）：點它的位置＝點那一區的地塊
+  const label = page.locator(".dlabel:not([hidden])", { hasText: /^文山$/ });
+  await expect(label).toBeVisible();
+  const box = (await label.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+
+  const card = page.locator('section.card[data-kind="district"]');
+  await expect(card).toBeVisible();
+  await expect(card.locator("h2")).toHaveText("文山區");
+  await expect(card.locator(".card-answer")).not.toBeEmpty();
+  await shot(page, "district-01-card");
+
+  await card.getByRole("button", { name: "關閉" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(deck(page)).toBeVisible();
+});
