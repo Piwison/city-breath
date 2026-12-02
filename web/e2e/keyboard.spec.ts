@@ -1,7 +1,7 @@
 // 只用鍵盤（6.5）：Tab、Enter、方向鍵、Esc。開得到也關得掉行政區卡、車站卡、通勤卡；按得到「搭板南線」「找你的站」
 // 「⋯更多」與搭乘的暫停／下一站／下車；每一步焦點都看得見。網頁載入後不用滑鼠、不打字。
 import { expect, test } from "@playwright/test";
-import { deck, expectFocusRing, focusedName, open, shot, tabTo } from "./helpers";
+import { deck, expectFocusOn, expectFocusRing, focusedName, open, shot, tabTo } from "./helpers";
 
 test("行政區卡：Tab 到行政區選單、方向鍵換區、Enter 打開、Esc 關掉", async ({ page }) => {
   await open(page);
@@ -66,7 +66,7 @@ test("找你的站 → 車站卡 → 通勤卡，Esc 一層一層關回首頁", 
   await page.keyboard.press("Enter");
   const panel = page.getByRole("dialog", { name: "每天有多少人跟你同路？" });
   await expect(panel).toBeVisible();
-  expect(await focusedName(page)).toMatch(/^迄站：還沒選/);
+  await expectFocusOn(page, /^迄站：還沒選/);
   await page.keyboard.press("Enter");
   await expect(panel.getByRole("searchbox", { name: "選迄站" })).toBeFocused();
   // 清單：最近用過（起站）→ 第一條線的第一站 → 第二站；起站之外挑一站
@@ -94,7 +94,7 @@ test("找你的站 → 車站卡 → 通勤卡，Esc 一層一層關回首頁", 
   await page.keyboard.press("Escape");
   await expect(station).toHaveCount(0);
   await expect(deck(page)).toBeVisible();
-  expect(await focusedName(page)).toBe("找你的站");
+  await expectFocusOn(page, "找你的站");
   await expectFocusRing(page);
 });
 
@@ -106,11 +106,11 @@ test("「⋯更多」：Enter 翻開、方向鍵在清單裡移動、Enter 開�
   const menu = deck(page).getByRole("list", { name: "更多" });
   await expect(menu).toBeVisible();
   // 焦點進清單第一項
-  expect(await focusedName(page)).toBe("關於與資料來源");
+  await expectFocusOn(page, "關於與資料來源");
   await page.keyboard.press("ArrowDown");
-  expect(await focusedName(page)).toBe("分享這一刻");
+  await expectFocusOn(page, "分享這一刻");
   await page.keyboard.press("ArrowUp");
-  expect(await focusedName(page)).toBe("關於與資料來源");
+  await expectFocusOn(page, "關於與資料來源");
   await expectFocusRing(page);
   await shot(page, "keys-06-more-menu");
 
@@ -121,7 +121,7 @@ test("「⋯更多」：Enter 翻開、方向鍵在清單裡移動、Enter 開�
   await shot(page, "keys-07-about");
   await page.keyboard.press("Escape");
   await expect(about).toHaveCount(0);
-  expect(await focusedName(page)).toBe("更多");
+  await expectFocusOn(page, "更多");
   await expectFocusRing(page);
 
   // 再翻開一次，Esc 翻回、焦點回到 ⋯
@@ -129,7 +129,7 @@ test("「⋯更多」：Enter 翻開、方向鍵在清單裡移動、Enter 開�
   await expect(menu).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
-  expect(await focusedName(page)).toBe("更多");
+  await expectFocusOn(page, "更多");
 });
 
 test("搭板南線：Enter 上車，Tab 到暫停、下一站、下車", async ({ page }) => {
@@ -146,28 +146,28 @@ test("搭板南線：Enter 上車，Tab 到暫停、下一站、下車", async (
   await expect(controls.getByRole("button", { name: "繼續" })).toBeFocused();
 
   await page.keyboard.press("Tab");
-  expect(await focusedName(page)).toBe("下一站");
+  await expectFocusOn(page, "下一站");
   await expectFocusRing(page);
   await page.keyboard.press("Enter");
   const card = page.locator('section.card[data-kind="station"]');
   await expect(card).toBeVisible();
   // 停靠開卡時焦點留在控制上（卡片不搶焦點）
-  expect(await focusedName(page)).toBe("下一站");
+  await expectFocusOn(page, "下一站");
   await shot(page, "keys-08-ride-docked");
 
   await page.keyboard.press("Tab");
-  expect(await focusedName(page)).toBe("下車");
+  await expectFocusOn(page, "下車");
   await expectFocusRing(page);
   await page.keyboard.press("Enter");
   const end = page.getByRole("region", { name: "搭乘結束" });
   await expect(end).toBeVisible();
-  expect(await focusedName(page)).toBe("分享");
+  await expectFocusOn(page, "分享");
   await expectFocusRing(page);
   await shot(page, "keys-09-ride-left");
 
   await tabTo(page, /^回到首頁$/, 3);
   await page.keyboard.press("Enter");
   await expect(deck(page)).toBeVisible();
-  expect(await focusedName(page)).toBe("搭板南線");
+  await expectFocusOn(page, "搭板南線");
   await expectFocusRing(page);
 });

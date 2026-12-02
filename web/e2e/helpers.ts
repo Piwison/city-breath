@@ -40,6 +40,12 @@ export function focusedName(page: Page): Promise<string> {
   });
 }
 
+/** 等焦點落到名字符合的元素上（焦點常在資料載好、元件掛上後才移過去，不能只看一次）。 */
+export async function expectFocusOn(page: Page, name: string | RegExp): Promise<void> {
+  const poll = expect.poll(() => focusedName(page), { message: `焦點要在「${name}」` });
+  await (typeof name === "string" ? poll.toBe(name) : poll.toMatch(name));
+}
+
 /** 只按 Tab，直到焦點落在名字符合的元素上（最多 max 次）。 */
 export async function tabTo(page: Page, name: RegExp, max = 80): Promise<void> {
   for (let i = 0; i < max; i++) {
