@@ -39,6 +39,7 @@
 - source_plan: `_bmad-output/initiative-city-breath/tickets/epic-data-pipeline/tickets/story-untitled-16-plan.md`
   summary: 拿到水利署河川河道檔（`data/raw/basemap/RIVERPOLY.zip`）時，用 `city-breath build` 整份重建 basemap.json，驗證跟現在的合併版一致。
   evidence: 1.16 重建時水利署網址回「Request Rejected」、本機沒有那份 zip，basemap.json 改用 `design/reviews/1.16-guangci-xinyi/merge_basemap.py` 把 tracks、stationLines、basemapRevision、notes 換進已發布的檔。Piwi 2026-12-01 同意合併版先上，下次拿到河川檔時整份重建一次，比對結果應與合併版逐位元組相同（不同就查原因）。
+  resolution: 2026-12-03（1.17）用 Piwi 附的河川檔（sha256 ce5edd43…2aa2，與 basemap_sources.csv 相同；水利署網址仍回「Request Rejected」）整份重建：和合併版（main 的 basemap.json）逐值比對，只差契約版本 `v`（4 → 5）與 `sources` 裡「臺北捷運車站出入口座標」的取得日期（重新下載，sha256 相同）；河川、軌道、區界、地標等其餘內容完全相同，`basemapRevision` 仍是 3。`test_basemap.py` 的 revision 2 比對改成不計 `v` 與取得日期（`fixtures/basemap_r2_digest.json` 加 `sourcesWithoutRetrieved`）。
 
 - source_plan: `_bmad-output/initiative-city-breath/tickets/epic-source-and-launch/tickets/story-launch-quality-plan.md`
   summary: 站的點選沒有遮擋判斷：被抬起的區或山擋住的站珠，投影點在 22px 內一樣點得到（6.5 審查「場景點選」L3）。
@@ -49,3 +50,6 @@
 - source_plan: `_bmad-output/initiative-city-breath/tickets/epic-source-and-launch/tickets/story-launch-quality-plan.md`
   summary: 長按（按著不動一陣子再放開）也算點，會選區、鏡頭飛走（6.5 審查「場景點選」L2）。
   evidence: `web/src/scene/tap.ts` 沒有時間上限；DESIGN.md 沒寫長按要怎樣。要不要加約 500ms 的上限由 Piwi 看 6.6 真人測試時有沒有人因此誤選再決定。
+- source_plan: `_bmad-output/initiative-city-breath/tickets/epic-data-pipeline/tickets/story-untitled-17-plan.md`
+  summary: `withheld` 標出哪格是「不公開」（≥ 10）、哪格是「少於 10 人」，同一組只有一格少於 10 人、其餘 null 都是不公開的格時，少於 10 人那格的上限會縮小（總量 − 公開格 − 10 × 不公開格數），上限是 0 時兩格都被精確算出。
+  evidence: 1.17 重建後只讀公開 JSON 算逐日場館的組（整數、沒有進位誤差）：12 個月 3,892 組上限低於 9、1,109 組上限 ≤ 4、24 組上限是 0（例：2026-09-16 台北小巨蛋 16 點，出站 1,006、公開格合計 996，兩格 null 一格不公開、一格少於 10 人 ⇒ 不公開那格是 10、少於 10 人那格是 0）。月檔的組也會縮小，但有進位誤差、沒逐組算。標記是票面 M1 的要求，沒有改。修法候選（要 Piwi 決定）：`suppress.py` 對「只有一格主要隱藏、其餘是次要隱藏」的組，要求剩下的差額夠大（例如 ≥ 10 × 不公開格數 + 9），不夠就再多藏一格；或不公開的格不標、統一寫「少於 10 人或不公開」。

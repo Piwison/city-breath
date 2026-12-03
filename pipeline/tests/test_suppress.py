@@ -279,6 +279,72 @@ def test_committed_withheld_marks_only_null_cells(month):
 
 
 @pytest.mark.parametrize("month", MONTHS)
+def test_committed_unmarked_nulls_are_not_provably_ten_or_more(month):
+    """1.17（6.5 審查 M1）：「少於 10 人」與「不公開」分得開。沒列在 withheld 的 null 畫面寫「少於 10 人」，
+    所以不能有任何一格能用其他公開格證明 ≥ 10；列在 withheld 的格則常常可以（它們就是 M1 說的那種格）。
+
+    下界只用公開格（每格扣 0.5 的進位）：行政區格 ≥ 區塊內公開 od 之和；來源區格 ≥ 區內公開 od 之和，
+    場館站的來源區格也 ≥ 該日型各天公開逐日格之和 ÷ 天數。主要隱藏是四捨五入前 < 9.5，下界 ≥ 9.5 就是矛盾。
+    """
+    stations, shards, flows = _load(month)
+    root = DATA / month
+    days = json.loads((root / "meta.json").read_text("utf-8"))["dayCounts"]
+    pos = {c: i for i, c in enumerate(flows["districts"])}
+    of = [pos[s["district"]] for s in stations]
+    recorded = [i for i, s in enumerate(stations) if s["exitsRecorded"]]
+    daily: dict = {}
+    for p in sorted((root / "daily").glob("*.json")):
+        f = json.loads(p.read_text("utf-8"))
+        for v in f["venues"]:
+            for code, row in zip(v["origins"], v["arrivals"]):
+                for h, x in enumerate(row):
+                    if x is not None:
+                        k = (v["station"], pos[code], f["dayType"], h)
+                        daily[k] = daily.get(k, 0) + x
+    unmarked, marked = [], 0
+
+    def judge(bound: float, is_withheld: bool, where: tuple) -> None:
+        nonlocal marked
+        if bound >= 9.5:
+            if is_withheld:
+                marked += 1
+            else:
+                unmarked.append(where)
+
+    for t in ("weekday", "holiday"):
+        withheld_d = {tuple(x) for x in flows["withheld"][t]}
+        for h in range(24):
+            if flows[t][h] is None:
+                continue
+            block: dict = {}
+            for o, j in shards.items():
+                for d in recorded:
+                    if (x := j[t][h][d]) is not None:
+                        block[(of[o], of[d])] = block.get((of[o], of[d]), 0) + x - 0.5
+            for fi, row in enumerate(flows[t][h]):
+                for ti, x in enumerate(row):
+                    if x is None:
+                        judge(block.get((fi, ti), 0), (h, fi, ti) in withheld_d, ("D", t, h, fi, ti))
+    for d in recorded:
+        shard = json.loads((root / "inbound" / f"{stations[d]['id']}.json").read_text("utf-8"))
+        for t in ("weekday", "holiday"):
+            withheld_i = {tuple(x) for x in shard[t]["withheld"]}
+            for h, row in enumerate(shard[t]["districts"]):
+                if row is None:
+                    continue
+                block = {}
+                for o, j in shards.items():
+                    if (x := j[t][h][d]) is not None:
+                        block[of[o]] = block.get(of[o], 0) + x - 0.5
+                for fi, x in enumerate(row):
+                    if x is None:
+                        bound = max(block.get(fi, 0), daily.get((d, fi, t, h), 0) / days[t])
+                        judge(bound, (h, fi) in withheld_i, ("I", stations[d]["name"], t, h, fi))
+    assert unmarked == [], unmarked[:5]
+    assert marked > 0
+
+
+@pytest.mark.parametrize("month", MONTHS)
 def test_committed_meta_notes_match_current_rules(month):
     """6.5 審查 L2：meta.json 的說明照現行做法（優先藏新格、不公開、前 10 不列 null），不再寫「同組最小的一格」。"""
     notes = " ".join(json.loads((DATA / month / "meta.json").read_text("utf-8"))["notes"])

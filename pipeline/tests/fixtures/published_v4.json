@@ -3,72 +3,84 @@
   "od": "26f95a81256fe70f5f4804eae25235212d23db68a5cf596fdeb13130f41eedc9",
   "district-flows": "a8034a426ce816711a1fb81f3b8550e2b6c5fbb7efc19607974ffe017c035409",
   "inbound": "ae3548410c30370fba297ecf3b2405aededc1c98c05b23acbeefd3c4b5b47b2e",
-  "topDestinations": "44f736f00648d7798dbed9f6a8b00f7a97e850e51a648f929dfbfb7c2a984a2c"
+  "topDestinations": "44f736f00648d7798dbed9f6a8b00f7a97e850e51a648f929dfbfb7c2a984a2c",
+  "dailyVenuesNewlyHidden": 893
  },
  "2025-11": {
   "od": "81616f7de2493324e95bb46fd8c0797f5e47a139256e11a7cdc6eb1a31fcc26c",
   "district-flows": "829cfb9f8e60333986ebd042bee2029fedbf0df48f52bbed0c68fc29ff291d0d",
   "inbound": "94405d661d5a13e79cd7f028be6cf98a0513c2003cbe8fcc7ae0f65d5df2a7ab",
-  "topDestinations": "3893d2ef35220629e2b73c47138c7b717b129cc6ffc16dafc764ad0db8b49070"
+  "topDestinations": "3893d2ef35220629e2b73c47138c7b717b129cc6ffc16dafc764ad0db8b49070",
+  "dailyVenuesNewlyHidden": 906
  },
  "2025-12": {
   "od": "3acf5457eb8c35a6a8460a530f248fdfc04098b3790e110474750a8d77b387b9",
   "district-flows": "2589a4eea4138d14397fe5ee663976a3dc22e7ecf14981423cf15e87311c45fa",
   "inbound": "1fbe0e371aaca18e4dd301e0c9839b4ce2836d6a4bdedf5f2b998bd2fcb2c58d",
-  "topDestinations": "8d40dff5c555cfacc633d25958059a84bd34084afda4bc378d1d047ed617869e"
+  "topDestinations": "8d40dff5c555cfacc633d25958059a84bd34084afda4bc378d1d047ed617869e",
+  "dailyVenuesNewlyHidden": 958
  },
  "2026-01": {
   "od": "88df35a091da7a09e5afaf285588ed5aa3a4b657711144747fdb1477b86f3ed8",
   "district-flows": "5dbe5380c2d1a1d7a632b1988d2d20b022b6c5a6bd83ec4d78d96dea12e9d6b0",
   "inbound": "b57ec1c54a4ec27abbec44f33c901d4e4ce0fdd8fe1aa98794b5ded8dcbe985a",
-  "topDestinations": "e9b4954ef5e7aed047ce3063b8f0019abbd86376bc3d25efd87d4962abb583a2"
+  "topDestinations": "e9b4954ef5e7aed047ce3063b8f0019abbd86376bc3d25efd87d4962abb583a2",
+  "dailyVenuesNewlyHidden": 920
  },
  "2026-02": {
   "od": "30aaaf43054e20e024782c4736c8285697b924e5af90359f2491d8b3f01883e1",
   "district-flows": "bc935e49ec25bf3e8b44346160da0950e72bd7e57b015e47deea9fcefd2fef7d",
   "inbound": "b07c7fce2a15f536889be91247cf72a40323c540d6b195cdfb2f3d2b65d3faea",
-  "topDestinations": "73a34ab9c908f2c28c51ca8b1b1ef54efb6a96819c76104f5a4e0bff55e3c66a"
+  "topDestinations": "73a34ab9c908f2c28c51ca8b1b1ef54efb6a96819c76104f5a4e0bff55e3c66a",
+  "dailyVenuesNewlyHidden": 954
  },
  "2026-03": {
   "od": "f3bb6d5feb540b722dbfcd723deb9d9eb62de6b10679bfa768fafd964d605b92",
   "district-flows": "26f87eeb5c6b3066db40121967fa6faba698456bd8dd3e388bd5641974ab01e8",
   "inbound": "aa97db48d5679e700786853d033043a197096a2c6c321cc422c541307c1b7314",
-  "topDestinations": "5e50b3b43a0b9f895f00b80c25a4d33509639899c387caafa6665e3a254f3cdc"
+  "topDestinations": "5e50b3b43a0b9f895f00b80c25a4d33509639899c387caafa6665e3a254f3cdc",
+  "dailyVenuesNewlyHidden": 931
  },
  "2026-04": {
   "od": "dec451cd6724b51ab6083a83511321a48a1075d1f2f2c1dd61f6675425834661",
   "district-flows": "c1c00f43092e775f4d7f42eddd3d55ca5e8fde2283bec6bc71ed60f87b1fc60e",
   "inbound": "4252504e31d1308c62266a634f8d83408db3b6a9fc3d2cc9e7a2e2e8d8fc0c7f",
-  "topDestinations": "3e23cc3c303f215f204d7982473454eb50b9be5e2d7083de79ef747eed149d97"
+  "topDestinations": "3e23cc3c303f215f204d7982473454eb50b9be5e2d7083de79ef747eed149d97",
+  "dailyVenuesNewlyHidden": 974
  },
  "2026-05": {
   "od": "6911929d1d60f3c013e6842f90ac7a96b057a6747388075322c23f970e691b31",
   "district-flows": "453d1ff617da27fba32b7a4b4135ab98aa7f7a80776fe960d629027bb9f989e7",
   "inbound": "fb218f910cc7006b47c3978aaba467e75ea8fbb1330fe6d3b62682d1ebb00662",
-  "topDestinations": "439a389575968291f5e1a90e28c482d66fbd36c9ca3725472a58013d0e961571"
+  "topDestinations": "439a389575968291f5e1a90e28c482d66fbd36c9ca3725472a58013d0e961571",
+  "dailyVenuesNewlyHidden": 959
  },
  "2026-06": {
   "od": "8e7b7cdab28fa1b1a8d3498afc0e6732c0b6d14d52f695fb5ae64ac917d1ab73",
   "district-flows": "4918f21f3044d3bb0b757eed453e5f984bbc687a7dd5aa32233766280a99e9e9",
   "inbound": "65358a367f110e8d9e1bcfef303d714402b2f8cae037bdbac38571989626f1ad",
-  "topDestinations": "4714783543c195e9813ae65abfa147ada496a6670824382abcb259aeea687226"
+  "topDestinations": "4714783543c195e9813ae65abfa147ada496a6670824382abcb259aeea687226",
+  "dailyVenuesNewlyHidden": 885
  },
  "2026-07": {
   "od": "81de4bc641e8feec2be1c87f55e6ccc26ffd2c4a0a66020a4c4f0818e43e17b0",
   "district-flows": "28e6446db0a6f578f14168657184754346c52970fe350c63c836a8fff1da327e",
   "inbound": "1310602d739797b04d4cd1f4ce50a0da0168c4ee9d8abe1ffc8080cb60fd0ef3",
-  "topDestinations": "b1e9c60fb4b6d431b03b9597bcb956aa67dce3e5421405c10fa535e1fcfab19a"
+  "topDestinations": "b1e9c60fb4b6d431b03b9597bcb956aa67dce3e5421405c10fa535e1fcfab19a",
+  "dailyVenuesNewlyHidden": 2171
  },
  "2026-08": {
   "od": "13606d40b40ab9dd96ce05fdc89a25c054b978c9a77147e6bd2a1b1ead7b606f",
   "district-flows": "197881ac6177e219128c95aae0197573976dde1ae978670f904cca0e6808ff1f",
   "inbound": "33378544d2a4ecf1f7a19200d6fbf78f77a7ff3bdfc29cf9d1c3fbe71be376c1",
-  "topDestinations": "28bc9a6346938980d184133f66e1e2f65e5cf423d8db0b5e8ca5351ea9421ba8"
+  "topDestinations": "28bc9a6346938980d184133f66e1e2f65e5cf423d8db0b5e8ca5351ea9421ba8",
+  "dailyVenuesNewlyHidden": 929
  },
  "2026-09": {
   "od": "e97acc3dab09b9b57b4d66f52a291c7368e30c38a3d9e4931017d0eb303f95c1",
   "district-flows": "34a7568c16c63e416af36211e4a08534e5f7d7aea58bba4d0788af73165da287",
   "inbound": "beb6a6cef3878d57bfc00f54d27c02b9209abd2b1bc523612af03a72f6b86c84",
-  "topDestinations": "dda9f1a79ef466b7957de63b6ab0fef926039dda828f3a5857f71f8c3312414d"
+  "topDestinations": "dda9f1a79ef466b7957de63b6ab0fef926039dda828f3a5857f71f8c3312414d",
+  "dailyVenuesNewlyHidden": 948
  }
 }
