@@ -16,7 +16,7 @@ import {
   unrecordedExits,
   type SourceRow,
 } from "../data/about";
-import { UNDER } from "../data/format";
+import { UNDER, WITHHELD } from "../data/format";
 import type { BasemapFile, District, Station } from "../data/types";
 import { useMeta, type MetaState } from "../data/useMeta";
 import { Sheet } from "../find/Sheet";
@@ -110,9 +110,10 @@ export function AboutView({ month, basemap, stations, districts, meta, section =
             <dd>起訖是進站與出站的配對：只知道從哪一站進、哪一站出，不是實際走的路線，也不知道在哪裡轉車。小時是進站的時段；每個數字是這個月平日或假日的平均。</dd>
           </div>
           <div>
-            <dt>少於 10 人與環狀線</dt>
+            <dt>少於 10 人、不公開與環狀線</dt>
             <dd>
-              平均少於 10 人的起訖不顯示數字，畫面上寫「{UNDER}」；如果某一格能用公開的總數減出來，同一組再多藏一格。環狀線的 {circular}{" "}
+              平均少於 10 人的起訖不顯示數字，畫面上寫「{UNDER}」。如果某一格能用公開的總數減出來，同一組再多藏一格，畫面上寫「{WITHHELD}」：這種格的人數不一定少於
+              10，只是公開了就能推算出別的小數字。環狀線的 {circular}{" "}
               個站由新北捷運營運，資料裡只有進站、沒有出站：這些站的出站寫「未入檔」、不能當迄站，區內有環狀線站的行政區「誰來」會少算。
             </dd>
           </div>
@@ -170,7 +171,7 @@ export function AboutView({ month, basemap, stations, districts, meta, section =
         <p className="about-note">其他都是資料：</p>
         <ul className="about-list">
           <li>
-            <b>流向</b>：各行政區之間每小時的起訖人次（這個月平日或假日的平均），線寬與人數成正比，少於 10 人的不畫。
+            <b>流向</b>：各行政區之間每小時的起訖人次（這個月平日或假日的平均），線寬與人數成正比，少於 10 人或不公開的不畫。
           </li>
           <li>
             <b>車站柱</b>：各站這小時的進站＋出站，柱高依人數的平方根；全城視角不畫，放大或點一區才出現；停止營運時沒有柱、站珠熄燈。

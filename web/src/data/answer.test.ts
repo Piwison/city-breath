@@ -39,7 +39,7 @@ describe("行政區卡的一句答案", () => {
   it("第一名少於 10 人（排名空或值 < 10）：換成少於 10 人的句子，不寫 0", () => {
     for (const out of [[], [{ name: "乙區", value: 4 }]]) {
       const s = districtAnswer({ name: "甲甲區", dayType: "weekday", hour: 5, operating: true, out });
-      expect(s).toBe("平日 5 點，甲甲的人往別區的每個方向都少於 10 人");
+      expect(s).toBe("平日 5 點，甲甲的人往別區的每個方向都少於 10 人或不公開");
       expect(s).not.toMatch(SMALL);
     }
   });
@@ -67,7 +67,7 @@ describe("車站卡的一句答案", () => {
   it("第一名少於 10 人或沒有目的地", () => {
     for (const top of [[], [{ name: "乙站", value: 9 }]]) {
       const s = stationAnswer({ ...base, top });
-      expect(s).toBe("平日 8 點，從甲站出發的每個方向都少於 10 人");
+      expect(s).toBe("平日 8 點，從甲站出發的每個方向都少於 10 人或不公開");
     }
   });
 

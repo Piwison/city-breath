@@ -61,7 +61,7 @@ export function FlowLabelProjector({
     () => (focused ? arcs.filter((a) => a.key === focused) : [...arcs].sort((a, b) => b.w - a.w).slice(0, 3)),
     [arcs, focused],
   );
-  // 文字：流向變了才寫（layout effect：下一格量大小前就寫好）；人數 null 顯示「少於 10 人」（AD-3），不會出現在前三，但不假設
+  // 文字：流向變了才寫（layout effect：下一格量大小前就寫好）；人數 null（少於 10 人或不公開，AD-3）不會出現在前三（只畫公開的流向），萬一出現也只寫「少於 10」
   useLayoutEffect(() => {
     els.current.forEach((el, k) => {
       const a = top[k];

@@ -38,7 +38,10 @@ const nameOf = (id: string) => districts.districts.find((d) => d.id === id)!.nam
 
 /** 合成的 3 區檔：小時 0、1 有資料、小時 2 停止營運。 */
 function synthetic(m0: DistrictMatrix, m1: DistrictMatrix): DistrictFlowsFile {
-  return { v: 3, month: "2026-09", districts: ["A", "B", "C"], weekday: [m0, m1, null], holiday: [m0, m1, null] };
+  return {
+    v: 3, month: "2026-09", districts: ["A", "B", "C"], weekday: [m0, m1, null], holiday: [m0, m1, null],
+    withheld: { weekday: [], holiday: [] },
+  };
 }
 const f = synthetic(
   [
@@ -104,7 +107,7 @@ describe("districtRanks（卡片：去哪、誰來只列跨區，另寫留在區
     expect(r.stay).toBe(1100);
   });
   it("停止營運的小時：operating false、沒有排名、沒有區內；整天跳過停止營運的小時", () => {
-    expect(districtRanks(f, "weekday", "hour", 2, "A")).toEqual({ operating: false, out: [], in: [], stay: null });
+    expect(districtRanks(f, "weekday", "hour", 2, "A")).toEqual({ operating: false, out: [], in: [], stay: null, stayWithheld: false });
     expect(districtRanks(f, "weekday", "day", 2, "A").operating).toBe(true);
   });
   it("有營運但這區全是 null：空的排名、區內 null（畫面寫少於 10 人）", () => {
@@ -116,7 +119,25 @@ describe("districtRanks（卡片：去哪、誰來只列跨區，另寫留在區
       [[1]] as DistrictMatrix,
     );
     q.districts = ["A", "B"];
-    expect(districtRanks(q, "weekday", "hour", 0, "A")).toEqual({ operating: true, out: [], in: [], stay: null });
+    expect(districtRanks(q, "weekday", "hour", 0, "A")).toEqual({ operating: true, out: [], in: [], stay: null, stayWithheld: false });
+  });
+  it("對角線是不公開的格（withheld，1.17）：stayWithheld，畫面寫「不公開」；整天只要有一小時不公開、又沒有公開的小時也一樣", () => {
+    const q = synthetic(
+      [
+        [null, 30],
+        [null, null],
+      ] as DistrictMatrix,
+      [
+        [null, 20],
+        [null, null],
+      ] as DistrictMatrix,
+    );
+    q.districts = ["A", "B"];
+    q.withheld = { weekday: [[1, 0, 0]], holiday: [] };
+    expect(districtRanks(q, "weekday", "hour", 0, "A").stayWithheld).toBe(false);
+    expect(districtRanks(q, "weekday", "hour", 1, "A")).toMatchObject({ stay: null, stayWithheld: true });
+    expect(districtRanks(q, "weekday", "day", 0, "A")).toMatchObject({ stay: null, stayWithheld: true });
+    expect(districtRanks(q, "holiday", "day", 0, "A")).toMatchObject({ stay: null, stayWithheld: false });
   });
   it("對角線 null、別的格有數字：排名照列、區內 null", () => {
     const q = synthetic(

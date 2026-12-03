@@ -1,17 +1,20 @@
-import { formatCount } from "./format";
+import { formatCount, hiddenText } from "./format";
 import type { DayType, OdShard } from "./types";
+import { isWithheld } from "./withheld";
 
 // 人數格式與「少於 10 人」的門檻在 format.ts（3.22 共用）；這裡沿用原本的匯出名。
 export { formatCount, SUPPRESS_BELOW } from "./format";
 
 export interface CommuteResult {
-  /** 平均同路人數；null 表示少於 10 人 */
+  /** 平均同路人數；null 表示少於 10 人或不公開（看 withheld） */
   companions: number | null;
-  /** 顯示用文字，少於 10 人一律「少於 10 人」 */
+  /** companions 是 null 且這格在 od 分片的 withheld 裡：為了防反推而一併隱藏，畫面寫「不公開」（1.17） */
+  withheld: boolean;
+  /** 顯示用文字：少於 10 人寫「少於 10 人」，不公開寫「不公開」 */
   companionsLabel: string;
   /** 這個時段從起站出發的總人次 */
   departures: number | null;
-  /** 你的迄站在起站該時段所有目的地中的名次（1 起算）；少於 10 人時為 null */
+  /** 你的迄站在起站該時段所有目的地中的名次（1 起算）；沒有公開人數時為 null */
   rank: number | null;
   /** 該時段有數字可顯示的目的地數 */
   rankedOf: number;
@@ -29,6 +32,7 @@ export function computeCommute(
   const row = shard[dayType][hour];
   if (!row) return null; // 停止營運
   const companions = row[destIndex] ?? null;
+  const withheld = companions === null && isWithheld(shard.withheld?.[dayType], hour, destIndex);
   const ranked = row
     .map((avg, station) => ({ station, avg }))
     .filter((x): x is { station: number; avg: number } => x.avg !== null && x.station !== originIndex)
@@ -36,7 +40,8 @@ export function computeCommute(
   const pos = companions === null ? -1 : ranked.findIndex((x) => x.station === destIndex);
   return {
     companions,
-    companionsLabel: formatCount(companions),
+    withheld,
+    companionsLabel: formatCount(companions, hiddenText(withheld)),
     departures: shard[`${dayType}Departures`][hour] ?? null,
     rank: pos >= 0 ? pos + 1 : null,
     rankedOf: ranked.length,
@@ -51,8 +56,10 @@ export interface NearbyHour {
   offset: -1 | 0 | 1;
   /** 這小時從起站有列車（od 分片該小時不是整列 null，AD-5） */
   operating: boolean;
-  /** 平均同路人數；null＝少於 10 人或停止營運（看 operating） */
+  /** 平均同路人數；null＝少於 10 人、不公開或停止營運（看 withheld、operating） */
   companions: number | null;
+  /** companions 是 null 而且不公開（為了防反推而一併隱藏） */
+  withheld: boolean;
 }
 
 /**
@@ -63,6 +70,6 @@ export function nearbyHours(shard: OdShard, originIndex: number, destIndex: numb
   return ([-1, 0, 1] as const).map((offset) => {
     const h = (((hour + offset) % 24) + 24) % 24;
     const res = computeCommute(shard, originIndex, destIndex, dayType, h);
-    return { hour: h, offset, operating: res !== null, companions: res?.companions ?? null };
+    return { hour: h, offset, operating: res !== null, companions: res?.companions ?? null, withheld: res?.withheld ?? false };
   });
 }

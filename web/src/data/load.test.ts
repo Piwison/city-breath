@@ -134,7 +134,7 @@ describe("loadEvents", () => {
   });
 });
 
-const shard = (month: string, origin: string, n: number) => ({
+const shard = (month: string, origin: string, n: number, withheld: unknown = { weekday: [[1, 0]], holiday: [] }) => ({
   v: CONTRACT_VERSION,
   month,
   origin,
@@ -142,6 +142,7 @@ const shard = (month: string, origin: string, n: number) => ({
   holiday: [null, Array.from({ length: n }, () => 10)],
   weekdayDepartures: [null, 0],
   holidayDepartures: [null, 0],
+  withheld,
 });
 
 describe("loadOdShard", () => {
@@ -173,6 +174,17 @@ describe("loadOdShard", () => {
     });
     await expect(loadOdShard("2031-12", "s1")).rejects.toThrow("對不上");
   });
+
+  it("v5：沒有 withheld，或不公開的格指到站數以外，就報錯", async () => {
+    mockFetch({
+      "2031-09/od/s1.json": shard("2031-09", "s1", 2, null),
+      "2031-09/stations.json": stations("2031-09", 2),
+      "2031-08/od/s1.json": shard("2031-08", "s1", 2, { weekday: [[1, 5]], holiday: [] }),
+      "2031-08/stations.json": stations("2031-08", 2),
+    });
+    await expect(loadOdShard("2031-09", "s1")).rejects.toThrow("對不上");
+    await expect(loadOdShard("2031-08", "s1")).rejects.toThrow("對不上");
+  });
 });
 
 describe("loadInboundShard", () => {
@@ -180,7 +192,8 @@ describe("loadInboundShard", () => {
   const day = (n: number) => ({
     top: hours((h) => (h >= 2 && h <= 4 ? null : [{ station: n - 1, avg: 12 }])),
     districts: hours((h) => (h >= 2 && h <= 4 ? null : [30, null])),
-    allDay: [{ station: 0, avg: null }],
+    allDay: [{ station: 0, avg: 25 }],
+    withheld: [[8, 1]],
   });
   const inbound = (month: string, dest: string, n = 2, over: Record<string, unknown> = {}) => ({
     v: CONTRACT_VERSION,

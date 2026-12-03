@@ -1,7 +1,8 @@
 // 分享卡的資料模型（AD-17）：共用外框（品牌、月份、日型、來源、網址）＋依 kind 換的內容區。
 // 4.3 先做通勤卡；4.5 行政區卡、7.7 活動卡只要在 ShareCard 加一個成員、在 render.ts 的 CONTENT 加一個繪製函式。
-// 卡上每個字都由這裡從資料組出，數字只來自契約資料，少於 10 人一律是 null（AD-3）。
+// 卡上每個字都由這裡從資料組出，數字只來自契約資料，少於 10 人一律是 null（AD-3）；不公開的格也是 null，另標 withheld（1.17）。
 import type { CommuteResult } from "../data/commute";
+import { SUPPRESS_BELOW } from "../data/format";
 import type { DayType, MetaFile, Station } from "../data/types";
 import { siteLabel } from "../state/url";
 
@@ -38,9 +39,11 @@ export interface CommuteCard extends CardBase {
   hour: number;
   origin: string;
   dest: string;
-  /** 平均同路人數；null＝少於 10 人，畫面不得出現數字 */
+  /** 平均同路人數；null＝少於 10 人或不公開，畫面不得出現數字 */
   companions: number | null;
-  /** 迄站在起站該時段的名次；少於 10 人時為 null */
+  /** companions 是 null 而且不公開（為了防反推而一併隱藏，本身不一定少於 10 人）：圖上寫「不公開」 */
+  withheld: boolean;
+  /** 迄站在起站該時段的名次；少於 10 人或不公開時為 null */
   rank: number | null;
   /** 該時段有數字的目的地數 */
   rankedOf: number;
@@ -88,7 +91,9 @@ export function commuteCard(args: {
     origin: origin.display,
     dest: dest.display,
     companions: result.companions,
-    rank: result.companions === null ? null : result.rank,
+    withheld: result.companions === null && result.withheld,
+    // 少於 10 人不排名（6.5 審查 L1）：資料不會給 0–9 的數字，這裡仍以門檻為準
+    rank: result.companions === null || result.companions < SUPPRESS_BELOW ? null : result.rank,
     rankedOf: result.rankedOf,
   };
 }
