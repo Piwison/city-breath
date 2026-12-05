@@ -38,6 +38,21 @@ SOURCE = {
 }
 
 
+# meta.json 的 notes（資料來源頁的說明）。少於 10 人與次要隱藏的格都只寫成 null、不分種類（Piwi 2026-12-05）。
+META_NOTES = (
+    "環狀線（新北捷運營運）車站只出現在進站欄位，出站人次未計入本資料。",
+    "起訖人次為進出站配對，不是實際乘車路徑。",
+    f"起訖平均人次少於 {SUPPRESS_BELOW} 一律不顯示數字。",
+    "若某一格能用公開的總量減出來，同一組再多藏一格（優先藏這一版才新增的格與逐日檔的場館來源區格），"
+    f"這種格的人數不一定少於 {SUPPRESS_BELOW}。",
+    f"兩種格的值都是 null，資料不分是哪一種，畫面一律寫「少於 {SUPPRESS_BELOW} 人或不公開」。",
+    "全日最常去、最常來的前 10 站只列公開人數的起訖，不顯示數字的不列、不佔名次。",
+    "車站所屬行政區依國土測繪中心界線與車站出口平均座標判定，位在區界上的車站可能與一般認知不同。",
+    "行政區起訖的平均是區內各站總人次先加總再除以天數；抵達環狀線車站的人次不在資料中，"
+    "區內有環狀線車站的行政區，「誰來」會偏少。",
+)
+
+
 def _write(path: Path, obj) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     data = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
@@ -203,35 +218,8 @@ class VenueCells:
         return cls(venues, days, open_hours, raw)
 
 
-def withheld_paths(hidden: Iterable[tuple]) -> dict[tuple, list[list]]:
-    """次要隱藏的鍵 → 各檔的 ``withheld``（為了防反推而一併隱藏、本身不一定少於 10 人的格；1.17，M1）。
-
-    回傳 ``{歸屬: [索引路徑, …]}``，路徑照 JSON 陣列的取用順序、排序過：
-    od ``("od", 起站, t)`` → ``[h, 迄站]``；district-flows ``("D", t)`` → ``[h, 起區, 迄區]``；
-    inbound ``("I", 迄站, t)`` → ``[h, 區]``；逐日場館 ``("V", 日期, 場館站)`` → ``[區索引, h]``（寫檔時換成 origins 的位置）。
-    全日格（``"A"``）被藏就不列在清單裡（M2），不需要標。
-    """
-    out: dict[tuple, list[list]] = defaultdict(list)
-    for k in hidden:
-        if k[0] == "D":
-            _, fi, ti, t, h = k
-            out[("D", t)].append([h, fi, ti])
-        elif k[0] == "I":
-            _, fi, di, t, h = k
-            out[("I", di, t)].append([h, fi])
-        elif k[0] == "V":
-            _, d, vi, fi, h = k
-            out[("V", d, vi)].append([fi, h])
-        elif k[0] != "A":
-            oi, di, t, h = k
-            out[("od", oi, t)].append([h, di])
-    return {key: sorted(paths) for key, paths in out.items()}
-
-
-def district_flows_json(
-    month: str, cells: DistrictCells, values: dict, service_hours: list[int], withheld: dict | None = None
-) -> dict:
-    """``weekday[h][起區][迄區]``：平均人次或 ``None``；停止營運的小時整格 ``None``；``withheld`` 見 ``withheld_paths``。"""
+def district_flows_json(month: str, cells: DistrictCells, values: dict, service_hours: list[int]) -> dict:
+    """``weekday[h][起區][迄區]``：平均人次或 ``None``（少於 10 人或次要隱藏，不分種類）；停止營運的小時整格 ``None``。"""
     n = len(cells.index)
     out = {"v": CONTRACT_VERSION, "month": month, "districts": cells.index}
     for t in DAY_TYPES:
@@ -239,7 +227,6 @@ def district_flows_json(
             [[values.get(("D", fi, ti, t, h)) for ti in range(n)] for fi in range(n)] if h in service_hours else None
             for h in HOURS
         ]
-    out["withheld"] = {t: (withheld or {}).get(("D", t), []) for t in DAY_TYPES}
     return out
 
 
@@ -258,16 +245,15 @@ def inbound_json(
     values: dict,
     service_hours: list[int],
     origins: list[int],
-    withheld: dict | None = None,
 ) -> dict:
     """一個迄站的 inbound 分片。所有數字取自 suppress.py 的結果 ``values``，不另外判斷門檻。
 
     - ``top[h]``：該小時隱藏後仍公開的 od 格中最大的 5 個起站（不含同站進出），值與 od 分片相同；
       只從公開格挑，所以排名不帶 od 分片以外的資訊。同值依站索引。
-    - ``districts[h][i]``：從 ``cells.index[i]`` 這區的車站在 h 點進站、在此站出站的平均（含同站進出）。
+    - ``districts[h][i]``：從 ``cells.index[i]`` 這區的車站在 h 點進站、在此站出站的平均（含同站進出）；
+      ``None`` 是少於 10 人或次要隱藏，不分種類（Piwi 2026-12-05）。
     - ``allDay``：全日總人次前 10 的起站中，全日格公開的那些（與起站側的 topDestinations 同一格）；
       被隱藏的不列、不佔名次（1.17，M2），所以可能少於 10 筆。
-    - ``withheld``：``districts`` 中次要隱藏的格 ``[h, 區]``（畫面寫「不公開」）。
     停止營運的小時（AD-5）整格 ``None``。
     """
     di = index[s.name]
@@ -288,7 +274,6 @@ def inbound_json(
             "top": tops,
             "districts": by_district,
             "allDay": [{"station": oi, "avg": v} for oi, v in allday if v is not None],  # null 不列、不佔名次（M2）
-            "withheld": (withheld or {}).get(("I", di, t), []),
         }
     return body
 
@@ -369,8 +354,9 @@ def export_month(
     )
     suppression = suppress_od(od, stations, allday_raw, agg.service_hours, district_cells, published_allday,
                               venue_cells)
+    # 主要隱藏與次要隱藏的格都只寫成 null，不輸出是哪一種（Piwi 2026-12-05：分種類的標記會縮小少於 10 人那格的範圍）；
+    # 兩種的區分只留在 suppression（primary_keys、secondary_hidden），給 build 摘要用
     od_values = suppression.values
-    withheld = withheld_paths(suppression.secondary_hidden)
 
     sizes: dict[str, int] = {}
 
@@ -394,14 +380,12 @@ def export_month(
             shard[t + "Departures"] = [
                 round(sum(v for v in row if v)) if h in agg.service_hours else None for h, row in enumerate(by_type[t])
             ]
-        # 次要隱藏的格（畫面寫「不公開」，1.17）：[h, 迄站]
-        shard["withheld"] = {t: withheld.get(("od", oi, t), []) for t in DAY_TYPES}
         sizes[f"od/{s.id}.json"] = _write(out / "od" / f"{s.id}.json", shard)
 
     # district-flows.json：行政區×行政區×小時×日型（數字與 od 分片一起經 suppress.py）
     sizes["district-flows.json"] = _write(
         out / "district-flows.json",
-        district_flows_json(agg.month, district_cells, od_values, agg.service_hours, withheld),
+        district_flows_json(agg.month, district_cells, od_values, agg.service_hours),
     )
 
     # inbound/{id}.json：打開車站卡的「誰來」才載入（1.13，AD-6、AD-10）；環狀線站沒有出站紀錄，不產生
@@ -414,7 +398,7 @@ def export_month(
         if not s.exits_recorded:
             continue
         shard = inbound_json(agg.month, s, index, top_origins, district_cells, od_values, agg.service_hours,
-                             origin_indices, withheld)
+                             origin_indices)
         sizes[f"inbound/{s.id}.json"] = _write(inbound_dir / f"{s.id}.json", shard)
 
     # stations.json：主畫面與車站個性卡
@@ -476,17 +460,7 @@ def export_month(
         "rawRows": agg.raw_rows,
         "droppedRows": agg.dropped_rows,
         "clustering": {"k": clusters.k, "silhouette": clusters.silhouette},
-        "notes": [
-            "環狀線（新北捷運營運）車站只出現在進站欄位，出站人次未計入本資料。",
-            "起訖人次為進出站配對，不是實際乘車路徑。",
-            f"起訖平均人次少於 {SUPPRESS_BELOW} 一律不顯示數字，畫面寫「少於 {SUPPRESS_BELOW} 人」。",
-            "若某一格能用公開的總量減出來，同一組再多藏一格（優先藏這一版才新增的格與逐日檔的場館來源區格），"
-            f"畫面寫「不公開」：這種格的人數不一定少於 {SUPPRESS_BELOW}，各檔的 withheld 列出它們。",
-            "全日最常去、最常來的前 10 站只列公開人數的起訖，不顯示數字的不列、不佔名次。",
-            "車站所屬行政區依國土測繪中心界線與車站出口平均座標判定，位在區界上的車站可能與一般認知不同。",
-            "行政區起訖的平均是區內各站總人次先加總再除以天數；抵達環狀線車站的人次不在資料中，"
-            "區內有環狀線車站的行政區，「誰來」會偏少。",
-        ],
+        "notes": list(META_NOTES),
     }
     sizes["meta.json"] = _write(out / "meta.json", meta)
 
@@ -542,7 +516,6 @@ def export_daily(
         entries[d][i][h] = int(ent)
         exits[d][i][h] = int(ext)
 
-    withheld = withheld_paths(sup.secondary_hidden)
     sizes: dict[str, int] = {}
     for d, day_type in agg.days:
         iso = d.isoformat()
@@ -556,17 +529,15 @@ def export_daily(
 
         venues_out = []
         for vi, ids in sorted(venue_stations.items()):
-            hidden = {(fi, h) for fi, h in withheld.get(("V", iso, vi), [])}
-            origins, rows, marks = [], [], []
+            origins, rows = [], []
             for fi, code in enumerate(codes):
                 row = [sup.values[("V", iso, vi, fi, h)] if h in open_hours else None for h in HOURS]
-                mine = sorted(h for f, h in hidden if f == fi)
-                # 整天沒有公開也沒有「不公開」格的區不列出（等同全為 null、都是少於 10 人）
-                if any(v is not None for v in row) or mine:
-                    marks += [[len(origins), h] for h in mine]
+                # 整天沒有公開數字的區不列出（等同全為 null）。只看有沒有公開的格，不看 null 是哪一種，
+                # 列不列出才不會透露某區藏的是「少於 10 人」還是次要隱藏的格（Piwi 2026-12-05）
+                if any(v is not None for v in row):
                     origins.append(code)
                     rows.append(row)
-            venues_out.append({"station": vi, "venueIds": ids, "origins": origins, "arrivals": rows, "withheld": marks})
+            venues_out.append({"station": vi, "venueIds": ids, "origins": origins, "arrivals": rows})
 
         body = {
             "v": CONTRACT_VERSION,

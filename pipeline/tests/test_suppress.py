@@ -256,100 +256,55 @@ def test_od_shards_every_group_has_zero_or_two_nulls(month):
     assert bad == []
 
 
-@pytest.mark.parametrize("month", MONTHS)
-def test_committed_withheld_marks_only_null_cells(month):
-    """1.17（6.5 審查 M1）：od 分片與 district-flows 的 withheld 列出次要隱藏的格（畫面寫「不公開」），
-    每一筆都指到 null 格，照順序、不重複；兩種日型都有這個鍵。"""
-    _, shards, flows = _load(month)
+OD_KEYS = {"v", "origin", "month", "weekday", "holiday", "weekdayDepartures", "holidayDepartures"}
+FLOWS_KEYS = {"v", "month", "districts", "weekday", "holiday"}
+INBOUND_KEYS = {"v", "month", "dest", "districts", "weekday", "holiday"}
+INBOUND_DAY_KEYS = {"top", "districts", "allDay"}
+VENUE_KEYS = {"station", "venueIds", "origins", "arrivals"}
 
-    def ok(paths, cell):
-        assert paths == sorted(paths) and len({tuple(p) for p in paths}) == len(paths)
-        assert all(cell(p) is None for p in paths)
-        return len(paths)
 
-    marked = 0
-    for j in shards.values():
-        assert set(j["withheld"]) == {"weekday", "holiday"}
-        for t in ("weekday", "holiday"):
-            marked += ok(j["withheld"][t], lambda p: j[t][p[0]][p[1]])
-    assert set(flows["withheld"]) == {"weekday", "holiday"}
-    for t in ("weekday", "holiday"):
-        marked += ok(flows["withheld"][t], lambda p: flows[t][p[0]][p[1]][p[2]])
-    assert marked > 0
+def _keys(obj) -> set[str]:
+    if isinstance(obj, dict):
+        return set(obj).union(*(_keys(v) for v in obj.values()))
+    if isinstance(obj, list):
+        return set().union(*(_keys(v) for v in obj))
+    return set()
 
 
 @pytest.mark.parametrize("month", MONTHS)
-def test_committed_unmarked_nulls_are_not_provably_ten_or_more(month):
-    """1.17（6.5 審查 M1）：「少於 10 人」與「不公開」分得開。沒列在 withheld 的 null 畫面寫「少於 10 人」，
-    所以不能有任何一格能用其他公開格證明 ≥ 10；列在 withheld 的格則常常可以（它們就是 M1 說的那種格）。
+def test_committed_files_do_not_mark_kinds_of_null(month):
+    """Piwi 2026-12-05：少於 10 人與次要隱藏的格都只寫成 null，公開檔不分種類（分種類的標記會讓少於 10 人那格的
+    範圍縮小：總量 − 公開格 − 10 × 不公開格數）。畫面一律寫「少於 10 人或不公開」。
 
-    下界只用公開格（每格扣 0.5 的進位）：行政區格 ≥ 區塊內公開 od 之和；來源區格 ≥ 區內公開 od 之和，
-    場館站的來源區格也 ≥ 該日型各天公開逐日格之和 ÷ 天數。主要隱藏是四捨五入前 < 9.5，下界 ≥ 9.5 就是矛盾。
+    od 分片、district-flows、inbound 分片、逐日檔的 venues[] 只有契約列出的欄位，整個月份資料夾沒有 withheld；
+    逐日檔的 origins 只看有沒有公開的格（只剩 null 的區不列），列不列出才不會透露那一區藏的是哪一種。
     """
-    stations, shards, flows = _load(month)
     root = DATA / month
-    days = json.loads((root / "meta.json").read_text("utf-8"))["dayCounts"]
-    pos = {c: i for i, c in enumerate(flows["districts"])}
-    of = [pos[s["district"]] for s in stations]
-    recorded = [i for i, s in enumerate(stations) if s["exitsRecorded"]]
-    daily: dict = {}
+    for p in sorted(root.rglob("*.json")):
+        assert "withheld" not in _keys(json.loads(p.read_text("utf-8"))), p.relative_to(DATA)
+    _, shards, flows = _load(month)
+    assert all(set(j) == OD_KEYS for j in shards.values())
+    assert set(flows) == FLOWS_KEYS
+    for p in sorted((root / "inbound").glob("*.json")):
+        j = json.loads(p.read_text("utf-8"))
+        assert set(j) == INBOUND_KEYS and all(set(j[t]) == INBOUND_DAY_KEYS for t in ("weekday", "holiday"))
     for p in sorted((root / "daily").glob("*.json")):
-        f = json.loads(p.read_text("utf-8"))
-        for v in f["venues"]:
-            for code, row in zip(v["origins"], v["arrivals"]):
-                for h, x in enumerate(row):
-                    if x is not None:
-                        k = (v["station"], pos[code], f["dayType"], h)
-                        daily[k] = daily.get(k, 0) + x
-    unmarked, marked = [], 0
-
-    def judge(bound: float, is_withheld: bool, where: tuple) -> None:
-        nonlocal marked
-        if bound >= 9.5:
-            if is_withheld:
-                marked += 1
-            else:
-                unmarked.append(where)
-
-    for t in ("weekday", "holiday"):
-        withheld_d = {tuple(x) for x in flows["withheld"][t]}
-        for h in range(24):
-            if flows[t][h] is None:
-                continue
-            block: dict = {}
-            for o, j in shards.items():
-                for d in recorded:
-                    if (x := j[t][h][d]) is not None:
-                        block[(of[o], of[d])] = block.get((of[o], of[d]), 0) + x - 0.5
-            for fi, row in enumerate(flows[t][h]):
-                for ti, x in enumerate(row):
-                    if x is None:
-                        judge(block.get((fi, ti), 0), (h, fi, ti) in withheld_d, ("D", t, h, fi, ti))
-    for d in recorded:
-        shard = json.loads((root / "inbound" / f"{stations[d]['id']}.json").read_text("utf-8"))
-        for t in ("weekday", "holiday"):
-            withheld_i = {tuple(x) for x in shard[t]["withheld"]}
-            for h, row in enumerate(shard[t]["districts"]):
-                if row is None:
-                    continue
-                block = {}
-                for o, j in shards.items():
-                    if (x := j[t][h][d]) is not None:
-                        block[of[o]] = block.get(of[o], 0) + x - 0.5
-                for fi, x in enumerate(row):
-                    if x is None:
-                        bound = max(block.get(fi, 0), daily.get((d, fi, t, h), 0) / days[t])
-                        judge(bound, (h, fi) in withheld_i, ("I", stations[d]["name"], t, h, fi))
-    assert unmarked == [], unmarked[:5]
-    assert marked > 0
+        for v in json.loads(p.read_text("utf-8"))["venues"]:
+            assert set(v) == VENUE_KEYS
+            assert all(any(x is not None for x in row) for row in v["arrivals"]), (p.name, v["station"])
 
 
 @pytest.mark.parametrize("month", MONTHS)
 def test_committed_meta_notes_match_current_rules(month):
-    """6.5 審查 L2：meta.json 的說明照現行做法（優先藏新格、不公開、前 10 不列 null），不再寫「同組最小的一格」。"""
-    notes = " ".join(json.loads((DATA / month / "meta.json").read_text("utf-8"))["notes"])
-    assert "最小" not in notes
-    assert "少於 10 人" in notes and "不公開" in notes and "不佔名次" in notes
+    """6.5 審查 L2：meta.json 的說明照現行做法（優先藏新格、前 10 不列 null），不再寫「同組最小的一格」；
+    Piwi 2026-12-05 起畫面一律寫「少於 10 人或不公開」，資料不分種類，說明也不再提 withheld。"""
+    from city_breath_pipeline.export import META_NOTES
+
+    notes = json.loads((DATA / month / "meta.json").read_text("utf-8"))["notes"]
+    assert notes == list(META_NOTES)
+    text = " ".join(notes)
+    assert "最小" not in text and "withheld" not in text
+    assert "少於 10 人或不公開" in text and "不佔名次" in text
 
 
 @pytest.mark.parametrize("month", MONTHS)

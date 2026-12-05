@@ -1,7 +1,7 @@
 """逐日每站每小時輸出（1.10）：彙總、停駛小時、場館解析、場館組的隱藏，以及已提交檔案的形狀。
 
 1.17 起逐日場館來源區格與月檔在同一次 suppress.py 隱藏（venue_month_groups、venue_day_groups），
-次要隱藏優先藏逐日格，為了防反推而一併隱藏的格列在 venues[].withheld。
+次要隱藏優先藏逐日格。少於 10 人與為了防反推而一併隱藏的格都只寫成 null、不分種類（Piwi 2026-12-05）。
 """
 
 import datetime as dt
@@ -127,19 +127,18 @@ def test_station_totals_not_suppressed_and_ring_exits_null(daily):
     assert files["2026-09-05"]["exits"][3][8] == 7  # 站層級少於 10 照樣公開
 
 
-def test_venue_origins_suppressed_grouped_and_withheld_marked(daily):
+def test_venue_origins_suppressed_grouped_and_kinds_not_marked(daily):
     res, files = daily
     v = files["2026-09-01"]["venues"]
     assert [(x["station"], x["venueIds"]) for x in v] == [(3, ["arena"])]
     # 每個日型只有一天，逐日格就等於月平均的來源區格。月檔的組把 V 的來源區格全藏了（例：10 點 Y 無人、
     # X 是欄組裡唯一公開的格），聯合組（月平均＋逐日）只剩逐日一格公開 → 逐日跟著藏
     assert all(x is None for row in v[0]["arrivals"] for x in row)
-    # 本身 ≥ 10 而被一併隱藏的格列在 withheld（畫面寫「不公開」）；9 點全市停駛、少於 10 人的格都不列
-    pos = {c: i for i, c in enumerate(v[0]["origins"])}
-    assert v[0]["withheld"] == sorted([[pos["X"], 8], [pos["X"], 10], [pos["Y"], 8]])
-    # 9/5：X = 7 < 10（少於 10 人，不是 withheld）、Y 無人 → 整天沒有公開也沒有 withheld 的區不列出
-    assert files["2026-09-05"]["venues"][0] == {"station": 3, "venueIds": ["arena"], "origins": [], "arrivals": [],
-                                                "withheld": []}
+    # 整天沒有公開數字的區不列出，不管它藏的是少於 10 人還是本身 ≥ 10 而被一併隱藏的格（X 8 點、10 點與 Y 8 點
+    # 是次要隱藏，管線內部分得出來，但不輸出），所以 9/1 也是空的；檔裡沒有分種類的欄位（Piwi 2026-12-05）
+    assert v[0] == {"station": 3, "venueIds": ["arena"], "origins": [], "arrivals": []}
+    # 9/5：X = 7 < 10、Y 無人 → 同樣不列出
+    assert files["2026-09-05"]["venues"][0] == {"station": 3, "venueIds": ["arena"], "origins": [], "arrivals": []}
     assert res["suppression"] == {"cells": 2 * 2 + 1 * 2, "primary": 1, "secondary": 3}
 
 
@@ -206,21 +205,20 @@ def test_daily_all_published_implies_monthly_published(tmp_path, monkeypatch):
     assert hidden_monthly >= 2  # Y（少於 10）與為了保護它而藏的那一區
 
 
-def test_joint_groups_all_protected_and_withheld_marks_only_secondary(tmp_path, monkeypatch):
-    """含新組在內，每一組都是零格或至少兩格 null；withheld 只標 null 格，且不含少於 10 人的格。"""
+def test_joint_groups_all_protected_and_kinds_not_written(tmp_path, monkeypatch):
+    """含新組在內，每一組都是零格或至少兩格 null。管線內部分得出主要與次要隱藏，但逐日檔只寫 null：
+    沒有分種類的欄位，origins 也只看有沒有公開的格（Piwi 2026-12-05）。"""
     month, root = _joint(tmp_path, monkeypatch, {3: ["arena"]})
     sup, cells = month["suppressed"], month["venueCells"]
     groups = venue_month_groups(cells.days, cells.open_hours, cells.stations, 3, [8])
     groups += venue_day_groups(cells.open_hours, cells.stations, 3)
     assert groups and unprotected(sup.values, groups) == []
     assert not set(sup.primary_keys) & set(sup.secondary_hidden)
-    marked = 0
+    assert any(k[0] == "V" for k in sup.secondary_hidden)
     for f in (root / "daily").glob("*.json"):
         for v in json.loads(f.read_text("utf-8"))["venues"]:
-            for i, h in v["withheld"]:
-                assert v["arrivals"][i][h] is None
-                marked += 1
-    assert marked == sum(k[0] == "V" for k in sup.secondary_hidden) > 0
+            assert set(v) == {"station", "venueIds", "origins", "arrivals"}
+            assert all(any(x is not None for x in row) for row in v["arrivals"])
 
 
 # ── 場館解析 ────────────────────────────────────────────
@@ -318,7 +316,7 @@ def test_committed_daily_shape(month):
 @pytest.mark.parametrize("month", MONTHS)
 def test_committed_venue_groups_have_zero_or_two_nulls(month):
     """攻擊者的視角：某場館站某小時的各來源區之和 ＝ 同檔 exits；每組都要零格或至少兩格 null。
-    withheld 只標 null 格、照順序不重複；整天沒有公開也沒有 withheld 的區不列。"""
+    null 不分種類：venues[] 沒有分種類的欄位，整天沒有公開數字的區不列（Piwi 2026-12-05）。"""
     stations, files = _month(month)
     all_districts = sorted({s["district"] for s in stations})
     checked = 0
@@ -344,11 +342,8 @@ def test_committed_venue_groups_have_zero_or_two_nulls(month):
                 if len(shown) == len(g):
                     assert sum(shown) == f["exits"][vi][h]
                 checked += 1
-            assert v["withheld"] == sorted(v["withheld"]) and len({tuple(x) for x in v["withheld"]}) == len(v["withheld"])
-            for i, h in v["withheld"]:
-                assert v["arrivals"][i][h] is None and h in open_hours[f["date"]]
-            marked = {i for i, _ in v["withheld"]}
-            assert all(i in marked or any(x is not None for x in row) for i, row in enumerate(v["arrivals"]))
+            assert set(v) == {"station", "venueIds", "origins", "arrivals"}
+            assert all(any(x is not None for x in row) for row in v["arrivals"])
     assert checked > 0
 
 

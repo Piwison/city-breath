@@ -152,15 +152,13 @@ def test_small_cell_cascades_and_every_group_stays_protected(tmp_path, monkeypat
     wk = m.inbound[4]["weekday"]
     assert m.od[3]["weekday"][9][4] is None  # R→V 5 人
     assert result["suppression"]["od"]["secondary"] > 0
-    # 次要隱藏的格（為了防反推而藏、本身 ≥ 10）列在 withheld，少於 10 人的格不列（1.17，M1）
+    # 次要隱藏的格（為了防反推而藏、本身 ≥ 10）管線內部分得出來，但檔裡只寫 null，不分種類（Piwi 2026-12-05）
     sup = result["suppressed"]
-    assert [9, 4] not in m.od[3]["withheld"]["weekday"]
-    marked = sum(len(j["withheld"][t]) for j in m.od.values() for t in ("weekday", "holiday"))
-    marked += sum(len(j[t]["withheld"]) for j in m.inbound.values() for t in ("weekday", "holiday"))
-    marked += sum(len(m.flows["withheld"][t]) for t in ("weekday", "holiday"))
-    assert marked == sum(k[0] != "A" for k in sup.secondary_hidden) > 0
-    for o, j in m.od.items():
-        assert all(j[t][h][d] is None for t in ("weekday", "holiday") for h, d in j["withheld"][t])
+    assert sum(k[0] != "A" for k in sup.secondary_hidden) > 0
+    assert all(set(j) == {"v", "origin", "month", "weekday", "holiday", "weekdayDepartures", "holidayDepartures"}
+               for j in m.od.values())
+    assert all(set(j[t]) == {"top", "districts", "allDay"} for j in m.inbound.values() for t in ("weekday", "holiday"))
+    assert set(m.flows) == {"v", "month", "districts", "weekday", "holiday"}
     # 前 5 只從仍公開的格挑，值與 od 分片相同
     assert all(x["avg"] is not None and m.od[x["station"]]["weekday"][9][4] == x["avg"] for x in wk["top"][9])
     assert 3 not in [x["station"] for x in wk["top"][9]]
@@ -234,9 +232,8 @@ def test_committed_inbound_shape(month):
             assert all(a["avg"] is not None and a["avg"] >= SUPPRESS_BELOW for a in b["allDay"])
             assert [a["avg"] for a in b["allDay"]] == sorted((a["avg"] for a in b["allDay"]), reverse=True)
             assert all(a["station"] != d for a in b["allDay"])
-            # withheld：次要隱藏的來源區格 [h, 區]，只標 null 格、照順序不重複
-            assert b["withheld"] == sorted(b["withheld"]) and len({tuple(x) for x in b["withheld"]}) == len(b["withheld"])
-            assert all(b["districts"][h][i] is None for h, i in b["withheld"])
+            # null 不分種類（少於 10 人或次要隱藏），沒有標記的欄位（Piwi 2026-12-05）
+            assert set(b) == {"top", "districts", "allDay"}
     for s in stations:
         for t in ("weekday", "holiday"):
             tops = s["topDestinations"][t]

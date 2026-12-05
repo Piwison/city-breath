@@ -13,7 +13,8 @@ null，例外只能是 ``fixtures/od_v2_exceptions.json`` 列出的格：
 
 契約 v5（1.17）相對 v4（main 8d25620，v4 的起訖格與 v3 逐格相同）：
 
-- od 分片、district-flows、inbound 的 ``top`` 與 ``districts``：值與 ``null`` 的位置原封不動，只多了 ``withheld``。
+- od 分片、district-flows、inbound 的 ``top`` 與 ``districts``：值與 ``null`` 的位置原封不動。1.17 原本另加
+  分種類的 ``withheld``，Piwi 2026-12-05 決定不輸出（會縮小少於 10 人那格的範圍），所以檔的形狀也和 v4 相同。
 - ``topDestinations`` 與 inbound ``allDay``：v4 的清單去掉 ``null`` 的那幾筆（不列、不佔名次，6.5 審查 M2），其餘不變。
 - 逐日場館來源區（``daily/*.json`` 的 ``venues``）：和月檔一起隱藏（6.5 審查 C1），次要隱藏優先藏逐日格，所以有
   v4 公開、v5 新藏的格（AD-3「已公開過的格不再新藏」的例外，Piwi 2026-12-02：北捷原始檔本來就逐日公開精確的
@@ -21,9 +22,10 @@ null，例外只能是 ``fixtures/od_v2_exceptions.json`` 列出的格：
   ``fixtures/daily_v4_public.json.gz`` 是 v4 每天、每個場館站、每個來源區「公開小時」的位元遮罩；新藏的格數
   記在 ``fixtures/published_v4.json`` 的 ``dailyVenuesNewlyHidden``。
 
-``fixtures/published_v4.json`` 是 v4 每個月份、每一類輸出照上面的規則整理（去掉 ``v``、``withheld``，清單去 ``null``）
-之後的 sha256；重產：``uv run python tests/test_published_cells.py --v4 8d25620``（遮罩一起重產），
-新藏格數在 v5 重建之後用 ``--newly-hidden`` 寫入。
+``fixtures/published_v4.json`` 是 v4 每個月份、每一類輸出照上面的規則整理（去掉 ``v``，清單去 ``null``）
+之後的 sha256（兩版都沒有 ``withheld``，不必去掉；再出現就比對不過）；
+重產：``uv run python tests/test_published_cells.py --v4 8d25620``（遮罩一起重產），新藏格數在 v5 重建之後用
+``--newly-hidden`` 寫入。
 """
 
 from __future__ import annotations
@@ -161,13 +163,11 @@ def published_digests(month: str, read, ls) -> dict[str, str]:
     def body(path: str) -> dict:
         b = read(path)
         b.pop("v", None)
-        b.pop("withheld", None)
         return b
 
     def inbound(path: str) -> dict:
         b = body(path)
         for t in DAYS:
-            b[t].pop("withheld", None)
             b[t]["allDay"] = _published(b[t]["allDay"])
         return b
 
