@@ -10,12 +10,30 @@
 // 關卡（點空白處或 ×）只關卡片、鏡頭留在原地（產品計畫 v2 決定 6：誤觸不該讓人丟掉正在看的位置）；回全景只靠「回到全景」。
 // 手機上目標往南偏，讓主體落在小卡之上（原型 lookAt）。
 // 搭乘模式（8.6）：點畫面只暫停搭乘（ScenePage），不選區站、不壓扁區；停靠開卡時鏡頭歸 RideCamera，這裡不飛。
+// 拉一條通勤線（3.25，原型 C）：瞄準時目標環（commuteFx.ts 的 CommuteLink.rings，挪開的也算那一站）最優先、再來是站，
+// 點到就發射、其他地方＝不找了；通勤卡開著時點別站直接改射。鏡頭：發射時帶到起訖中間，返回車站卡時飛回起站。
 import type { CameraControls } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { Raycaster, Vector2, type Intersection, type Mesh, type Object3D } from "three";
 import type { BaseView, StationIndex } from "../data/views";
-import { clearCommute, closeCard, dismissPanels, getView, panelOpen, selectDistrict, selectStation, setAway, useView } from "../state/view";
+import {
+  cancelAim,
+  clearCommute,
+  closeCard,
+  commuteReady,
+  dismissPanels,
+  getView,
+  launchCommute,
+  panelOpen,
+  refuseAim,
+  selectDistrict,
+  selectStation,
+  setAimStage,
+  setAway,
+  useView,
+} from "../state/view";
+import type { CommuteLink } from "./commuteFx";
 import type { LabelBoard } from "./DistrictLabels";
 import type { PressLink } from "./DistrictLift";
 import type { StationLink } from "./Stations";
@@ -46,12 +64,14 @@ export function SelectionInput({
   stations,
   press,
   board,
+  commute,
 }: {
   view: BaseView;
   index: StationIndex;
   stations: StationLink;
   press: PressLink;
   board: LabelBoard;
+  commute: CommuteLink;
 }) {
   const gl = useThree((s) => s.gl);
   const get = useThree((s) => s.get);
@@ -87,6 +107,11 @@ export function SelectionInput({
       const i = id === null ? undefined : index.byId.get(id);
       return i === undefined ? null : index.stations[i].district;
     };
+    // 環狀線站出站未入檔，不能當迄站（url.ts planLink 的 canBeDest 同一條）
+    const canBeDest = (id: string) => {
+      const i = index.byId.get(id);
+      return i !== undefined && index.stations[i].exitsRecorded;
+    };
 
     // 按著的手指（pointerId）：放開可能發生在畫面外，所以放開與取消聽 window
     const active = new Set<number>();
@@ -108,7 +133,8 @@ export function SelectionInput({
       const r = el.getBoundingClientRect();
       const x = e.clientX - r.left;
       const y = e.clientY - r.top;
-      const quiet = panelOpen() || inRects(board.rects, x, y) || nearestSpot(stations.spots, x, y) !== null;
+      // 瞄準時（3.25）點哪裡都不選區，也不壓扁
+      const quiet = panelOpen() || !!getView().commute?.aim || inRects(board.rects, x, y) || nearestSpot(stations.spots, x, y) !== null;
       const id = quiet ? null : districtAt(e);
       down = { pointer: e.pointerId, x: e.clientX, y: e.clientY, id, move: 0 };
       if (id) press.press?.(id, true);
@@ -135,6 +161,8 @@ export function SelectionInput({
       const y = e.clientY - r.top;
       // 1. 站：spots 只有這一格點得到的站（放大、選中的區、已選站），手指在站珠 22px 內就算點站
       const sid = nearestSpot(stations.spots, x, y);
+      const c = v.commute;
+      const aiming = c?.aim && c.o !== null ? { o: c.o } : null;
       const result = tapResult({
         riding: v.ride !== null,
         primary: true,
@@ -146,8 +174,25 @@ export function SelectionInput({
         stationDistrict: stationDistrict(sid),
         districtAt: () => districtAt(e),
         current: { district: v.district, station: v.station, commute: v.commute !== null },
+        aim: aiming,
+        route: commuteReady(c) ? { o: c.o, d: c.d } : null,
+        ring: aiming ? nearestSpot(commute.rings, x, y) : null,
+        canBeDest,
       });
       switch (result.kind) {
+        case "launch":
+          navigator.vibrate?.(6);
+          launchCommute(result.id);
+          return;
+        case "refuse":
+          // 瞄準列抖一下＋輕震＋說明（AimCard 看 commute.refused）
+          refuseAim(result.id);
+          return;
+        case "cancelAim":
+          // 其他站搜尋展開時先退回瞄準列；瞄準列時回到車站卡
+          if (c?.aim === "search") setAimStage("bar");
+          else cancelAim();
+          return;
         case "dismiss":
           dismissPanels();
           return;
@@ -188,7 +233,7 @@ export function SelectionInput({
       removeEventListener("pointerup", onUp);
       removeEventListener("pointercancel", onCancel);
     };
-  }, [gl, get, view, index, stations, press, board]);
+  }, [gl, get, view, index, stations, press, board, commute]);
   return null;
 }
 
@@ -206,6 +251,8 @@ export function SelectionCamera({ view, index, reduced }: { view: BaseView; inde
   const station = useView((s) => s.station);
   const focus = useView((s) => s.focus);
   const still = useView((s) => s.still);
+  // 通勤卡（3.25）：起訖（換了迄站＝改射，鏡頭再帶一次）
+  const route = useView((s) => (commuteReady(s.commute) ? `${s.commute.o}>${s.commute.d}` : null));
   const calm = reduced || still;
   // 每區的中心與大小（場景單位；界線經 project()，AD-12）
   const boxes = useMemo(
@@ -243,9 +290,9 @@ export function SelectionCamera({ view, index, reduced }: { view: BaseView; inde
       const i = index.byId.get(id);
       return i === undefined ? null : project(index.stations[i].lon, index.stations[i].lat);
     };
-    // 車站卡點了一個目的地（3.12）：飛到那條站對站緞帶的中點（原型 flyToArc）
-    const [fromId, toId] = focus?.split(">") ?? [];
-    const a = station && fromId === station ? at(fromId) : null;
+    // 發射（3.25）：鏡頭帶到起訖中間（原型 C 的「鏡頭帶過去」）；車站卡點了一個目的地（3.12）：飛到那條站對站緞帶的中點（原型 flyToArc）
+    const [fromId, toId] = route?.split(">") ?? focus?.split(">") ?? [];
+    const a = fromId && (route || (station && fromId === station)) ? at(fromId) : null;
     const b = a && toId ? at(toId) : null;
     if (a && b) {
       const span = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -270,6 +317,6 @@ export function SelectionCamera({ view, index, reduced }: { view: BaseView; inde
     }
     // 什麼都沒選（關卡）：不動鏡頭（決定 6）
     // 只在選取換了時飛；縮放視窗、換靜態模式不重飛
-  }, [controls, district, station, focus]);
+  }, [controls, district, station, focus, route]);
   return null;
 }

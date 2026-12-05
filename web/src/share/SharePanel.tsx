@@ -7,9 +7,11 @@
 //   <ShareAction target={() => ({ kicker, title, when, summary, image?: (url) => ShareCard })} />   卡框標題列的分享鈕
 //   <SharePanel open target onClose />                                                          面板本體
 //
-// 用原生 <dialog>.showModal()：焦點圈在面板裡、Esc 關、背景不可點，都是瀏覽器給的。Esc 只關面板、不關卡片
-// （CardFrame 看 defaultPrevented）。進場往上 16px＋淡入（--dur-enter，減少動態時歸零＝直接出現）。
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+// 不在卡上的分享（分享這一刻、搭乘結束）用原生 <dialog>.showModal()：焦點圈在面板裡、Esc 關、背景不可點，都是瀏覽器給的。
+// 進場往上 16px＋淡入（--dur-enter，減少動態時歸零＝直接出現）。
+// 3.25（Piwi 2026-12-02 任何時刻只有一張卡；原型 C 的 README 決定 1）：卡片上的分享鈕不再開蓋在卡上的面板，
+// 而是同一張卡翻到分享面（CardFrame 經 ShareFaceContext 接手），內容與這個面板同一份（useShare）。
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { shareLink, siteLabel } from "../state/url";
 import { commuteReady, getView, setPlaying, type ViewState } from "../state/view";
@@ -66,7 +68,7 @@ export async function copyText(text: string, field?: HTMLInputElement | null): P
 /**
  * 複製連結時開著的是哪一種卡（AD-20 share_link_copied 的 kind）；沒開卡＝home。
  * 搭乘中（含下車後、到終點，3.24）分享的是那一站的連結（ride＋station）：算 station，不另加 kind。
- * 通勤卡（4.2）蓋在車站卡上面，所以先看通勤。大日子等之後的票加進 ViewState 後在這裡接。
+ * 通勤卡開著時起站也常在 station（3.25 起同一個位置換面），所以先看通勤。大日子等之後的票加進 ViewState 後在這裡接。
  */
 export function copiedKind(
   v: Pick<ViewState, "station" | "district"> & Partial<Pick<ViewState, "commute" | "ride">>,
@@ -97,25 +99,33 @@ export const COPIED_MS = 2400;
 
 type ImageState = { status: "idle" } | { status: "busy" } | { status: "ready"; card: ShareCard; blob: Blob; src: string } | { status: "error" };
 
-export function SharePanel({ open, target, onClose }: { open: boolean; target: ShareTarget; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
+/** 分享的內容（面板與卡片的分享面共用，3.25）：預覽、網址欄、按鈕、狀態列。版面由外面排。 */
+export interface ShareParts {
+  preview: ReactNode;
+  url: ReactNode;
+  actions: ReactNode;
+  status: ReactNode;
+}
+
+/**
+ * 分享的狀態與內容（3.15；3.25 起卡片的分享面也用）：open 時停在這一刻、取連結（state/url.ts，AD-16）、
+ * 有圖的卡依資料畫預覽（AD-17）；複製、存圖與計數（AD-20）都在這裡。
+ */
+export function useShare(open: boolean, target: ShareTarget): ShareParts {
   const field = useRef<HTMLInputElement>(null);
-  const titleId = useId();
   const [url, setUrl] = useState("");
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   const [image, setImage] = useState<ImageState>({ status: "idle" });
   const [saving, setSaving] = useState(false);
   const make = target.image;
 
-  // 打開：停在這一刻（分享這一刻在播放中按也一樣）、取連結、開 dialog；有圖的卡依資料畫預覽
+  // 打開：停在這一刻（分享這一刻在播放中按也一樣）、取連結；有圖的卡依資料畫預覽
   useEffect(() => {
-    const el = ref.current;
-    if (!open || !el) return;
+    if (!open) return;
     setPlaying(false);
     const link = shareLink(getView());
     setUrl(link);
     setCopy("idle");
-    if (!el.open) el.showModal?.();
     if (!make) return;
     let alive = true;
     let src = "";
@@ -134,11 +144,6 @@ export function SharePanel({ open, target, onClose }: { open: boolean; target: S
       if (src) URL.revokeObjectURL(src);
     };
   }, [open, make]);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!open && el?.open) el.close();
-  }, [open]);
 
   useEffect(() => {
     if (copy !== "copied") return;
@@ -185,6 +190,61 @@ export function SharePanel({ open, target, onClose }: { open: boolean; target: S
     );
   }
 
+  return {
+    preview: <div className="share-preview">{preview}</div>,
+    url: (
+      <label className="share-url">
+        <span>連結（打開回到同一個畫面、同一時段）</span>
+        <input ref={field} type="text" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
+      </label>
+    ),
+    actions: (
+      <div className="share-actions">
+        {make && (
+          <button type="button" className="share-btn" onClick={onSave} disabled={image.status !== "ready" || saving} aria-busy={saving}>
+            {saving ? "產生圖片中…" : "存成圖片"}
+          </button>
+        )}
+        <button type="button" className="share-btn share-btn-main" data-state={copy} onClick={onCopy}>
+          {copy === "copied" ? (
+            <>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              已複製
+            </>
+          ) : (
+            "複製連結"
+          )}
+        </button>
+      </div>
+    ),
+    status: (
+      <p className="share-status" role="status" aria-live="polite">
+        {copy === "copied" ? "已複製連結" : copy === "failed" ? "沒辦法自動複製，請長按上面的網址複製" : ""}
+      </p>
+    ),
+  };
+}
+
+/** 面板標題：沒給 heading 時全城是「分享這一刻」、其他是「分享這張卡」。 */
+export const shareHeading = (target: ShareTarget) => target.heading ?? (target.kicker === "全城" ? "分享這一刻" : "分享這張卡");
+
+/**
+ * 不在卡上的分享（「⋯更多」的分享這一刻、搭乘結束，3.24）：從畫面下緣浮起的面板（原生 dialog）。
+ * 卡片上的分享鈕（3.25 起）翻成同一張卡的分享面，不開這個（CardFrame）。
+ */
+export function SharePanel({ open, target, onClose }: { open: boolean; target: ShareTarget; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const parts = useShare(open, target);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (open && el && !el.open) el.showModal?.();
+    if (!open && el?.open) el.close();
+  }, [open]);
+
   // 掛在 body：不在卡片裡（卡片的拖曳手勢與點擊攔截不會吃到面板的事件）
   return createPortal(
     <dialog
@@ -219,40 +279,17 @@ export function SharePanel({ open, target, onClose }: { open: boolean; target: S
       {open && (
         <>
           <header className="share-head">
-            <h2 id={titleId}>{target.heading ?? (target.kicker === "全城" ? "分享這一刻" : "分享這張卡")}</h2>
+            <h2 id={titleId}>{shareHeading(target)}</h2>
             <button type="button" className="share-close" aria-label="關閉分享" onClick={onClose}>
               <svg viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
               </svg>
             </button>
           </header>
-          <div className="share-preview">{preview}</div>
-          <label className="share-url">
-            <span>連結（打開回到同一個畫面、同一時段）</span>
-            <input ref={field} type="text" readOnly value={url} onFocus={(e) => e.currentTarget.select()} />
-          </label>
-          <div className="share-actions">
-            {make && (
-              <button type="button" className="share-btn" onClick={onSave} disabled={image.status !== "ready" || saving} aria-busy={saving}>
-                {saving ? "產生圖片中…" : "存成圖片"}
-              </button>
-            )}
-            <button type="button" className="share-btn share-btn-main" data-state={copy} onClick={onCopy}>
-              {copy === "copied" ? (
-                <>
-                  <svg viewBox="0 0 16 16" aria-hidden="true">
-                    <path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  已複製
-                </>
-              ) : (
-                "複製連結"
-              )}
-            </button>
-          </div>
-          <p className="share-status" role="status" aria-live="polite">
-            {copy === "copied" ? "已複製連結" : copy === "failed" ? "沒辦法自動複製，請長按上面的網址複製" : ""}
-          </p>
+          {parts.preview}
+          {parts.url}
+          {parts.actions}
+          {parts.status}
         </>
       )}
     </dialog>,
@@ -260,12 +297,26 @@ export function SharePanel({ open, target, onClose }: { open: boolean; target: S
   );
 }
 
+/**
+ * 卡片翻到分享面（3.25，原型 README 決定 1）：卡框（CardFrame）提供；分享鈕在卡框裡時按了不開面板，
+ * 同一張卡換成分享面（‹ 返回、Esc 回到原本那一面）。卡框外沒有這個（null）就照舊開面板。
+ */
+export const ShareFaceContext = createContext<((target: ShareTarget) => void) | null>(null);
+
 /** 卡框標題列（CardFrame actions 槽）的分享鈕：按了開分享面板。target 在按下時才組（取當下的時段與答案）。 */
 export function ShareAction({ target }: { target: () => ShareTarget }) {
+  const face = useContext(ShareFaceContext);
   const [current, setCurrent] = useState<ShareTarget | null>(null);
   return (
     <>
-      <button type="button" className="card-share" aria-label="分享" title="分享" aria-haspopup="dialog" onClick={() => setCurrent(target())}>
+      <button
+        type="button"
+        className="card-share"
+        aria-label="分享"
+        title="分享"
+        aria-haspopup={face ? undefined : "dialog"}
+        onClick={() => (face ? face(target()) : setCurrent(target()))}
+      >
         <ShareIcon />
       </button>
       {current && <SharePanel open target={current} onClose={() => setCurrent(null)} />}

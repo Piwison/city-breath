@@ -1,8 +1,9 @@
 // 首頁的三條路（6.5 冒煙測試；3.24、產品計畫 v2 2026-11-20）：用指標（點按）走一遍。
-// 1 載入首頁、2 搭板南線一趟（停靠開車站卡、下車）、3 找你的站 → 車站卡 → 通勤卡 → 分享面板複製連結 → 用那個連結重開、
-// 4「⋯更多」→ 關於、5 點地圖開行政區卡。每一步截圖到 e2e/screenshots/。
+// 1 載入首頁、2 搭板南線一趟（停靠開車站卡、下車）、3 找你的站 → 車站卡 → 拉一條通勤線（瞄準列）→ 通勤卡 → 分享面複製連結 →
+// 用那個連結重開、4「⋯更多」→ 關於、5 點地圖開行政區卡。每一步截圖到 e2e/screenshots/。
+// 3.25（Piwi 2026-12-02，原型 C）：每一步都檢查畫面上最多一張卡（expectOneCard）。
 import { expect, test } from "@playwright/test";
-import { deck, open, shot } from "./helpers";
+import { deck, expectOneCard, open, shot } from "./helpers";
 
 test("首頁：載入後看得到三條路", async ({ page }) => {
   await open(page);
@@ -29,6 +30,7 @@ test("搭板南線一趟：停靠開車站卡、暫停、下車", async ({ page 
   await controls.getByRole("button", { name: "下一站" }).click();
   const card = page.locator('section.card[data-kind="station"]');
   await expect(card).toBeVisible();
+  await expectOneCard(page);
   const station = (await card.locator("h2").textContent())?.trim() ?? "";
   expect(station).not.toBe("");
   await shot(page, "ride-02-docked-card");
@@ -48,7 +50,7 @@ test("搭板南線一趟：停靠開車站卡、暫停、下車", async ({ page 
   await expect(deck(page).getByRole("button", { name: "搭板南線" })).toBeVisible();
 });
 
-test("找你的站 → 車站卡 → 通勤卡 → 複製連結 → 用連結重開回到同一張卡", async ({ page, context }) => {
+test("找你的站 → 車站卡 → 拉一條通勤線 → 通勤卡 → 複製連結 → 用連結重開回到同一張卡（任何時刻只有一張卡）", async ({ page, context }) => {
   await open(page);
   await deck(page).getByRole("button", { name: "找你的站" }).click();
   const search = page.getByRole("dialog", { name: "找你的站" });
@@ -60,37 +62,58 @@ test("找你的站 → 車站卡 → 通勤卡 → 複製連結 → 用連結重
   const station = page.locator('section.card[data-kind="station"]');
   await expect(station).toBeVisible();
   await expect(station.locator("h2")).toHaveText("頂溪");
+  await expectOneCard(page);
   await shot(page, "find-02-station-card");
 
-  // 從這站找通勤：起站帶入頂溪，選迄站
-  await station.getByRole("button", { name: "從這站找通勤" }).click();
-  const panel = page.getByRole("dialog", { name: "每天有多少人跟你同路？" });
-  await expect(panel).toBeVisible();
-  await panel.getByRole("button", { name: /^迄站/ }).click();
-  await panel.getByRole("searchbox", { name: "選迄站" }).fill("台北車站");
-  await panel.getByRole("button", { name: "台北車站" }).first().click();
+  // 拉一條通勤線：同一張卡縮成瞄準列（這一小時最常去的五站＋其他站）
+  await station.getByRole("button", { name: /拉一條通勤線/ }).first().click();
+  const aim = page.locator('section.card[data-kind="aim"]');
+  await expect(aim).toBeVisible();
+  await expect(aim.locator("h2")).toHaveText("點一站當迄站");
+  await expect(aim).toHaveAttribute("data-sheet", "bar");
+  await expect(aim.getByRole("button", { name: /第 1 名/ })).toBeVisible();
+  await expectOneCard(page);
+  await shot(page, "find-03-aim");
 
+  // 發射：點列上的台北車站，卡片換成通勤卡（同一個位置）
+  await aim.getByRole("button", { name: /台北車站/ }).click();
   const commute = page.locator('section.card[data-kind="commute"]');
   await expect(commute).toBeVisible();
+  await expectOneCard(page);
   // 第一行是一句答案（od 分片載好後才有）
   const answer = commute.locator(".card-answer");
   await expect(answer).toContainText("頂溪");
   await expect(answer).toContainText("台北車站");
+  // 數字一位一位跳完，字和 commuteAnswer 一樣
+  await expect(answer).toHaveText(/^平日 \d+ 點，約 [\d,]+ 人和你一樣從頂溪到台北車站$/);
   const title = (await commute.locator("h2").textContent())?.trim();
   const answerText = (await answer.textContent())?.trim();
-  await shot(page, "find-03-commute-card");
+  await shot(page, "find-04-commute-card");
 
-  // 分享面板：複製連結
+  // ‹ 頂溪：回到起站的車站卡（同一個位置換面），再從前 5 目的地直接拉一條線回來
+  await commute.getByRole("button", { name: "‹ 頂溪" }).click();
+  await expect(station).toBeVisible();
+  await expect(commute).toHaveCount(0);
+  await expectOneCard(page);
+  await station.getByRole("button", { name: /^台北車站 .*拉一條通勤線過去$/ }).click();
+  await expect(commute).toBeVisible();
+  await expect(commute.locator(".card-answer")).toHaveText(answerText ?? "");
+
+  // 分享：同一張卡翻到分享面（不另開面板），複製連結
   await commute.getByRole("button", { name: "分享" }).click();
-  const share = page.locator("dialog[open]");
-  await expect(share).toBeVisible();
-  await share.getByRole("button", { name: "複製連結" }).click();
-  await expect(share.getByRole("button", { name: /已複製/ })).toBeVisible();
-  await shot(page, "find-04-share-copied");
+  await expect(commute).toHaveAttribute("data-face", "share");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expectOneCard(page);
+  await commute.getByRole("button", { name: "複製連結" }).click();
+  await expect(commute.getByRole("button", { name: /已複製/ })).toBeVisible();
+  await shot(page, "find-05-share-face");
   const link = await page.evaluate(() => navigator.clipboard.readText());
   const url = new URL(link);
   expect(url.searchParams.get("from")).not.toBeNull();
   expect(url.searchParams.get("to")).not.toBeNull();
+  // ‹ 返回：回到通勤卡那一面
+  await commute.getByRole("button", { name: "‹ 返回" }).click();
+  await expect(commute).not.toHaveAttribute("data-face", "share");
 
   // 用那個連結重開：回到同一張通勤卡（同樣的起訖、時段與答案）。先關掉原本的分頁再開新的：
   // 沒有 GPU 時兩個 WebGL 分頁同時跑，新分頁可能等不到第一格
@@ -101,7 +124,12 @@ test("找你的站 → 車站卡 → 通勤卡 → 複製連結 → 用連結重
   await expect(reopened).toBeVisible();
   await expect(reopened.locator("h2")).toHaveText(title ?? "");
   await expect(reopened.locator(".card-answer")).toHaveText(answerText ?? "");
-  await shot(again, "find-05-link-reopened");
+  await expectOneCard(again);
+  await shot(again, "find-06-link-reopened");
+  // 返回回到起站的車站卡
+  await reopened.getByRole("button", { name: "‹ 頂溪" }).click();
+  await expect(again.locator('section.card[data-kind="station"] h2')).toHaveText("頂溪");
+  await expectOneCard(again);
 });
 
 test("「⋯更多」→ 關於與資料來源", async ({ page }) => {
@@ -132,6 +160,7 @@ test("點地圖上的行政區開行政區卡，× 關掉", async ({ page }) => 
 
   const card = page.locator('section.card[data-kind="district"]');
   await expect(card).toBeVisible();
+  await expectOneCard(page);
   await expect(card.locator("h2")).toHaveText("文山區");
   await expect(card.locator(".card-answer")).not.toBeEmpty();
   await shot(page, "district-01-card");
@@ -176,15 +205,16 @@ test("「找你的站」開著時點面板外的區：只收面板，不開卡",
   await expect(deck(page)).toBeVisible();
 });
 
-test("320px 寬的分享面板不橫向溢出", async ({ page }) => {
+test("320px 寬的分享面不橫向溢出", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await open(page, "/?month=2026-09&day=weekday&hour=8&from=sd3f4ec1f&to=s560caae9&at=8", { home: false });
   const card = page.locator('section.card[data-kind="commute"]');
   await expect(card).toBeVisible();
   await card.getByRole("button", { name: "分享" }).click();
-  const panel = page.locator("dialog[open]");
-  await expect(panel.getByRole("button", { name: "複製連結" })).toBeVisible();
-  const { scroll, client } = await panel.evaluate((d) => ({ scroll: d.scrollWidth, client: d.clientWidth }));
+  // 3.25：同一張卡翻到分享面
+  await expect(card.getByRole("button", { name: "複製連結" })).toBeVisible();
+  const { scroll, client } = await card.locator(".share-face").evaluate((d) => ({ scroll: d.scrollWidth, client: d.clientWidth }));
   expect(scroll).toBeLessThanOrEqual(client);
-  await shot(page, "share-01-panel-320");
+  await expectOneCard(page);
+  await shot(page, "share-01-face-320");
 });

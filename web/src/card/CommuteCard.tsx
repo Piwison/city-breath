@@ -8,7 +8,7 @@
 // 「複製連結」由 state/url.ts 帶起站、迄站與時段（AD-16），打開回到同一張通勤卡。
 // 計數（AD-20）：od 分片載好、卡上出現結果時送 commute_result_shown（同一組起訖一次，view.ts commuteResultShown）；
 // 存圖、複製連結由分享面板送。
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { commuteAnswer } from "../data/answer";
 import { computeCommute, nearbyHours, type CommuteResult } from "../data/commute";
 import { formatCount, formatNumber } from "../data/format";
@@ -19,7 +19,9 @@ import { commuteCard } from "../share/card";
 import { ShareAction, type ShareTarget } from "../share/SharePanel";
 import { pickHour } from "../state/clock";
 import { clearCommute, commuteResultShown, setCommute, useView } from "../state/view";
+import { hourDir, splitCount } from "../scene/commuteFx";
 import { CardFrame } from "./CardFrame";
+import { Odometer } from "./Odometer";
 import { SourceLine } from "./SourceLine";
 import { monthLabel } from "../share/card";
 
@@ -33,8 +35,13 @@ export interface CommuteCardProps {
   byId: ReadonlyMap<string, number>;
   /** meta.json（分享卡頁尾的來源與天數）；還沒載到時只有複製連結 */
   meta?: MetaFile;
-  /** × 與 Esc（預設收起通勤；替代頁改成回到面板、保留起站） */
+  /** ×（預設收起通勤；替代頁改成回到面板、保留起站） */
   onClose?: () => void;
+  /**
+   * 標題上方的「‹ 上一層」與 Esc（3.25）：首頁是「‹ 起站」回到起站的車站卡（同一個位置換面）；
+   * 沒給（替代頁）照舊「‹ 換起訖站」回到通勤面板（起站與時段保留、迄站清空）。
+   */
+  back?: { label: string; onClick: () => void };
 }
 
 export function CommuteCard(props: CommuteCardProps) {
@@ -75,8 +82,17 @@ export function commuteShareTarget(args: {
 const NEAR_LABEL = { [-1]: "早一小時", 0: "這個時段", 1: "晚一小時" } as const;
 
 /** 卡片本體（od 分片從外面給，測試可以直接餵）。 */
-export function CommuteCardView({ commute, month, stations, byId, meta, onClose = clearCommute, od }: CommuteCardProps & { od: OdState }) {
+const CHANGE_ENDS = { label: "換起訖站", onClick: () => setCommute({ d: null }) };
+
+export function CommuteCardView({ commute, month, stations, byId, meta, onClose = clearCommute, back = CHANGE_ENDS, od }: CommuteCardProps & { od: OdState }) {
   const dayType = useView((s) => s.dayType);
+  // 3.25：答案裡的人數一位一位翻（換時段往上或往下，發射時從空白跳出來）；句子的字照 commuteAnswer 原樣
+  const still = useView((s) => s.still);
+  const lastHour = useRef(commute.h);
+  const dir = hourDir(lastHour.current, commute.h);
+  useEffect(() => {
+    lastHour.current = commute.h;
+  }, [commute.h]);
   const oi = byId.get(commute.o);
   const di = byId.get(commute.d);
   if (oi === undefined || di === undefined) return null;
@@ -91,6 +107,16 @@ export function CommuteCardView({ commute, month, stations, byId, meta, onClose 
       ? undefined
       : commuteAnswer({ origin: os.display, dest: ds.display, dayType, hour: h, operating, companions: res?.companions ?? null });
   const day = dayType === "weekday" ? "平日" : "假日";
+  const parts = answer && res?.companions != null ? splitCount(answer, formatNumber(res.companions)) : null;
+  const answerNode = parts ? (
+    <>
+      {parts[0]}
+      <Odometer text={parts[1]} dir={dir} enter calm={still} />
+      {parts[2]}
+    </>
+  ) : (
+    answer
+  );
 
   return (
     <CardFrame
@@ -108,10 +134,9 @@ export function CommuteCardView({ commute, month, stations, byId, meta, onClose 
       actions={
         <ShareAction target={() => commuteShareTarget({ origin: os, dest: ds, dayType, hour: h, when, answer, result: res, meta })} />
       }
-      // 換起訖：回到通勤面板，起站與時段保留、迄站清空（焦點落在迄站）
-      back={{ label: "換起訖站", onClick: () => setCommute({ d: null }) }}
+      back={back}
       onClose={onClose}
-      answer={answer}
+      answer={answerNode}
       footer={<SourceLine month={month} />}
     >
       {od.status === "error" ? (

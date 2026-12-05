@@ -10,7 +10,7 @@ import type { BasemapFile, DistrictFlowsFile, DistrictsFile, OdShard, StationsFi
 import type { OdState } from "../data/useOdShard";
 import { flowSource, stationDestinations, stationIndex } from "../data/views";
 import { seek } from "../state/clock";
-import { closeCard, getView, selectStation, setDayType, setFocus, setPlaying } from "../state/view";
+import { closeCard, getView, selectStation, setDayType, setPlaying } from "../state/view";
 import { barRatios, pickHour, StationCardView } from "./StationCard";
 
 const basemap = basemapJson as unknown as BasemapFile;
@@ -85,7 +85,9 @@ describe("車站卡", () => {
       expect(html).toContain(`${num(d.value)} 人`);
     }
     expect(html).toContain("去哪幾區：");
-    expect(html).toContain("從這站找通勤");
+    // 3.25：拉一條通勤線（路線名旁與卡底）
+    expect(html).toContain("拉一條通勤線 ›");
+    expect(html).toContain("從這站拉一條通勤線");
     // 24 格長條，8 點是目前的那一格
     expect(html.match(/aria-label="\d+ 點 /g)).toHaveLength(24);
     expect(html).toMatch(/aria-label="8 點 [\d,]+ 人" aria-current="true"/);
@@ -132,16 +134,17 @@ describe("車站卡", () => {
     expect(html).toContain("停止營運");
   });
 
-  it("點了一個目的地（聚焦那條緞帶）：那一列標成按下，下面出現「看這站」", async () => {
+  it("3.25 前 5 目的地：每一列是「拉線 ›」（點了從這站拉一條通勤線到那一站），不再聚焦緞帶", async () => {
     const id = idOf("蘆洲");
     const i = index.byId.get(id)!;
     const shard = await odFiles[`../../public/data/${month}/od/${id}.json`]();
-    const second = file.stations[stationDestinations(shard, i, "weekday", 8).top[1].index];
+    const top = stationDestinations(shard, i, "weekday", 8).top;
     selectStation(id);
-    setFocus(`${id}>${second.id}`);
     const html = await card("蘆洲");
-    expect(html.match(/aria-pressed="true"/g)).toHaveLength(2); // 平日鈕＋那一列
-    expect(html).toContain(`看「${second.display}」這一站`);
+    for (const d of top) expect(html).toContain(`aria-label="${file.stations[d.index].display} ${num(d.value)} 人，從蘆洲拉一條通勤線過去"`);
+    expect(html.match(/拉線 ›/g)).toHaveLength(top.length);
+    expect(html).not.toContain("這一站 ›");
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1); // 只有平日鈕
   });
 
   it("分片載入失敗：寫出失敗，卡片其他部分照常", async () => {

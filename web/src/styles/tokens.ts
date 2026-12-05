@@ -91,3 +91,20 @@ export function mixRgba(c0: Rgba, c1: Rgba, t: number): Rgba {
   const rgb = [0, 1, 2].map((i) => toSrgb(toLinear(c0[i]) + (toLinear(c1[i]) - toLinear(c0[i])) * t));
   return [rgb[0], rgb[1], rgb[2], c0[3] + (c1[3] - c0[3]) * t];
 }
+
+/**
+ * 讀一個動態時長 token（`--dur-*`，例：「560ms」「0.56s」）成毫秒（3.25 的 JS 動畫：弧線、漣漪、數字跳動）。
+ * 系統要求減少動態時 tokens.css 把它們歸零，這裡讀到 0＝直接切換（AD-8）。讀不到或沒有 DOM 時回 0（測試環境）。
+ */
+export function readDuration(name: string, read: TokenReader = readCssToken): number {
+  let raw = "";
+  try {
+    raw = read(name);
+  } catch {
+    return 0;
+  }
+  const m = /^(-?[\d.]+)(ms|s)$/.exec(raw.trim());
+  if (!m) return 0;
+  const v = Number(m[1]) * (m[2] === "s" ? 1000 : 1);
+  return Number.isFinite(v) && v > 0 ? v : 0;
+}

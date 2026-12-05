@@ -19,6 +19,20 @@ export async function shot(page: Page, name: string): Promise<void> {
 export const deck = (page: Page) => page.locator("section.home-deck");
 
 /**
+ * 3.25（Piwi 2026-12-02）：畫面上同時最多一張卡。分享是同一張卡的分享面、不是另一張；卡上也不會再蓋面板。
+ * 每一步都檢查：卡（section.card）最多一個，而且有卡時沒有分享面板（dialog）或通勤面板蓋在上面
+ * （「關於」是從卡底連結打開、蓋過小卡的說明面板，3.17，不算卡）。
+ */
+export async function expectOneCard(page: Page): Promise<void> {
+  const { cards, dialogs } = await page.evaluate(() => ({
+    cards: document.querySelectorAll("section.card").length,
+    dialogs: document.querySelectorAll('dialog[open], section.find-sheet[aria-label="每天有多少人跟你同路？"]').length,
+  }));
+  expect(cards, "畫面上最多一張卡").toBeLessThanOrEqual(1);
+  if (cards === 1) expect(dialogs, "卡上不再蓋面板").toBe(0);
+}
+
+/**
  * 打開首頁（或帶查詢字串的分享連結）並等到可以操作：品牌載入畫面收起、場景畫出第一格。
  * home＝也等首頁底座的三條路都能按（打開的是卡片連結時不等底座）。
  */

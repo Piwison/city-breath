@@ -1,0 +1,24 @@
+{
+  "A": [
+    { "name": "1-station", "steps": [{ "click": "[data-act=find]" }, { "click": "[data-act=open][data-id=sd3f4ec1f]", "after": 1200 }] },
+    { "name": "2-pick", "steps": [{ "click": "[data-act=find]" }, { "click": "[data-act=open][data-id=sd3f4ec1f]", "after": 1000 }, { "click": ".board-name", "after": 900 }] },
+    { "name": "3-commute", "steps": [{ "click": "[data-act=find]" }, { "click": "[data-act=open][data-id=sd3f4ec1f]", "after": 1000 }, { "click": ".card-rank [data-id=s560caae9]", "after": 900 }], "wait": 2000 },
+    { "name": "4-share", "steps": [{ "click": "[data-act=find]" }, { "click": "[data-act=open][data-id=sd3f4ec1f]", "after": 1000 }, { "click": ".card-rank [data-id=s560caae9]", "after": 1200 }, { "click": ".card [data-act=share]", "after": 900 }] },
+    { "name": "5-ride-commute", "steps": [{ "click": "[data-act=ride]", "after": 1400 }, { "click": ".board [data-act=cycle]", "after": 900 }], "wait": 2000 }
+  ],
+  "B": [
+    { "name": "1-station", "steps": [{ "click": "[data-act=find]" }, { "click": "[data-act=open][data-id=sd3f4ec1f]", "after": 1200 }] },
+    { "name": "2-pick", "steps": [{ "click": "[data-act=find]" }, { "click": "[data-act=open][data-id=sd3f4ec1f]", "after": 1000 }, { "click": ".card .pill-act[data-act=pick]", "after": 900 }] },
+    { "name": "3-commute", "steps": [{ "click": "[data-act=find]" }, { "click": "[data-act=open][data-id=sd3f4ec1f]", "after": 1000 }, { "click": ".card .pill-act[data-act=pick]", "after": 800 }, { "click": ".card .quick [data-id=s560caae9]", "after": 1200 }], "wait": 2400 },
+    { "name": "4-share", "steps": [{ "click": "[data-act=find]" }, { "click": "[data-act=open][data-id=sd3f4ec1f]", "after": 1000 }, { "click": ".card .pill-act[data-act=pick]", "after": 800 }, { "click": ".card .quick [data-id=s560caae9]", "after": 2400 }, { "click": ".card [data-act=share]", "after": 900 }] },
+    { "name": "5-ride-commute", "steps": [{ "click": "[data-act=ride]", "after": 1400 }, { "click": ".card .pill-act[data-act=pick]", "after": 800 }, { "click": ".card .quick [data-id=s551fce72]", "after": 1200 }], "wait": 1500 }
+  ],
+  "C": [
+    { "name": "1-station", "steps": [{ "click": "[data-act=find]" }, { "click": "[data-act=open][data-id=sd3f4ec1f]", "after": 1200 }] },
+    { "name": "2-aim", "steps": [{ "click": "[data-act=find]" }, { "click": "[data-act=open][data-id=sd3f4ec1f]", "after": 1000 }, { "click": ".card .pill-act[data-act=aim]", "after": 1200 }] },
+    { "name": "3-commute", "steps": [{ "click": "[data-act=find]" }, { "click": "[data-act=open][data-id=sd3f4ec1f]", "after": 1000 }, { "click": ".card .pill-act[data-act=aim]", "after": 1200 }, { "tap": "s560caae9", "after": 1200 }], "wait": 2600 },
+    { "name": "4-share", "steps": [{ "click": "[data-act=find]" }, { "click": "[data-act=open][data-id=sd3f4ec1f]", "after": 1000 }, { "click": ".card .pill-act[data-act=aim]", "after": 1200 }, { "tap": "s560caae9", "after": 2600 }, { "click": ".card [data-act=share]", "after": 900 }] },
+    { "name": "5-ride-commute", "steps": [{ "click": "[data-act=ride]", "after": 1400 }, { "click": ".card .pill-act[data-act=aim]", "after": 1000 }, { "click": ".card .aim-chip[data-id=s551fce72]", "after": 1200 }], "wait": 1500 },
+    { "name": "6-commute-reduced-motion", "reduce": true, "steps": [{ "click": "[data-act=find]" }, { "click": "[data-act=open][data-id=sd3f4ec1f]", "after": 600 }, { "click": ".card .pill-act[data-act=aim]", "after": 600 }, { "tap": "s560caae9", "after": 600 }], "wait": 800 }
+  ]
+}

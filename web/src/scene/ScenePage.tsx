@@ -8,10 +8,12 @@
 // 首頁三條路（3.24，原型 C「一個底座」）：沒開卡時下方只有底座（HomeDeck.tsx）——看城市呼吸的時間軸、
 // 找你的站｜搭板南線｜⋯更多；「回到全景」只在鏡頭動過或選了東西時貼在底座或小卡右上方。上方不再放按鈕。
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NeutralToneMapping } from "three";
 import { About, type AboutBasemap } from "../about/About";
 import { bootDone } from "../boot";
+import { AimCard } from "../card/AimCard";
+import { CardSwap } from "../card/CardFrame";
 import { CommuteCard } from "../card/CommuteCard";
 import { DistrictCard } from "../card/DistrictCard";
 import { StationCard } from "../card/StationCard";
@@ -22,7 +24,11 @@ import { pickHour, startClock } from "../state/clock";
 import { atLineEnd, canRide, endRide, leaveRide, nextStop, pauseRide, restoreRide, setRideRoute, startRide, toggleRide } from "../state/ride";
 import { setService } from "../state/service";
 import { clearViewQuery, parseQuery, perfDebug, planLink, syncUrl, type ParsedQuery } from "../state/url";
+import { cardKey, cardOf } from "../state/cards";
 import {
+  closeCard,
+  commuteBack,
+  commutePanel,
   commuteReady,
   getView,
   restoreCommute,
@@ -44,6 +50,7 @@ import { FindStation } from "../find/FindStation";
 import { startSearch } from "../find/StationSearch";
 import { Blocks } from "./Blocks";
 import { CameraRig, type CameraLink } from "./CameraRig";
+import type { CommuteLink } from "./commuteFx";
 import { Clouds } from "./Clouds";
 import { Daylight, type FrameLight } from "./Daylight";
 import { DistrictKeys } from "./DistrictKeys";
@@ -81,6 +88,8 @@ interface Overlays {
   camera: CameraLink;
   press: PressLink;
   stations: StationLink;
+  /** 拉一條通勤線（3.25）：目標環的螢幕位置（點擊判斷）、場景上方的 SVG 與弧頂標籤 */
+  commute: CommuteLink;
 }
 
 function World({
@@ -143,7 +152,14 @@ function World({
       <Clouds box={box} reduced={reduced} />
       <DistrictLabelProjector view={view} els={overlays.labels} visible={showLabels} board={overlays.board} />
       <CameraRig reduced={reduced} box={box} link={overlays.camera} />
-      <SelectionInput view={view} index={stations} stations={overlays.stations} press={overlays.press} board={overlays.board} />
+      <SelectionInput
+        view={view}
+        index={stations}
+        stations={overlays.stations}
+        press={overlays.press}
+        board={overlays.board}
+        commute={overlays.commute}
+      />
       <SelectionCamera view={view} index={stations} reduced={reduced} />
       <RideCamera path={ride} view={view} reduced={reduced} />
     </>
@@ -193,20 +209,26 @@ type Loaded = {
 /** 搭乘模式第 0 期只開板南線（8.6）。 */
 const RIDE_LINE: LineId = "BL";
 
-/** 有小卡開著（行政區卡、車站卡，或蓋在最上面的通勤卡 4.2）。 */
-const anyCard = (s: ViewState) => s.district !== null || s.station !== null || commuteReady(s.commute);
+/** 有小卡開著（行政區卡、車站卡、瞄準列或通勤卡；3.25 起同一時間只會有一張，state/cards.ts）。 */
+const anyCard = (s: ViewState) => cardOf(s).kind !== "none";
 
-/** 首頁的通勤卡（4.2）：meta.json 用到才載（分享卡頁尾）；換了起訖就重開一張。 */
+/**
+ * 首頁的通勤卡（4.2）：meta.json 用到才載（分享卡頁尾）；換了起訖就重開一張。
+ * 3.25：和車站卡同一個位置換面，「‹ 起站」回到起站的車站卡，× 整張關（鏡頭留在原地，決定 6）。
+ */
 function SceneCommuteCard({ data, commute }: { data: Loaded; commute: { o: string; d: string; h: number } }) {
   const meta = useMeta(data.month);
+  const oi = data.stations.byId.get(commute.o);
+  const origin = oi === undefined ? "" : data.stations.stations[oi].display;
   return (
     <CommuteCard
-      key={`${commute.o}>${commute.d}`}
       commute={commute}
       month={data.month}
       stations={data.stations.stations}
       byId={data.stations.byId}
       meta={meta.status === "ok" ? meta.meta : undefined}
+      back={{ label: origin, onClick: commuteBack }}
+      onClose={closeCard}
     />
   );
 }
@@ -220,21 +242,33 @@ interface HomeUi {
 }
 
 /**
- * 下方：沒選東西時是首頁底座（3.24：時間軸＋三條路）；選了區是行政區卡、選了站是車站小卡（卡框與卡內時間列共用，打開就暫停）。
- * 通勤的起訖選齊了，通勤卡蓋在最上面（4.2）；關掉回到底下原本的車站卡、行政區卡或底座。
+ * 下方：沒選東西時是首頁底座（3.24：時間軸＋三條路）；其他時候是唯一的一張卡（3.25，state/cards.ts cardOf）：
+ * 行政區卡、車站卡、瞄準列（車站卡縮成一條）、其他站搜尋或通勤卡，都在同一個位置換面（CardSwap：不重播進場）。
  */
 function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink; calm: boolean; ui: HomeUi }) {
   const district = useView((s) => s.district);
   const station = useView((s) => s.station);
   const commute = useView((s) => s.commute);
-  const riding = useView((s) => s.ride !== null);
+  const ride = useView((s) => s.ride);
+  const riding = ride !== null;
   const about = useView((s) => s.about !== null);
-  if (data && commuteReady(commute)) return <SceneCommuteCard data={data} commute={commute} />;
-  if (data && station)
-    return (
+  const card = cardOf({ district, station, commute, ride });
+  const key = cardKey(card);
+  // 上一張卡被這一張取代＝換面（掛上時讀一次）
+  const prev = useRef<string | null>(null);
+  const swap = prev.current !== null && key !== null && prev.current !== key;
+  useEffect(() => {
+    prev.current = key;
+  }, [key]);
+  let node: ReactNode = null;
+  if (data && card.kind === "commute") node = <SceneCommuteCard key={key} data={data} commute={card} />;
+  else if (data && card.kind === "aim")
+    node = <AimCard key={key} o={card.o} stage={card.stage} stations={data.stations} search={data.search} riding={riding} calm={calm} />;
+  else if (data && card.kind === "station")
+    node = (
       <StationCard
-        key={station}
-        id={station}
+        key={key}
+        id={card.id}
         stations={data.stations}
         source={data.flows}
         lineNames={data.lineNames}
@@ -243,16 +277,15 @@ function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink;
         // 搭乘中流向不畫（8.6），卡底的緞帶圖例也不放
         legend={riding ? undefined : legend}
         // 板南線車站卡的「搭這條線」（8.6）：這站在搭乘路線上、還沒在搭
-        rideLine={!riding && canRide(RIDE_LINE, station) ? RIDE_LINE : undefined}
-        onRide={() => startRide(station, calm)}
+        rideLine={!riding && canRide(RIDE_LINE, card.id) ? RIDE_LINE : undefined}
+        onRide={() => startRide(card.id, calm)}
       />
     );
-  // 搭乘行進中：沒有卡片、沒有時間軸（先玩，再給資訊）
-  if (riding) return null;
-  if (data && district)
-    return (
+  else if (data && card.kind === "district")
+    node = (
       <DistrictCard
-        id={district}
+        key={key}
+        id={card.id}
         flows={data.flowsFile}
         districts={data.districts}
         source={data.flows}
@@ -260,6 +293,9 @@ function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink;
         legend={legend}
       />
     );
+  if (node) return <CardSwap.Provider value={swap}>{node}</CardSwap.Provider>;
+  // 搭乘行進中：沒有卡片、沒有時間軸（先玩，再給資訊）
+  if (riding) return null;
   return (
     <HomeDeck
       month={data?.month}
@@ -273,7 +309,7 @@ function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink;
       menu={ui.menu}
       onMenu={ui.setMenu}
       // 搜尋面板、通勤面板（還在選起訖）、關於（3.17）蓋著時收起底座
-      hidden={ui.searching || commute !== null || about}
+      hidden={ui.searching || commutePanel(commute) || about}
     />
   );
 }
@@ -285,8 +321,9 @@ function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink;
 function RideControls({ data, calm, onHome }: { data: Loaded; calm: boolean; onHome: () => void }) {
   const ride = useView((s) => s.ride);
   const card = useView((s) => s.station !== null || commuteReady(s.commute));
-  // 停靠時從車站卡打開的通勤面板（還在選起訖）蓋住下方：先收起控制，關掉面板就回來
-  const picking = useView((s) => s.commute !== null && !commuteReady(s.commute));
+  // 停靠時從車站卡打開的通勤面板、或瞄準列的其他站搜尋（卡片展開到完整）蓋住下方：先收起控制，關掉就回來（3.25）。
+  // 瞄準列（只露出一條）時控制照常在它上方（原型 C）
+  const picking = useView((s) => commutePanel(s.commute) || s.commute?.aim === "search");
   const first = useRef<HTMLButtonElement>(null);
   const shown = !!ride && !picking && !ride.left;
   // 鍵盤（6.5）：按「搭板南線」後底座收起、焦點掉了，就接到「暫停」
@@ -353,6 +390,7 @@ export default function ScenePage() {
       camera: {},
       press: {},
       stations: { els: new Map(), spots: [] },
+      commute: { rings: [], svg: null, label: null },
     }),
     [labels, flowLabels],
   );
@@ -420,7 +458,7 @@ export default function ScenePage() {
         setNotice(staleLink(plan.staleMonth, data.month));
     } else if (plan.kind === "restore") {
       restoreSelection(plan.district, plan.station);
-      // 通勤卡（4.2）：起訖與時段一起還原，蓋在車站卡（若有）上面
+      // 通勤卡（4.2）：起訖與時段一起還原；3.25 起取代車站卡（同一個位置），「‹ 起站」回到起站的車站卡
       if (plan.commute) {
         pickHour(plan.commute.h);
         restoreCommute(plan.commute);

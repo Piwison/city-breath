@@ -98,7 +98,16 @@ export interface Commute {
   o: string | null;
   d: string | null;
   h: number;
+  /**
+   * 3.25（原型 C「拉一條線」）：從車站卡拉一條通勤線時還在選迄站——bar＝卡片縮成瞄準列（場景裡有目標環），
+   * search＝瞄準列的「其他站」搜尋（同一張卡展開）。這兩種都在卡裡，不是面板；沒有 aim 而起訖還沒選齊才是通勤面板（4.1）。
+   */
+  aim?: AimStage;
+  /** 瞄準時點到不能當迄站的站（環狀線沒有出站紀錄）：瞄準列抖一下＋說明；n 每次加一，連點同一站也再抖 */
+  refused?: { id: string; n: number };
 }
+
+export type AimStage = "bar" | "search";
 
 /** 連續時間（0–24 時）：非 React 欄位，每格由 clock 改寫。 */
 export const time = { t: 8 };
@@ -201,9 +210,14 @@ export function setMenu(menu: boolean) {
   if (menu !== state.menu) set({ menu });
 }
 
+/** 通勤面板（4.1，起訖還沒選齊、不是從車站卡拉線）開著。瞄準列與其他站搜尋在卡裡（3.25），不算。 */
+export function commutePanel(c: Commute | null): boolean {
+  return c !== null && !commuteReady(c) && !c.aim;
+}
+
 /** 首頁的下方面板（找你的站、通勤面板還在選起訖、關於）有沒有開著：開著時點場景只收面板（6.5）。 */
 export function panelOpen(s: ViewState = state): boolean {
-  return s.searching || s.about !== null || (s.commute !== null && !commuteReady(s.commute));
+  return s.searching || s.about !== null || commutePanel(s.commute);
 }
 
 /** 收起下方的面板（點了面板外的場景）：搜尋、關於、還在選起訖的通勤面板。不選東西、鏡頭不動。 */
@@ -211,7 +225,7 @@ export function dismissPanels() {
   const patch: Partial<ViewState> = {};
   if (state.searching) patch.searching = false;
   if (state.about !== null) patch.about = null;
-  if (state.commute !== null && !commuteReady(state.commute)) Object.assign(patch, noCommute());
+  if (commutePanel(state.commute)) Object.assign(patch, noCommute());
   if (Object.keys(patch).length) set(patch);
 }
 
@@ -295,9 +309,67 @@ export function commuteReady(c: Commute | null): c is { o: string; d: string; h:
   return c !== null && c.o !== null && c.d !== null && c.o !== c.d;
 }
 
-/** 從某站找通勤（3.12 車站卡）：起站＝這站，打開通勤面板。 */
+/** 從某站找通勤（3.12 車站卡）：起站＝這站，打開通勤面板。3.25 起首頁的車站卡改用 openAim（拉一條通勤線）。 */
 export function startCommute(o: string) {
   openCommute(o);
+}
+
+// ── 拉一條通勤線（3.25，原型 C）：車站卡 → 瞄準列 → 發射 → 通勤卡，同一個位置換面，畫面上只有一張卡 ──
+
+/** 車站卡「拉一條通勤線 ›」：卡片縮成瞄準列，起站＝這站、時段＝卡上的時段；打開就暫停（同通勤面板）。 */
+export function openAim(o: string) {
+  shownCommute = null;
+  set({ commute: { o, d: null, h: state.hour, aim: "bar" }, playing: false, focus: null });
+}
+
+/** 瞄準列的「其他站」：同一張卡展開成搜尋（search）；或從搜尋退回瞄準列（bar）。不在瞄準時不做事。 */
+export function setAimStage(aim: AimStage) {
+  const c = state.commute;
+  if (!c?.aim || c.aim === aim) return;
+  set({ commute: { o: c.o, d: c.d, h: c.h, aim } });
+}
+
+let refusals = 0;
+/** 瞄準時點到環狀線的站：不發射，瞄準列抖一下並說明（3.25）。 */
+export function refuseAim(id: string) {
+  const c = state.commute;
+  if (!c?.aim) return;
+  set({ commute: { ...c, refused: { id, n: ++refusals } } });
+}
+
+/** 不找了：瞄準列收回車站卡（Esc、‹ 起站、點空白處）。 */
+export function cancelAim() {
+  if (state.commute?.aim && !commuteReady(state.commute)) set({ ...noCommute(), sheet: "peek" });
+}
+
+/**
+ * 發射：迄站定了，換成通勤卡（摘要高度）。瞄準中、或通勤卡開著時改射別站（3.25）都走這裡；
+ * 起站沒有、迄站等於起站時不做事（呼叫端已擋掉環狀線站，url.ts 的 canBeDest）。
+ */
+export function launchCommute(d: string) {
+  const c = state.commute;
+  if (!c?.o || d === c.o || d === c.d) return;
+  shownCommute = null;
+  set({ commute: { o: c.o, d, h: c.h }, sheet: "peek", focus: null, playing: false });
+}
+
+/** 車站卡的前 5 目的地：點一列＝從這站拉一條線到那一站（README 決定 2），直接發射。 */
+export function commuteTo(o: string, d: string) {
+  if (o === d) return;
+  shownCommute = null;
+  set({ commute: { o, d, h: state.hour }, sheet: "peek", focus: null, playing: false });
+}
+
+/**
+ * 通勤卡的「‹ 起站」：回到起站的車站卡（同一個位置換面）。從分享連結或通勤面板打開、底下沒有車站卡時，
+ * 換成起站的車站卡（不送 station_opened：是返回，不是使用者新開一站）。
+ */
+export function commuteBack() {
+  const c = state.commute;
+  if (!commuteReady(c)) return;
+  const back: Partial<ViewState> = { ...noCommute(), sheet: "peek", focus: null };
+  if (state.station !== c.o) back.station = c.o;
+  set(back);
 }
 
 /** 改通勤的起站、迄站或時段（面板沒開時不做事）。 */

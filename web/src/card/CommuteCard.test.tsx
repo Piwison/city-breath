@@ -25,6 +25,8 @@ const shardOf = (id: string) => odFiles[`../../public/data/${month}/od/${id}.jso
 
 const SMALL_PEOPLE = /(?<![\d,.])\d(?![\d,.])\s*人/;
 const SMALL_CELL = /<b class="num">\d<\/b>/;
+/** 第一行答案的字（3.25 起人數包在 Odometer 的 span 裡，字一樣）。 */
+const answerText = (html: string) => html.match(/<p class="card-answer"[^>]*>(.*?)<\/p>/)?.[1].replace(/<[^>]+>/g, "") ?? null;
 const visible = (html: string) => {
   const attrs = [...html.matchAll(/(?:aria-label|title)="([^"]*)"/g)].map((m) => m[1]);
   return `${html.replace(/<[^>]+>/g, " ")}\n${attrs.join("\n")}`;
@@ -58,7 +60,9 @@ describe("通勤卡（4.2）", () => {
     const html = render(o, d, 8, shard);
     const answer = commuteAnswer({ origin: "頂溪", dest: "台北車站", dayType: "weekday", hour: 8, operating: true, companions: res.companions });
     expect(answer).toBe(`平日 8 點，約 ${Math.round(res.companions!).toLocaleString("zh-TW")} 人和你一樣從頂溪到台北車站`);
-    expect(html).toContain(`<p class="card-answer" aria-live="polite">${answer}</p>`);
+    expect(answerText(html)).toBe(answer);
+    // 人數那一段給數字跳動（3.25），平常是一段純文字
+    expect(html).toContain(`<span class="odo num">${Math.round(res.companions!).toLocaleString("zh-TW")}</span>`);
     expect(html).toContain('<span class="card-when">平日 8 點</span>');
     expect(html).toContain(`<b class="num">第 ${res.rank}</b><span>熱門目的地（共 ${res.rankedOf} 站）</span>`);
     // 前 5 目的地：名次順序、你的迄站標出（在前 5 時）
@@ -90,7 +94,7 @@ describe("通勤卡（4.2）", () => {
     expect(getView().commute?.h).toBe(7);
     expect(getView().playing).toBe(false);
     const after = render(o, d, getView().commute!.h, shard);
-    expect(after).toContain(`平日 7 點，約 ${v(7)}和你一樣從頂溪到台北車站`);
+    expect(answerText(after)).toBe(`平日 7 點，約 ${v(7)}和你一樣從頂溪到台北車站`);
     expect(after).toContain(`這個時段，7 點出發：${v(7)}`);
     expect(after).toContain(`早一小時，6 點出發：`);
   });

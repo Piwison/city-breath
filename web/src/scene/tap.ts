@@ -1,6 +1,8 @@
 // 點場景的判斷（3.6、3.1；6.5 獨立審查「場景點選」H1、M1–M4 後抽成純函式）：Selection.tsx 只收集輸入、照結果做事。
 // 優先序：搭乘中不選 → 不是主按鍵、拖曳過、不是在畫布上放開都不算點 → 面板開著只收面板 → 點在流向標籤上不選 →
 // 站（22px 內）→ 區 → 空白處關卡。
+// 3.25（原型 C「拉一條線」）：瞄準時目標環（挪開的也算那一站）最優先、再來是站：點到就發射（環狀線站不發射、說明原因），
+// 其他地方（地塊、標籤、天空、起站本身）＝不找了、回到車站卡（不選區）。通勤卡開著時點別站＝直接改射那一站。
 
 /** 移動超過幾像素就不算點（整段按住期間的最大位移，不只比按下與放開兩點）。 */
 export const TAP_SLOP = 6;
@@ -38,6 +40,14 @@ export interface TapInput {
   districtAt: () => string | null;
   /** 目前的選取 */
   current: { district: string | null; station: string | null; commute: boolean };
+  /** 瞄準列（或其他站搜尋）開著：起站 o（3.25） */
+  aim?: { o: string } | null;
+  /** 通勤卡開著：起訖（3.25） */
+  route?: { o: string; d: string } | null;
+  /** 點在目標環上（螢幕距離 22px 內；挪開的環算那一站） */
+  ring?: string | null;
+  /** 這一站能不能當迄站（環狀線沒有出站紀錄，不能） */
+  canBeDest?: (id: string) => boolean;
 }
 
 export type TapResult =
@@ -50,13 +60,31 @@ export type TapResult =
   /** 同一區再點一次：從車站卡回到行政區卡 */
   | { kind: "back" }
   /** 點空白處：只關卡片，鏡頭留在原地（決定 6） */
-  | { kind: "close" };
+  | { kind: "close" }
+  /** 發射（3.25）：瞄準時點到一站、或通勤卡開著時點別站 */
+  | { kind: "launch"; id: string }
+  /** 瞄準時點到不能當迄站的站（環狀線）：不發射、說明 */
+  | { kind: "refuse"; id: string }
+  /** 瞄準時點了站以外的地方：不找了 */
+  | { kind: "cancelAim" };
 
 export function tapResult(t: TapInput): TapResult {
   if (t.riding || !t.primary || !t.onCanvas || t.maxMove > TAP_SLOP) return { kind: "none" };
   if (t.panelOpen) return { kind: "dismiss" };
+  const canBeDest = t.canBeDest ?? (() => true);
+  // 瞄準：目標環比流向標籤、行政區都優先（6.5 的寶石規則同一種），再來是站；其他地方都是「不找了」
+  if (t.aim) {
+    const id = t.ring ?? t.station;
+    if (!id || id === t.aim.o) return { kind: "cancelAim" };
+    return canBeDest(id) ? { kind: "launch", id } : { kind: "refuse", id };
+  }
   // 流向標籤是不透明的膠囊，看不到底下的站：點在上面不選站也不選區（之後的「點緞帶聚焦」接在這裡）
   if (t.onLabel) return { kind: "none" };
+  // 通勤卡開著：點起訖以外的站＝直接改射那一站（環狀線站不能當迄站：不做事）
+  if (t.route && t.station) {
+    if (t.station === t.route.o || t.station === t.route.d) return { kind: "none" };
+    return canBeDest(t.station) ? { kind: "launch", id: t.station } : { kind: "none" };
+  }
   if (t.station) {
     const { district } = t.current;
     const move = district !== null && t.stationDistrict !== null && t.stationDistrict !== district;

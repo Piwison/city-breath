@@ -1,7 +1,8 @@
 // 車站卡（3.12；原型 renderStationCard 移植，3.6 的最小版小卡擴充）：共用卡框（打開就暫停、標明時段與日型、卡內時間列），
 // 這一站的個性（traits.ts：全線名次前 20 的兩個特質，AD-26）、這一小時的進站／出站／進出、整天 24 格長條（點了停播放並跳到那個時段）、
-// 這一小時從這站出發最常去的前 5 站（od 分片，選了站才載，AD-6）與這 5 站在哪幾區、「從這站找通勤」（寫起站，4.1 接手）。
-// 點目的地：地圖上那條站對站緞帶以外變淡、鏡頭飛過去，再一個按鈕開那一站。
+// 這一小時從這站出發最常去的前 5 站（od 分片，選了站才載，AD-6）與這 5 站在哪幾區。
+// 3.25（原型 C「拉一條線」）：路線名旁「拉一條通勤線 ›」（摘要高度就看得到）與卡底「從這站拉一條通勤線」：卡片縮成瞄準列
+// （state/view.ts openAim）；前 5 目的地點一列＝直接從這站拉一條線到那一站（README 決定 2，取代原本的聚焦緞帶＋看這一站）。
 // 環狀線站出站未入檔（A7）：出站寫「未入檔」並附說明，不排名、沒有個性；目的地照 od 分片。
 // 類型標籤與一句話（第二個 PR，決定 13）：整年最常見的那一型（station-types.json，打開卡才載），當月不同加一行小字；
 // 環狀線站與沒有類型的站不顯示。整天前 10、同類型站與誰來這站由 epic-station-personality 加進同一張卡。
@@ -14,7 +15,6 @@ import type { LineId } from "../data/types";
 import { useOdShard, type OdState } from "../data/useOdShard";
 import {
   destinationDistricts,
-  flowKey,
   lineToken,
   STATION_DESTINATIONS,
   stationDestinations,
@@ -22,7 +22,7 @@ import {
   type StationIndex,
 } from "../data/views";
 import { pickHour } from "../state/clock";
-import { closeCard, selectStation, setFocus, startCommute, useView } from "../state/view";
+import { closeCard, commuteTo, openAim, selectStation, useView } from "../state/view";
 import { FlowLegend, type LegendLink } from "../scene/FlowLegend";
 import { CardFrame } from "./CardFrame";
 import { ShareAction } from "../share/SharePanel";
@@ -39,6 +39,17 @@ export { pickHour };
 export function barRatios(series: readonly (number | null)[]): (number | null)[] {
   const max = Math.max(1, ...series.map((v) => v ?? 0));
   return series.map((v) => (v === null ? null : Math.max(0.04, v / max)));
+}
+
+/** 通勤的圖示：兩站一條線（拉一條通勤線、瞄準列）。 */
+export function CommuteIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="3.5" cy="12.5" r="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <circle cx="12.5" cy="3.5" r="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M5.3 11.4C8 9.5 6 6.5 10.7 4.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 export interface StationCardProps {
@@ -80,7 +91,6 @@ export function StationCardView({
 }: StationCardProps & { od: OdState; yearly?: StationTypesState }) {
   const hour = useView((s) => s.hour);
   const dayType = useView((s) => s.dayType);
-  const focus = useView((s) => s.focus);
   const i = stations.byId.get(id);
   if (i === undefined) return null;
   const s = stations.stations[i];
@@ -138,6 +148,11 @@ export function StationCardView({
             )}
           </span>
         ))}
+        {/* 3.25：拉一條通勤線（摘要高度就看得到）：卡片縮成瞄準列，場景裡出現目標環 */}
+        <button type="button" className="card-aim" aria-label={`從${s.display}拉一條通勤線：選一站當迄站`} onClick={() => openAim(s.id)}>
+          <CommuteIcon />
+          拉一條通勤線 ›
+        </button>
       </div>
 
       {/* 摘要高度就看得到數字（3.15 預設，Piwi 可推翻）：這小時進站／出站／進出排在類型標籤之前 */}
@@ -207,16 +222,12 @@ export function StationCardView({
         </div>
       </div>
 
-      <Destinations od={od} origin={i} stations={stations} districtNames={districtNames} focus={focus} />
+      <Destinations od={od} origin={i} stations={stations} districtNames={districtNames} />
 
       <div className="card-actions">
-        <button type="button" className="card-action" onClick={() => startCommute(s.id)}>
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="3.5" cy="12.5" r="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-            <circle cx="12.5" cy="3.5" r="2" fill="none" stroke="currentColor" strokeWidth="1.6" />
-            <path d="M5.3 11.4C8 9.5 6 6.5 10.7 4.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          </svg>
-          從這站找通勤
+        <button type="button" className="card-action" onClick={() => openAim(s.id)}>
+          <CommuteIcon />
+          從這站拉一條通勤線
         </button>
       </div>
       <p className="card-note">
@@ -234,13 +245,11 @@ function Destinations({
   origin,
   stations,
   districtNames,
-  focus,
 }: {
   od: OdState;
   origin: number;
   stations: StationIndex;
   districtNames: Map<string, string>;
-  focus: string | null;
 }) {
   const hour = useView((s) => s.hour);
   const dayType = useView((s) => s.dayType);
@@ -278,21 +287,23 @@ function Destinations({
   const from = all[origin].id;
   const max = dest.top[0].value || 1;
   const areas = destinationDistricts(dest.top, all);
-  const focused = dest.top.find((d) => focus === flowKey({ from, to: all[d.index].id }));
   return (
     <div>
       {head}
       <ol className="card-rank card-dest">
         {dest.top.map((d, k) => {
           const to = all[d.index];
-          const key = flowKey({ from, to: to.id });
-          const on = focus === key;
           return (
             <li key={to.id}>
-              <button type="button" aria-pressed={on} onClick={() => setFocus(on ? null : key)}>
+              <button
+                type="button"
+                aria-label={`${to.display} ${formatCount(d.value)}，從${all[origin].display}拉一條通勤線過去`}
+                onClick={() => commuteTo(from, to.id)}
+              >
                 <span className="n">
                   <span className="k num">{k + 1}</span>
                   {to.display}
+                  <span className="go">拉線 ›</span>
                 </span>
                 <span className="v num">{formatCount(d.value)}</span>
                 <span className="s" aria-hidden="true">
@@ -303,11 +314,6 @@ function Destinations({
           );
         })}
       </ol>
-      {focused && (
-        <button type="button" className="card-link" onClick={() => selectStation(all[focused.index].id)}>
-          看「{all[focused.index].display}」這一站 ›
-        </button>
-      )}
       <p className="card-more">
         去哪幾區：
         {areas.map((a, k) => (
@@ -319,7 +325,7 @@ function Destinations({
         （上面 {dest.top.length} 站依所在區加總）
       </p>
       {dest.top.length < STATION_DESTINATIONS && <p className="card-note">其餘方向都少於 10 人，不列出。</p>}
-      <p className="card-note">點一站看那條緞帶；少於 10 人的方向不列出、也不畫。</p>
+      <p className="card-note">點一站，從這站拉一條通勤線過去；少於 10 人的方向不列出、也不畫。</p>
     </div>
   );
 }
