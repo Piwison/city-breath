@@ -13,7 +13,6 @@ const shard: OdShard = {
   holiday: hours(8, [null, null, null, null]),
   weekdayDepartures: hours(8, 1745),
   holidayDepartures: hours(8, 5),
-  withheld: { weekday: [], holiday: [] },
 };
 
 describe("computeCommute", () => {
@@ -27,24 +26,12 @@ describe("computeCommute", () => {
     expect(r.top.map((t) => t.station)).toEqual([3, 1]);
   });
 
-  it("少於 10 人只顯示「少於 10 人」且不給名次", () => {
+  it("沒有數字（null）一律寫「少於 10 人或不公開」且不給名次（Piwi 2026-12-05：不分種類）", () => {
     const r = computeCommute(shard, 0, 2, "weekday", 8)!;
     expect(r.companions).toBeNull();
-    expect(r.companionsLabel).toBe("少於 10 人");
+    expect(r.companionsLabel).toBe("少於 10 人或不公開");
     expect(r.rank).toBeNull();
-  });
-
-  it("不公開（od 分片 withheld 裡的格，1.17）：寫「不公開」、不給名次，不寫「少於 10 人」", () => {
-    const withheld: OdShard = { ...shard, withheld: { weekday: [[8, 2]], holiday: [] } };
-    const r = computeCommute(withheld, 0, 2, "weekday", 8)!;
-    expect(r.companions).toBeNull();
-    expect(r.withheld).toBe(true);
-    expect(r.companionsLabel).toBe("不公開");
-    expect(r.rank).toBeNull();
-    // 同一格在別的日型或小時不算
-    expect(computeCommute(withheld, 0, 2, "holiday", 8)!.withheld).toBe(false);
-    // 有數字的格就算列在表裡也照數字寫（不會發生，但不讓表蓋過資料）
-    expect(computeCommute({ ...shard, withheld: { weekday: [[8, 1]], holiday: [] } }, 0, 1, "weekday", 8)!.withheld).toBe(false);
+    expect("withheld" in r).toBe(false);
   });
 
   it("停止營運時段回傳 null", () => {
@@ -67,15 +54,15 @@ describe("早一點、晚一點出門呢？（4.2）", () => {
 
   it("前一小時、這小時、後一小時的同路人數；少於 10 人是 null", () => {
     expect(nearbyHours(multi, 0, 1, "weekday", 8)).toEqual([
-      { hour: 7, offset: -1, operating: true, companions: null, withheld: false },
-      { hour: 8, offset: 0, operating: true, companions: 500, withheld: false },
-      { hour: 9, offset: 1, operating: true, companions: 800, withheld: false },
+      { hour: 7, offset: -1, operating: true, companions: null },
+      { hour: 8, offset: 0, operating: true, companions: 500 },
+      { hour: 9, offset: 1, operating: true, companions: 800 },
     ]);
   });
 
   it("停止營運的鄰格標 operating=false（不是 0）", () => {
     const cells = nearbyHours(multi, 0, 1, "weekday", 7);
-    expect(cells[0]).toEqual({ hour: 6, offset: -1, operating: false, companions: null, withheld: false });
+    expect(cells[0]).toEqual({ hour: 6, offset: -1, operating: false, companions: null });
     expect(cells[2].companions).toBe(500);
   });
 

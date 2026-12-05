@@ -74,22 +74,20 @@ describe("行政區卡（3.21）", () => {
     expect(text(card(id))).toContain(`留在區內 ${num(total)} 人`);
   });
 
-  it("對角線少於 10 人（null）：寫「少於 10 人」，不寫 0", () => {
-    // 找一個平日 8 點對角線是 null、但有營運的區（沒有就跳過這一格）
-    const i = flows.districts.findIndex((_, k) => flows.weekday[8]![k][k] === null);
-    if (i < 0) return;
-    const html = text(card(flows.districts[i]));
-    expect(html).toMatch(/留在區內 少於 10 人/);
-  });
-
-  it("對角線不公開（district-flows 的 withheld，1.17）：寫「不公開」，不寫「少於 10 人」", () => {
-    const hit = flows.withheld.weekday.find(([, a, b]) => a === b);
-    expect(hit).toBeDefined();
+  it("對角線沒有數字（null）：寫「少於 10 人或不公開」，不寫 0、不分種類（Piwi 2026-12-05）", () => {
+    // 找一個有營運、對角線是 null 的小時與區
+    let hit: [number, number] | null = null;
+    for (let h = 6; h <= 22 && !hit; h++) {
+      const k = flows.districts.findIndex((_, j) => flows.weekday[h]![j][j] === null);
+      if (k >= 0) hit = [h, k];
+    }
+    expect(hit).not.toBeNull();
     const [h, i] = hit!;
     seek(h);
     const html = text(card(flows.districts[i]));
-    expect(html).toMatch(/留在區內 不公開/);
+    expect(html).toMatch(/留在區內 少於 10 人或不公開/);
     expect(html).toContain("少於 10 人或不公開的方向不列出");
+    expect(html).not.toMatch(/少於 10 人(?!或不公開)/);
   });
 
   it("最忙的站標「這個時段最忙」，整天標「整天最忙」；卡上沒有「此刻」", () => {

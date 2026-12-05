@@ -1,16 +1,13 @@
-import { formatCount, hiddenText } from "./format";
+import { formatCount } from "./format";
 import type { DayType, OdShard } from "./types";
-import { isWithheld } from "./withheld";
 
 // 人數格式與「少於 10 人」的門檻在 format.ts（3.22 共用）；這裡沿用原本的匯出名。
 export { formatCount, SUPPRESS_BELOW } from "./format";
 
 export interface CommuteResult {
-  /** 平均同路人數；null 表示少於 10 人或不公開（看 withheld） */
+  /** 平均同路人數；null 表示少於 10 人或不公開（資料不分是哪一種，AD-3） */
   companions: number | null;
-  /** companions 是 null 且這格在 od 分片的 withheld 裡：為了防反推而一併隱藏，畫面寫「不公開」（1.17） */
-  withheld: boolean;
-  /** 顯示用文字：少於 10 人寫「少於 10 人」，不公開寫「不公開」 */
+  /** 顯示用文字：null 一律寫「少於 10 人或不公開」 */
   companionsLabel: string;
   /** 這個時段從起站出發的總人次 */
   departures: number | null;
@@ -32,7 +29,6 @@ export function computeCommute(
   const row = shard[dayType][hour];
   if (!row) return null; // 停止營運
   const companions = row[destIndex] ?? null;
-  const withheld = companions === null && isWithheld(shard.withheld?.[dayType], hour, destIndex);
   const ranked = row
     .map((avg, station) => ({ station, avg }))
     .filter((x): x is { station: number; avg: number } => x.avg !== null && x.station !== originIndex)
@@ -40,8 +36,7 @@ export function computeCommute(
   const pos = companions === null ? -1 : ranked.findIndex((x) => x.station === destIndex);
   return {
     companions,
-    withheld,
-    companionsLabel: formatCount(companions, hiddenText(withheld)),
+    companionsLabel: formatCount(companions),
     departures: shard[`${dayType}Departures`][hour] ?? null,
     rank: pos >= 0 ? pos + 1 : null,
     rankedOf: ranked.length,
@@ -56,10 +51,8 @@ export interface NearbyHour {
   offset: -1 | 0 | 1;
   /** 這小時從起站有列車（od 分片該小時不是整列 null，AD-5） */
   operating: boolean;
-  /** 平均同路人數；null＝少於 10 人、不公開或停止營運（看 withheld、operating） */
+  /** 平均同路人數；null＝少於 10 人或不公開，或停止營運（看 operating） */
   companions: number | null;
-  /** companions 是 null 而且不公開（為了防反推而一併隱藏） */
-  withheld: boolean;
 }
 
 /**
@@ -70,6 +63,6 @@ export function nearbyHours(shard: OdShard, originIndex: number, destIndex: numb
   return ([-1, 0, 1] as const).map((offset) => {
     const h = (((hour + offset) % 24) + 24) % 24;
     const res = computeCommute(shard, originIndex, destIndex, dayType, h);
-    return { hour: h, offset, operating: res !== null, companions: res?.companions ?? null, withheld: res?.withheld ?? false };
+    return { hour: h, offset, operating: res !== null, companions: res?.companions ?? null };
   });
 }

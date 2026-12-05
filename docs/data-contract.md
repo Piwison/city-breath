@@ -8,7 +8,7 @@ v3（1.13 起）：加 `inbound/{stationId}.json`（每站的來源）；`statio
 
 v4（3.20 起）：`districts.json` 每區加 `weekday`／`holiday` 的區總量 `{ entries[24], exits[24] }`（AD-7、AD-10），給「假日前 5 區」等區排名用。其他檔案形狀不變；所有月份與 `basemap.json` 重建成 v4（AD-18），起訖數字與 v3 逐格相同（`pipeline/tests/test_published_cells.py`）。3.12 加不分月份的 `station-types.json`（AD-27；新增檔案、現有檔案不變，不升版）。
 
-v5（1.17 起，6.5 審查 C1、M1、M2）：逐日場館來源區與月檔一起隱藏；od 分片、`district-flows.json`、inbound 分片、逐日檔的 `venues[]` 加 `withheld`（為了防反推而一併隱藏的格，畫面寫「不公開」）；`topDestinations` 與 inbound `allDay` 只列公開的格（`null` 不列、不佔名次）。月檔的起訖數字與 v4 逐格相同，逐日場館來源區只新藏、不新公開（`pipeline/tests/test_published_cells.py`）。所有月份、`basemap.json` 與 `station-types.json` 重建成 v5（AD-18）。
+v5（1.17 起，6.5 審查 C1、M1、M2）：逐日場館來源區與月檔一起隱藏；`topDestinations` 與 inbound `allDay` 只列公開的格（`null` 不列、不佔名次）；少於 10 人與次要隱藏的格都只寫成 `null`、不分種類，畫面一律寫「少於 10 人或不公開」（Piwi 2026-12-05；1.17 原本另加的 `withheld` 不輸出，因為分種類的標記會縮小少於 10 人那格的範圍）。逐日檔的 `origins` 只列至少一格有公開數字的區。月檔的起訖數字與 v4 逐格相同，逐日場館來源區只新藏、不新公開（`pipeline/tests/test_published_cells.py`）。所有月份、`basemap.json` 與 `station-types.json` 重建成 v5（AD-18）。
 
 ```text
 web/public/data/
@@ -34,9 +34,9 @@ web/public/data/
 - **索引只在同一個月份資料夾內有效**（AD-2）：各月的車站集合可能不同（例：2025-10 的 OD 月檔沒有廣慈/奉天宮，該月 119 站），同一站在不同月份的索引可能不同；站 ID 由站名決定，跨月份不變。`loadDaily`、`loadEvents`、`loadOdShard`、`loadInboundShard` 都會一併取同月 `stations.json` 檢查。
 - 所有月份同一個契約版本（AD-18）；`months.json` 列出的月份與資料夾一一對應（`pipeline/tests/test_months.py` 檢查）。月份資料夾上線後不可變。
 - 平均 = 該月該日型總人次 ÷ 該日型天數；`weekday`／`holiday` 定義見 AD-4。
-- **起訖平均四捨五入後少於 10 → `null`**，畫面顯示「少於 10 人」（AD-3）。
+- **起訖平均四捨五入後少於 10 → `null`**，畫面顯示「少於 10 人或不公開」（AD-3；見下方「不分種類」）。
 - **次要隱藏**（AD-3）：若某個已公開的總量等於一組起訖格子的和，而這組只有一格 `null`，管線會再藏組內一格已公開的格（挑哪一格見下方「優先藏」），重複到每組都是零格或至少兩格 `null`。前端不得用總量反推。只在 `pipeline/src/city_breath_pipeline/suppress.py` 實作。
-- **「不公開」與「少於 10 人」分開標**（v5，1.17）：次要隱藏的格本身不一定少於 10 人（可能上千人），所以值照樣是 `null`，另外列在該檔的 `withheld`（索引路徑照 JSON 陣列的取用順序、排序、不重複）。前端：`null` 而在 `withheld` 裡 → 寫「不公開」；`null` 而不在 → 寫「少於 10 人」（原本無人搭的格也是）。不懂 `withheld` 的程式照舊把它當沒有數字即可。一起說「沒有數字的方向」時寫「少於 10 人或不公開」，不斷言人數。目前檢查的組：
+- **不分種類**（v5，Piwi 2026-12-05）：次要隱藏的格本身不一定少於 10 人（可能上千人），值和少於 10 人的格一樣是 `null`，檔裡沒有任何欄位分得出是哪一種（逐日檔 `origins` 也只看有沒有公開的格）。畫面上每個 `null` 起訖格都寫「少於 10 人或不公開」，一起說沒有數字的方向時寫「少於 10 人或不公開的方向不列出、也不畫」，不斷言人數。理由：標出哪格是次要隱藏（一定 ≥ 10）會讓同組少於 10 人那格的上限變成「總量 − 公開格 − 10 × 次要隱藏格數」，範圍縮小，甚至算出確切的 0。管線內部（`suppress.Suppressed` 的 `primary_keys`、`secondary_hidden`）照樣分兩種，只用在 build 摘要。目前檢查的組：
   - 列：某起站、某日型、某小時的各迄站 ＝ `stations.json` 該站 `entries[h]`（＝ 分片 `*Departures[h]`）。
   - 欄：某迄站、某日型、某小時的各起站 ＝ `stations.json` 該站 `exits[h]`。
   - 全日：某起訖、某日型的全日格（`topDestinations` 與 inbound `allDay` 的 `avg`，同一格）＝ 各營運小時之和。全日格本身也是起訖數字（< 10 照樣 `null`），所以組成員是全日格＋各小時 od 格。
@@ -51,7 +51,7 @@ web/public/data/
   - 逐日場館與月平均（v5，1.17）：月平均的來源區格 ＝ 該日型每天的逐日場館格之和 ÷ 天數（同一個量的兩種彙總），所以每個（場館站, 來源區, 日型, 小時）是一組：月平均那格＋該日型每天的逐日格。某天那個小時停止營運，那天的格已知是 0，不算成員。v4 以前兩邊分開隱藏，月檔被藏的格能從逐日檔算回（6.5 審查 C1）。
   - od、全日格、行政區格、來源區格、逐日場館格在同一次 `suppress.py` 一起隱藏（彼此有共同的組）。
   - **優先藏**：組內只在最高等級的已公開格裡挑——逐日場館格（大日子前端還沒上線）＞ v3 新格（來源區格、v2 沒公開過的全日格）＞ 已公開過的舊格；同級時先挑「藏了不會逼別組改藏更舊的格」的那格，再挑小的。所以月檔的格與 v4 相同，只多藏逐日場館格。
-  - **逐日場館的下限**（v5）：1.10–1.16 的逐日檔每天單獨隱藏時藏過的格（`suppress.venue_day_floor`，可由原始資料重現）照樣藏、算「不公開」，聯合隱藏從這裡往上加：新公開舊版藏過的格會讓舊版的總量直接減出舊版主要隱藏的格。
+  - **逐日場館的下限**（v5）：1.10–1.16 的逐日檔每天單獨隱藏時藏過的格（`suppress.venue_day_floor`，可由原始資料重現）照樣藏，聯合隱藏從這裡往上加：新公開舊版藏過的格會讓舊版的總量直接減出舊版主要隱藏的格。
   - **已公開過的格不再新藏**（AD-3，1.13 起）：v3 新增的格（來源區格，以及 `topDestinations` 第 6–10 名與 inbound `allDay` 中 v2 沒公開過的全日格）和舊格同組時，只藏新格，並先挑不會逼別組改藏舊格的那一格；組內沒有新格才照「最小的已公開格」。repo 是公開的，v2 的數字在 git 歷史裡，新藏舊格會讓舊值加上新總量減出兩版都隱藏的格。少數避不開的 od 格（某迄站某小時有一個來源區少於 10 人、其餘來源區的站區塊 od 全公開）列在 `pipeline/tests/fixtures/od_v2_exceptions.json`，`test_published_cells.py` 確認 od 分片相對 v2 沒有多出其他 `null`。v5 的例外（Piwi 2026-12-02）：逐日場館來源區格為了和月檔一起隱藏而新藏（每月的格數記在 `fixtures/published_v4.json` 的 `dailyVenuesNewlyHidden`）；git 歷史不回頭改，因為北捷原始檔本來就逐日公開每對起訖的精確人次。反過來，v4 藏過的格一格都不新公開（`fixtures/daily_v4_public.json.gz`）。
   - 組內只算出站有紀錄的迄站（環狀線車站整欄已知為 0，不算保護格）；原本無人搭的格與少於 10 人無法區分，算 `null`。
   - 總量是四捨五入前的和，格子各自四捨五入，差值只有累積的進位誤差，仍足以估出被藏的格，因此一律視為相等。
@@ -134,9 +134,8 @@ web/public/data/
 | 欄位 | 說明 |
 | --- | --- |
 | `districts[]` | 列與欄的索引：有車站的行政區 8 碼代碼字串，依代碼排序（2026-09 為 21 區）；名稱、界線、`inflowPartial` 從 `districts.json` 以 `id` 查 |
-| `weekday[hour][from][to]` | 從 `districts[from]` 的車站在 `hour` 點進站、在 `districts[to]` 的車站出站的平均人次；`null`＝少於 10 人或次要隱藏。整個小時為 `null` 表示停止營運 |
+| `weekday[hour][from][to]` | 從 `districts[from]` 的車站在 `hour` 點進站、在 `districts[to]` 的車站出站的平均人次；`null`＝少於 10 人或次要隱藏（不分種類，畫面寫「少於 10 人或不公開」）。整個小時為 `null` 表示停止營運 |
 | `holiday[hour][from][to]` | 同上，假日平均 |
-| `withheld.{weekday,holiday}` | v5。次要隱藏的格 `[hour, from, to]`（畫面寫「不公開」，見共通規則） |
 
 - **平均的分母**（AD-7）：先把區內各站的整數總人次加總，再除以該日型天數，最後四捨五入；不是把站平均相加，所以一格可能過門檻、而它的每一組站對都少於 10 人。
 - `hour` 是進站時段（AD-15）：「h 點出發」，抵達可能在下一個小時。
@@ -149,10 +148,9 @@ web/public/data/
 
 | 欄位 | 說明 |
 | --- | --- |
-| `weekday[hour][destIndex]` | 平均人次或 `null`（少於 10 人，或次要隱藏）；整個小時為 `null` 表示停止營運 |
+| `weekday[hour][destIndex]` | 平均人次或 `null`（少於 10 人或次要隱藏，不分種類）；整個小時為 `null` 表示停止營運 |
 | `holiday[hour][destIndex]` | 同上 |
 | `weekdayDepartures[hour]` / `holidayDepartures[hour]` | 該時段從此站出發的總平均人次 |
-| `withheld.{weekday,holiday}` | v5。次要隱藏的格 `[hour, destIndex]`（畫面寫「不公開」，見共通規則） |
 
 ## inbound/{stationId}.json
 
@@ -164,9 +162,8 @@ web/public/data/
 | `districts[]` | 來源行政區 8 碼代碼，與同月 `district-flows.json` 的 `districts` 完全相同（同順序）；名稱從 `districts.json` 查 |
 | `weekday` / `holiday` | `{ top, districts, allDay }`，平日／假日平均 |
 | `*.top[hour]` | 該小時到此站人次最多的 5 個起站 `{ station, avg }`，依人數排序（同人數依站索引）；不含同站進出。**只從隱藏後仍公開的 od 格挑**，值與 od 分片的同一格相同，所以不會有 `null`，也不帶 od 分片以外的資訊。公開的格不到 5 個就少於 5 筆 |
-| `*.districts[hour][i]` | 從 `districts[i]` 這區的車站在 `hour` 點進站、在此站出站的平均人次；`null`＝少於 10 人或次要隱藏 |
+| `*.districts[hour][i]` | 從 `districts[i]` 這區的車站在 `hour` 點進站、在此站出站的平均人次；`null`＝少於 10 人或次要隱藏（不分種類） |
 | `*.allDay` | 全日總人次前 10 的起站 `{ station, avg }`，排序與 `topDestinations` 相同（全日總人次、同人次依正規站名倒序；不含同站進出與 0 人）；`avg` 與起站那邊 `topDestinations` 的同一格相同。v5 起只列公開的格（少於 10 或次要隱藏的不列、不佔名次），可能少於 10 筆 |
-| `*.withheld` | v5。`districts` 中次要隱藏的格 `[hour, i]`（畫面寫「不公開」） |
 
 - `top`、`districts` 在停止營運的小時為 `null`（AD-5）。小時是進站時段（AD-15）。
 - 來源區**含同站進出**、也含環狀線起站，所以各區之和恰等於 `stations[].{weekday,holiday}.exits[hour]`（管線檢查整數總人次相等，不等就 `build` 失敗）。前端不得用 `exits` 減出被隱藏的格。
@@ -230,14 +227,13 @@ web/public/data/
 | `venues[]` | `pipeline/config/venues.csv` 的場館站，依站索引排序：`{ station, venueIds[], origins[], arrivals[][24] }` |
 | `venues[].station` | 場館站的 `stations.json` 陣列索引 |
 | `venues[].venueIds` | 對到此站的 `venue_id`（同站可有多個場館） |
-| `venues[].origins` | 來源行政區 8 碼代碼（AD-9），依代碼排序；只列當天至少有一格公開數字或「不公開」格的區 |
-| `venues[].arrivals[i][hour]` | 從 `origins[i]` 的車站在 `hour` 點進站、到此場館站出站的人次；`null`＝少於 10 人或次要隱藏 |
-| `venues[].withheld` | v5。次要隱藏的格 `[i, hour]`（對到 `arrivals[i][hour]`，畫面寫「不公開」） |
+| `venues[].origins` | 來源行政區 8 碼代碼（AD-9），依代碼排序；只列當天至少一格有公開數字的區（只看有沒有公開的格，不看 `null` 是哪一種） |
+| `venues[].arrivals[i][hour]` | 從 `origins[i]` 的車站在 `hour` 點進站、到此場館站出站的人次；`null`＝少於 10 人或次要隱藏（不分種類） |
 
 - 小時是進站時段（AD-15）：出站量與到站來源都歸在進站的那個小時。
 - **停止營運**（AD-5）：當日全市進站人次為 0（含原始檔沒有列）的小時，所有站、所有場館格皆為 `null`；全市有營運、該站沒有人次則為 `0`。
 - **站層級總量不隱藏**（AD-3）：`entries`、`exits` 少於 10 照樣公開，但算作「已公開的總量」。
-- **場館來源行政區照起訖規則隱藏**（AD-3，`suppress.py` 的 `venue_day_groups`、`venue_month_groups`）：單日人次少於 10 → `null`；某場館站某小時的各來源行政區（含場館站自己的區，即同站進出）之和恰等於同檔 `exits[站][hour]`，所以每個（日期, 場館站, 小時）是一組。v5 起逐日格與月平均的來源區格（inbound 分片）在同一次隱藏：月平均＝該日型每天的逐日格之和 ÷ 天數，也是一組（見共通規則），次要隱藏優先藏逐日格。沒列在 `origins` 的區整天都算 `null` 格（少於 10 人）。前端不得用 `exits` 或月平均減出被隱藏的格。
+- **場館來源行政區照起訖規則隱藏**（AD-3，`suppress.py` 的 `venue_day_groups`、`venue_month_groups`）：單日人次少於 10 → `null`；某場館站某小時的各來源行政區（含場館站自己的區，即同站進出）之和恰等於同檔 `exits[站][hour]`，所以每個（日期, 場館站, 小時）是一組。v5 起逐日格與月平均的來源區格（inbound 分片）在同一次隱藏：月平均＝該日型每天的逐日格之和 ÷ 天數，也是一組（見共通規則），次要隱藏優先藏逐日格。沒列在 `origins` 的區整天都算 `null` 格（少於 10 人或不公開）。前端不得用 `exits` 或月平均減出被隱藏的格。
 - 來源行政區由管線依起站的 `stations[].district` 加總（AD-9），前端不自行歸區。
 
 ### pipeline/config/venues.csv

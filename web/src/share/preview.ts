@@ -9,7 +9,7 @@ import { renderShareCard } from "./render";
 
 const SCENARIOS: { name: string; label: string; o: string; d: string; h: number }[] = [
   { name: "1-number", label: "一般數字", o: "板橋（板南線）", d: "台北車站", h: 8 },
-  { name: "2-under-10", label: "少於 10 人", o: "台北101/世貿", d: "南港軟體園區", h: 8 },
+  { name: "2-under-10", label: "少於 10 人或不公開", o: "台北101/世貿", d: "南港軟體園區", h: 8 },
   { name: "3-long-names", label: "長站名", o: "台北101/世貿", d: "廣慈/奉天宮", h: 8 },
   { name: "4-night", label: "夜間", o: "台北車站", d: "淡水", h: 23 },
 ];

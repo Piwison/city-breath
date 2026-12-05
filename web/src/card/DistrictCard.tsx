@@ -5,7 +5,7 @@
 // 數字都由 views.ts／traits.ts 的純函式算：null 不排名、不當 0（AD-3），整天只加有公開人數的小時。
 import { boundaryNotes } from "../data/about";
 import { districtAnswer } from "../data/answer";
-import { formatCount, hiddenText, SUPPRESS_BELOW } from "../data/format";
+import { formatCount, HIDDEN, SUPPRESS_BELOW } from "../data/format";
 import { whenLabel } from "../data/periods";
 import { busiestStations } from "../data/traits";
 import type { DistrictFlowsFile, DistrictsFile } from "../data/types";
@@ -135,7 +135,7 @@ export function DistrictCard({ id, flows, districts, source, stations, legend }:
           </div>
           <p className="card-stay">
             留在區內{" "}
-            {ranks.stay !== null && ranks.stay >= SUPPRESS_BELOW ? <b className="num">{formatCount(ranks.stay)}</b> : hiddenText(ranks.stayWithheld)}
+            {ranks.stay !== null && ranks.stay >= SUPPRESS_BELOW ? <b className="num">{formatCount(ranks.stay)}</b> : HIDDEN}
           </p>
         </div>
       ) : (

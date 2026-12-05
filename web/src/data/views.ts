@@ -3,7 +3,6 @@
 // 3.6 選區：去哪／誰來（FlowFrame.kind）、卡片排名（DistrictRanks）、展開的站（StationFrame）。
 // 3.12 選站：od 分片的前 5 目的地、去哪幾區、站對站的 FlowFrame（from/to 是站 ID）。
 import { stationVolume } from "./traits";
-import { isWithheld } from "./withheld";
 import type {
   BasemapFile,
   DayType,
@@ -169,7 +168,7 @@ export function ribbonWidth(value: number, max: number): number {
 
 /**
  * 某日型某小時人數最多的前 n 條跨區流向（由大到小，同人數依代碼排序以求穩定）。
- * null（少於 10 人或次要隱藏）不排名、不當 0；整小時 null＝停止營運，回傳 null（AD-5）。
+ * null（少於 10 人或不公開）不排名、不當 0；整小時 null＝停止營運，回傳 null（AD-5）。
  */
 export function topFlows(file: DistrictFlowsFile, dayType: DayType, hour: number, n: number = TOP_FLOWS): FlowFrame[] | null {
   const m = file[dayType][hour];
@@ -383,10 +382,8 @@ export interface DistrictRanks {
   out: DistrictRank[];
   /** 誰來這裡（只列別區），由大到小 */
   in: DistrictRank[];
-  /** 留在區內（起訖都在這區，矩陣對角線）；null＝少於 10 人、不公開或沒有公開的小時 */
+  /** 留在區內（起訖都在這區，矩陣對角線）；null＝少於 10 人或不公開（整天：沒有公開人數的小時） */
   stay: number | null;
-  /** stay 是 null 而且（這一小時，或整天裡至少一個小時）對角線是不公開的格（1.17）：寫「不公開」，不寫「少於 10 人」 */
-  stayWithheld: boolean;
 }
 
 /**
@@ -401,7 +398,6 @@ export function districtRanks(file: DistrictFlowsFile, dayType: DayType, range: 
   const out = new Map<number, number>();
   const inn = new Map<number, number>();
   let stay: number | null = null;
-  let stayWithheld = false;
   let operating = range === "day";
   if (i >= 0)
     for (const h of hours) {
@@ -410,7 +406,6 @@ export function districtRanks(file: DistrictFlowsFile, dayType: DayType, range: 
       operating = true;
       const self = m[i][i];
       if (self !== null) stay = (stay ?? 0) + self;
-      else if (isWithheld(file.withheld?.[dayType], h, i, i)) stayWithheld = true;
       for (let j = 0; j < ids.length; j++) {
         if (j === i) continue;
         const a = m[i][j];
@@ -424,8 +419,7 @@ export function districtRanks(file: DistrictFlowsFile, dayType: DayType, range: 
       .filter(([, v]) => v > 0)
       .map(([j, value]) => ({ id: ids[j], value }))
       .sort((a, b) => b.value - a.value || a.id.localeCompare(b.id));
-  const shown = operating ? stay : null;
-  return { operating, out: ranked(out), in: ranked(inn), stay: shown, stayWithheld: shown === null && stayWithheld };
+  return { operating, out: ranked(out), in: ranked(inn), stay: operating ? stay : null };
 }
 
 /** 圖例的三個人數：當月最大取首位數（例 6,582 → 6,000），再取約 1/6、1/2，進位到百人。 */

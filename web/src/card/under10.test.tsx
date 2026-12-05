@@ -1,12 +1,13 @@
 // 3.22 規則修正：卡片上任何給人看的人數（畫面文字、aria-label、title）都不得出現 0–9；小於 10 一律「少於 10 人」，
 // 停止營運寫「停止營運」（CLAUDE.md「少於 10 人不顯示數字」）。掃最新月份每一個行政區卡與車站卡、平日假日 24 小時的輸出。
 // 只改顯示：資料照舊（站的進出是站層級總量，凌晨會有個位數）。
-// 1.17（6.5 審查 L1、M1）：通勤卡與分享圖也掃（companions 7 不印數字）；為了防反推而一併隱藏的格寫「不公開」。
+// 1.17（6.5 審查 L1、M1）：通勤卡與分享圖也掃（companions 7 不印數字）。起訖格的 null 一律寫「少於 10 人或不公開」
+// （Piwi 2026-12-05：少於 10 人與為了防反推而一併隱藏的格不分開寫）。
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, describe, expect, it } from "vitest";
 import basemapJson from "../../public/data/basemap.json";
 import { computeCommute } from "../data/commute";
-import { formatCount, formatNumber, hiddenText, UNDER, WITHHELD } from "../data/format";
+import { formatCount, formatNumber, HIDDEN, UNDER } from "../data/format";
 import type { BasemapFile, DayType, DistrictFlowsFile, DistrictsFile, MetaFile, OdShard, StationsFile } from "../data/types";
 import { commuteCard } from "../share/card";
 import { drawShareCard, resolveTheme, type Ctx } from "../share/render";
@@ -48,27 +49,24 @@ function check(html: string, where: string) {
 afterAll(() => closeCard());
 
 describe("少於 10 人不顯示數字（3.22）", () => {
-  it("共用格式：0–9 寫「少於 10 人」，null 依情境給字，10 以上照寫", () => {
+  it("共用格式：0–9 寫「少於 10 人」，null 預設「少於 10 人或不公開」、依情境給字，10 以上照寫", () => {
     for (const n of [0, 1, 5, 9, 9.4]) {
       expect(formatCount(n)).toBe("少於 10 人");
       expect(formatNumber(n)).toBe("少於 10");
     }
-    expect(formatCount(null)).toBe("少於 10 人");
+    expect(formatCount(null)).toBe("少於 10 人或不公開");
+    expect(formatNumber(null)).toBe("少於 10 人或不公開");
     expect(formatCount(null, "停止營運")).toBe("停止營運");
     expect(formatCount(10)).toBe("10 人");
     expect(formatCount(12345.4)).toBe("12,345 人");
   });
 
-  it("兩種字樣（1.17）：少於 10 人、不公開（為了防反推而一併隱藏的格）", () => {
+  it("一句話（Piwi 2026-12-05）：起訖格沒有數字一律「少於 10 人或不公開」，不分種類", () => {
     expect(UNDER).toBe("少於 10 人");
-    expect(WITHHELD).toBe("不公開");
-    expect(hiddenText(false)).toBe("少於 10 人");
-    expect(hiddenText(true)).toBe("不公開");
-    expect(formatCount(null, hiddenText(true))).toBe("不公開");
-    expect(formatNumber(null, WITHHELD)).toBe("不公開");
-    // 有數字的格照數字寫；0–9 仍是少於 10 人
-    expect(formatCount(7, hiddenText(true))).toBe("少於 10 人");
-    expect(formatCount(1200, hiddenText(true))).toBe("1,200 人");
+    expect(HIDDEN).toBe("少於 10 人或不公開");
+    // 有數字的格照數字寫；0–9 的數字（站層級總量）仍是少於 10 人
+    expect(formatCount(7)).toBe("少於 10 人");
+    expect(formatCount(1200)).toBe("1,200 人");
   });
 
   it("通勤卡與分享圖：同路人數 7（資料不會給，但防線要在）不印數字、不給名次", async () => {
@@ -100,7 +98,7 @@ describe("少於 10 人不顯示數字（3.22）", () => {
     }) as unknown as Ctx;
     drawShareCard(ctx, card, resolveTheme(8));
     const all = texts.join("\n");
-    expect(all).toContain("少於 10 人");
+    expect(all).toContain("少於 10 人或不公開");
     expect(texts.some((t) => /(?<![\d,.])7(?![\d,.])/.test(t))).toBe(false);
     expect(all).not.toMatch(/熱門目的地/);
   });

@@ -16,7 +16,7 @@ import {
   unrecordedExits,
   type SourceRow,
 } from "../data/about";
-import { UNDER, WITHHELD } from "../data/format";
+import { HIDDEN } from "../data/format";
 import type { BasemapFile, District, Station } from "../data/types";
 import { useMeta, type MetaState } from "../data/useMeta";
 import { Sheet } from "../find/Sheet";
@@ -110,10 +110,10 @@ export function AboutView({ month, basemap, stations, districts, meta, section =
             <dd>起訖是進站與出站的配對：只知道從哪一站進、哪一站出，不是實際走的路線，也不知道在哪裡轉車。小時是進站的時段；每個數字是這個月平日或假日的平均。</dd>
           </div>
           <div>
-            <dt>少於 10 人、不公開與環狀線</dt>
+            <dt>少於 10 人或不公開、環狀線</dt>
             <dd>
-              平均少於 10 人的起訖不顯示數字，畫面上寫「{UNDER}」。如果某一格能用公開的總數減出來，同一組再多藏一格，畫面上寫「{WITHHELD}」：這種格的人數不一定少於
-              10，只是公開了就能推算出別的小數字。環狀線的 {circular}{" "}
+              沒有數字的起訖，畫面上一律寫「{HIDDEN}」，是兩種情況之一：這個月平均少於 10 人；或是這一格公開了，就能用其他公開的數字推算出別的小數字，所以同一組再多藏一格（這種格的人數不一定少於
+              10）。兩種都不顯示數字、不排名，畫面上也不分是哪一種。環狀線的 {circular}{" "}
               個站由新北捷運營運，資料裡只有進站、沒有出站：這些站的出站寫「未入檔」、不能當迄站，區內有環狀線站的行政區「誰來」會少算。
             </dd>
           </div>

@@ -6,12 +6,6 @@ export type DayType = "weekday" | "holiday";
 /** 長度 24，索引是小時；停止營運的時段為 null（AD-5）。 */
 export type Hourly = (number | null)[];
 
-/**
- * 為了防反推而一併隱藏的格（v5，1.17；AD-3 次要隱藏）：值照樣是 null，另外把索引路徑列在這裡，畫面寫「不公開」
- * （data/withheld.ts、format.ts 的 WITHHELD）；不在這裡的 null 才是「少於 10 人」。路徑照陣列取用的順序、已排序。
- */
-export type Withheld = number[][];
-
 export interface Profile {
   entries: Hourly;
   exits: Hourly;
@@ -89,7 +83,7 @@ export interface StationTypesFile {
 }
 
 /**
- * 起站分片。weekday[hour][destIndex]：平均人次；null 表示少於 10 人或不公開（AD-3，看 withheld）。
+ * 起站分片。weekday[hour][destIndex]：平均人次；null 表示少於 10 人或不公開（AD-3，資料不分是哪一種）。
  * 整個小時為 null 表示停止營運。
  */
 export interface OdShard {
@@ -100,8 +94,6 @@ export interface OdShard {
   holiday: ((number | null)[] | null)[];
   weekdayDepartures: (number | null)[];
   holidayDepartures: (number | null)[];
-  /** v5：不公開的格 [hour, destIndex] */
-  withheld: Record<DayType, Withheld>;
 }
 
 /** inbound 分片一個日型的內容（1.13）。小時是進站時段（AD-15）；停止營運的小時為 null（AD-5）。 */
@@ -110,13 +102,11 @@ export interface InboundDay {
   top: (StationCount[] | null)[];
   /**
    * districts[hour][i]：從 InboundShard.districts[i] 這區的車站在 hour 點進站、在此站出站的平均人次
-   * （含同站進出，各區之和＝stations.json 的 exits[hour]）；null＝少於 10 人或不公開（看 withheld），前端不得用 exits 反推。
+   * （含同站進出，各區之和＝stations.json 的 exits[hour]）；null＝少於 10 人或不公開，前端不得用 exits 反推。
    */
   districts: ((number | null)[] | null)[];
   /** 全日人次前 10 的起站（不含同站進出）；avg 與起站那邊 topDestinations 的同一格相同。v5 起只列公開的格，可能少於 10 筆 */
   allDay: StationCount[];
-  /** v5：districts 中不公開的格 [hour, i] */
-  withheld: Withheld;
 }
 
 /**
@@ -169,7 +159,7 @@ export interface DistrictsFile {
 
 /**
  * 行政區起訖矩陣：matrix[起區索引][迄區索引] 為平均人次；null 表示少於 10 人或不公開（AD-3），
- * 在 DistrictFlowsFile.withheld 裡的寫「不公開」，其餘寫「少於 10 人」；不得用總量反推。索引對到 DistrictFlowsFile.districts。
+ * 畫面一律寫「少於 10 人或不公開」，不得用總量反推。索引對到 DistrictFlowsFile.districts。
  */
 export type DistrictMatrix = (number | null)[][];
 
@@ -182,8 +172,6 @@ export interface DistrictFlowsFile {
   /** 長度 24，索引是進站小時（AD-15）；停止營運的小時整格為 null（AD-5） */
   weekday: (DistrictMatrix | null)[];
   holiday: (DistrictMatrix | null)[];
-  /** v5：不公開的格 [hour, from, to] */
-  withheld: Record<DayType, Withheld>;
 }
 
 export interface DataSource {
@@ -213,19 +201,17 @@ export interface MetaFile {
 /**
  * 場館站當天的到站來源（daily/{date}.json 的 venues[]）。
  * arrivals[i][hour]：從 origins[i] 這個行政區在 hour 點進站、到這個場館站出站的人次（AD-15）；
- * null 表示少於 10 人或不公開（AD-3，看 withheld），整個小時停止營運也是 null。
- * 沒列在 origins 的行政區＝整天都是少於 10 人；前端不得用 exits 或月平均反推。
+ * null 表示少於 10 人或不公開（AD-3，資料不分是哪一種），整個小時停止營運也是 null。
+ * 沒列在 origins 的行政區＝整天都是 null；前端不得用 exits 或月平均反推。
  */
 export interface VenueArrivals {
   /** 場館站：stations.json 的陣列索引 */
   station: number;
   /** pipeline/config/venues.csv 的 venue_id（同站可能有多個場館） */
   venueIds: string[];
-  /** 來源行政區 8 碼代碼（AD-9），依代碼排序；只列當天有公開或不公開格的區 */
+  /** 來源行政區 8 碼代碼（AD-9），依代碼排序；只列當天至少一格有公開數字的區 */
   origins: string[];
   arrivals: Hourly[];
-  /** v5：不公開的格 [i, hour]，對到 arrivals[i][hour] */
-  withheld: Withheld;
 }
 
 /**

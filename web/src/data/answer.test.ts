@@ -99,10 +99,10 @@ describe("通勤卡的一句答案（4.2）", () => {
     expect(commuteAnswer({ ...base, dayType: "holiday", hour: 0, companions: 10 })).toBe("假日 0 點，約 10 人和你一樣從甲站到乙站");
   });
 
-  it("少於 10 人（null 或 0–9）：寫「少於 10 人」，不寫數字", () => {
+  it("沒有數字（null 或 0–9）：寫「人數少於 10 人或不公開」，不寫數字", () => {
     for (const companions of [null, 0, 3, 9.4]) {
       const s = commuteAnswer({ ...base, companions });
-      expect(s).toBe("平日 8 點，和你一樣從甲站到乙站的人少於 10 人");
+      expect(s).toBe("平日 8 點，和你一樣從甲站到乙站的人數少於 10 人或不公開");
       expect(s).not.toMatch(SMALL);
       expect(s).not.toContain("約");
     }

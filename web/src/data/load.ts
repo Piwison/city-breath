@@ -105,13 +105,8 @@ export async function loadOdShard(month: string, stationId: string): Promise<OdS
     loadStations(month),
   ]);
   const n = stations.stations.length;
-  const isIndex = (i: number) => Number.isInteger(i) && i >= 0 && i < n;
   const rows = [...shard.weekday, ...shard.holiday].filter((r): r is (number | null)[] => r !== null);
-  // v5：不公開的格 [hour, destIndex]（畫面寫「不公開」，data/withheld.ts）
-  const withheldOk = (["weekday", "holiday"] as const).every((t) =>
-    Array.isArray(shard.withheld?.[t]) && shard.withheld[t].every((p) => p.length === 2 && isIndex(p[1])),
-  );
-  if (shard.month !== stations.month || shard.origin !== stationId || !rows.every((r) => r.length === n) || !withheldOk) {
+  if (shard.month !== stations.month || shard.origin !== stationId || !rows.every((r) => r.length === n)) {
     throw new Error(`${month} 的起訖分片 ${stationId} 與 stations.json 對不上`);
   }
   return shard;
@@ -138,9 +133,8 @@ export async function loadInboundShard(month: string, stationId: string): Promis
     d.districts?.length === 24 &&
     d.top.every((row) => row === null || row.every((x) => isIndex(x.station))) &&
     d.districts.every((row) => row === null || row.length === shard.districts.length) &&
-    // v5：整天前 10 只列公開的格（null 不列、不佔名次）；不公開的來源區格 [hour, i]
-    !!d.allDay?.every((x) => isIndex(x.station) && typeof x.avg === "number") &&
-    Array.isArray(d.withheld);
+    // v5：整天前 10 只列公開的格（null 不列、不佔名次）
+    !!d.allDay?.every((x) => isIndex(x.station) && typeof x.avg === "number");
   if (
     shard.month !== stations.month ||
     shard.dest !== stationId ||
