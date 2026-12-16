@@ -3,7 +3,7 @@ title: '卡片不重疊：拉一條通勤線（原型 C）'
 type: 'feature'
 ticket: '25'
 created: '2026-12-05'
-status: 'in-progress'
+status: built
 baseline_revision: 'd70be74a403f3e8530b4a3486fd6d9fe75feb66c'
 route: 'full'
 route_source: 'auto'
@@ -74,9 +74,9 @@ context: ['{project-root}/DESIGN.md', '{project-root}/design/prototypes/3.25-no-
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] 第一段：state（view、cards）、CardFrame 分享面與換面、SharePanel 拆分、CommuteCard back、ScenePage Bottom、FindStation、tap.ts／Selection、vitest（一張卡、通勤網址還原）、e2e 一張卡斷言 -- commit＋push
-- [ ] 第二段：tokens、commuteFx、Commute.tsx、AimCard、StationCard 入口、Odometer、Flows 讓路、SelectionCamera、vitest（光點數、環挪開、點擊判斷）、e2e 瞄準與發射 -- commit＋push
-- [ ] DESIGN.md、截圖 `design/reviews/3.25-card-flow/`、plan 標 built -- commit＋push、開 PR
+- [x] 第一段：state（view、cards）、CardFrame 分享面與換面、SharePanel 拆分、CommuteCard back、ScenePage Bottom、FindStation、tap.ts／Selection、vitest（一張卡、通勤網址還原）、e2e 一張卡斷言 -- commit＋push
+- [x] 第二段：tokens、commuteFx、Commute.tsx、AimCard、StationCard 入口、Odometer、Flows 讓路、SelectionCamera、vitest（光點數、環挪開、點擊判斷）、e2e 瞄準與發射 -- commit＋push
+- [x] DESIGN.md、截圖 `design/reviews/3.25-card-flow/`、plan 標 built -- commit＋push、開 PR
 
 **Acceptance Criteria:**
 - Given 首頁任何操作，when 冒煙測試在每一步數 `section.card`，then 最多一個。
@@ -85,6 +85,29 @@ context: ['{project-root}/DESIGN.md', '{project-root}/design/prototypes/3.25-no-
 - Given 減少動態，when 發射，then 弧線直接畫好、沒有光點與漣漪、數字直接出現。
 
 ## Implementation Notes
+
+- **第一段（365d2c5）**：卡片關係。`state/cards.ts` 的 `cardOf` 決定唯一一張卡；`CardFrame` 換面（`CardSwap`：不重播進場，從上一面的高度滑過去、內容淡入）、分享面、`bar` 高度（瞄準列）；`SharePanel` 拆出 `useShareLink`／`ShareBody`，卡框裡翻面、卡外照舊 dialog；`tap.ts` 加瞄準與改射的結果（`launch`／`refuse`／`cancelAim`）；`Odometer`、`AimCard`、`commuteFx.ts` 的純函式與新的動態 token（`--dur-camera` 720ms、`--dur-arc` 560ms、`--dur-ripple` 640ms、`--dur-pulse` 1600ms、`--ease-move`，reduced 歸零）。
+- **第二段（f08f63e、7ff78fe）**：場景。`scene/Commute.tsx`：
+  - `CommuteFx`（Canvas 內）：通勤弧線是兩條緞帶 mesh（白底襯線＋通勤色，`withReveal` 從起站畫出），彗星頭一個 mesh，光點一個 InstancedMesh（最多 128 顆）。起訖兩端讀 `Stations` 新寫出的站珠中心（`StationLink.beads`／`beadVersion`，只在柱高、抬起、選取這些結構變了才改；沒有站珠時用 `project()` 的地面），站珠動了才重建弧線。換時段：同一條不重畫，寬度從舊的推到新的（gsap，`--dur-enter`）。
+  - 投影器（同一個 `useFrame`）：環、發射台、端點、漣漪與弧頂標籤的螢幕位置，只在鏡頭、站珠、內容、安全區變了或弧線正在畫時才重寫；環的位置寫進 `CommuteLink.rings` 給點擊判斷。
+  - `CommuteLayer`（Canvas 外）：一張 SVG（目標環、細線、發射台、端點、漣漪）與弧頂標籤（`Odometer`），顏色走 CSS token，`pointer-events: none`。
+  - 弧線粗細照原型 C：放大到緞帶上限時 3–10px（人數 ÷ 起站最常去那站），少於 10 人 2.5px 虛線（alphaMap 遮罩、沒有白底、沒有光點）；和緞帶同一個 `k`，拉遠時一起變細。光點數 `commuteDots` 直接用圖例的 `dotScale`。
+  - `Flows` 在瞄準與通勤時不畫站對站緞帶（README 決定 7）。`nearestSpot` 搬進 `tap.ts`（純函式），環與站共用 22px 半徑。
+- **測試**：vitest `commuteFx.test.ts`（光點數＝圖例公式、粗細、環挪開與點中挪開的環、標籤不蓋起訖、數字翻動）、`cards.test.ts`（只有一張卡、通勤網址還原，第一段）、`tap.test.ts`（瞄準與改射，第一段）。e2e：`home.spec.ts` 新增「場景裡點台北車站的目標環 → 弧頂標籤 296 人 → 換到 9 點 194 人 → ‹ 頂溪 → 再瞄準點空白＝不找了」與減少動態版；原本的找你的站流程與 `keyboard.spec.ts` 的 Esc 一層一層退在第一段已改。
+- **截圖**：`design/reviews/3.25-card-flow/`（1 車站卡、2 瞄準、3 發射後、4 換時段、5 沒有數字的通勤、6 搭乘停靠的通勤（6a 是搭乘中的瞄準列）、7 減少動態、8 改前改後對照；改前是 main d70be74 的建置版）。
+
+**跟原型不同的地方：**
+1. 弧線是場景裡的 3D 緞帶（弧頂抬高、會被前面的山與建築擋住一段），不是原型畫在截圖上的 2D 曲線；起訖在畫面上南北向時看起來幾乎是直線（原型也是）。
+2. 鏡頭帶過去用 camera-controls 的 `setLookAt`（它自己的平滑），弧線等 `--dur-camera`（720ms）後才開始畫，不是原型那種「平移＋交叉淡入」。
+3. 光點是小球（`--particle-hi`），沒有原型 SVG 點的通勤色描邊。
+4. 瞄準時鏡頭不動（停在車站卡的鏡頭）：五站有幾站在畫面外時那幾站沒有環（例：頂溪 8 點的市政府），只能從列上選；原型的限制寫法相同。
+
+**沒問就決定的事（文件沒寫到、選最保守的做法）：**
+1. 弧線粗細照原型的 3–10px，不照站對站緞帶的 W_MIN–W_MAX（那樣會到 24px、蓋住光點與站名）；比例規則（÷ 起站最常去那站）照 README 決定 8。
+2. 目標環的呼吸錯開 160ms 開始（五個環不同步，比較像在呼吸）；錯開不是時長，不進 token。
+3. 換時段時弧線粗細的變化用 `--dur-enter`（220ms），沒有新加 token。
+4. 停止營運的時段只畫兩端、沒有弧線與標籤（卡上寫停止營運）。
+5. 環的點擊半徑和站一樣 22px（直徑 44px＝`--tap`），比看得到的環（26px）大。
 
 ## Plan Change Log
 
