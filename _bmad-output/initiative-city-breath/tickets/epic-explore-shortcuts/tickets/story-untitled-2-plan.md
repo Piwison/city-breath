@@ -3,13 +3,13 @@ title: '這個時段最忙皇冠'
 type: 'feature'
 ticket: '2'
 created: '2026-12-16'
-status: 'in-progress'
+status: 'built'
 baseline_revision: 'ae267432a3562d9a6b7793846bcf0be9719f7648'
 route: 'full'
 route_source: 'auto'
 risk: 'low'
-review: ''
-review_source: ''
+review: 'quick'
+review_source: 'pinned'
 lenses_ran: []
 review_loop_iteration: 0
 context: ['{project-root}/DESIGN.md', '{project-root}/.claude/skills/diorama-game-juice/SKILL.md', '{project-root}/design/reviews/6.5-review-picking.md']
@@ -63,13 +63,13 @@ context: ['{project-root}/DESIGN.md', '{project-root}/.claude/skills/diorama-gam
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `web/src/data/traits.ts` + test -- crownRanking 與手算一致、<10 與環狀線排除、停止營運為空。
-- [ ] `web/src/state/view.ts`、`cards.ts` + tests -- 皇冠清單狀態與卡片關係。
-- [ ] `web/src/scene/tap.ts` + test -- 皇冠的點擊優先序。
-- [ ] `web/src/scene/Crown.tsx`、`web/src/card/CrownCard.tsx` + test -- 場景、名牌、卡。
-- [ ] `web/src/scene/ScenePage.tsx`、`Selection.tsx`、`scene.css` -- 接線。
-- [ ] `web/e2e/crown.spec.ts` -- 位置、換時段、點名牌與皇冠、減少動態；截圖。
-- [ ] `DESIGN.md` -- 皇冠規則。
+- [x] `web/src/data/traits.ts` + test -- crownRanking 與手算一致、<10 與環狀線排除、停止營運為空。
+- [x] `web/src/state/view.ts`、`cards.ts` + tests -- 皇冠清單狀態與卡片關係。
+- [x] `web/src/scene/tap.ts` + test -- 皇冠的點擊優先序。
+- [x] `web/src/scene/Crown.tsx`、`web/src/card/CrownCard.tsx` + test -- 場景、名牌、卡。
+- [x] `web/src/scene/ScenePage.tsx`、`Selection.tsx`、`scene.css` -- 接線。
+- [x] `web/e2e/crown.spec.ts` -- 位置、換時段、點名牌與皇冠、減少動態；截圖。
+- [x] `DESIGN.md` -- 皇冠規則。
 
 **Acceptance Criteria:**
 - Given 首頁平日 8 點, when 看上方, then 名牌寫「這個時段最忙」、台北車站、進出 26,567 人，畫面上沒有「此刻」。
@@ -78,6 +78,17 @@ context: ['{project-root}/DESIGN.md', '{project-root}/.claude/skills/diorama-gam
 - Given 減少動態, when 換時段, then 皇冠直接換位置、不跳、不轉。
 
 ## Implementation Notes
+
+### 實作紀錄（2026-12-16，commit 931d283 起）
+
+- 排名：`web/src/data/traits.ts` `crownRanking(stations, dayType, hour, n = 3)`：只排出站有紀錄、`stationVolume().value` ≥ 10（`format.ts` 的 `SUPPRESS_BELOW`）的站，同人數照索引；停止營運回傳空陣列。站的進出是站層級總量，沒有「不公開」的格，所以「少於 10 人或不公開」在這裡只會是少於 10 人。不改管線、不改資料契約。
+- 狀態：`state/view.ts` 加 `crown`（不進網址、不保存）、`openCrown()`、`pickCrownStation(id)`；`selectDistrict`、`selectStation(id)`、`restoreSelection`、`closeCard`、`writeRide`（上車）收起；`selectStation(null)`（車站卡的返回）保留，回到清單。`state/cards.ts` 的 `cardOf`：通勤 > 瞄準 > 車站 > 搭乘 > 皇冠 > 行政區（`crown` 是選填，舊的呼叫不用改）。
+- 場景：`web/src/scene/Crown.tsx`（`Crown`、`CrownMarker`、`CrownPlate`、`CrownIcon`、`useCrownTop`、`crownGeometry`）＋純函式 `scene/crown.ts`（`crownHeight`、`hopArc`、`crownInScene`、`plateShown`）。皇冠＝合併幾何（底座＋5 尖角＋5 小珠）一個 mesh＋同幾何的背面描邊（沿法線外推 10%），排在半透明那一輪、renderOrder 10／11（流向緞帶 4–6、通勤弧線 7–9 之後），不投影。站珠位置讀 `StationLink.beads`。
+- 點選：`tap.ts` `crownWins()`＋`TapInput.crown`、`TapResult` 加 `crown`；順序：搭乘／非主按鍵／拖曳 → 面板 → 瞄準 → 流向標籤 → **皇冠** → 通勤卡改射 → 站 → 區 → 空白。皇冠在瞄準、通勤卡、搭乘中不畫（`crownInScene`），spot 是 null。
+- 標籤：`LabelBoard` 加 `crownRect`／`crownVersion`；`FlowLabels` 與 `DistrictLabels` 避開皇冠的 44px 矩形（不含上下浮，移動超過 2px 才改寫）。原因：第一次截圖時「板橋 → 中正」標籤壓在台北車站的皇冠上，而點在標籤上照 H1 規則不選任何東西，等於皇冠點不到。
+- 名牌：`.scene-top` 裡、絕對定位在第二排（`top: 安全區 + 12px + --tap + 8px`），高 `--tap`；時段名（`.period-toast`）往下讓一排（34px → `--tap`）。ScenePage 的安全區量名牌的下緣（流向標籤讓到它下面）。卡片開著時名牌是 `hidden`（不拿掉），從名牌打開的卡關掉後鍵盤焦點回到名牌（名牌自己 `rescueFocus(FOCUS.opener)`，因為卡框記到的打開者在那一刻已經藏起來）。
+- 卡：`web/src/card/CrownCard.tsx`（`kind="crown"`，沒有分享鈕、不進網址），句子在 `data/answer.ts` `crownAnswer`。前 3 名重用 `.card-rank`，每列高 `--tap`。車站卡從清單打開時 `backTo="這個時段最忙"`。
+- 沒問就定（使用者看得到）：名牌文字「這個時段最忙｜站名｜進出 N 人 ›」；卡的 kicker「皇冠」、標題「這個時段最忙」、答案「平日 8 點，進出最多的是台北車站：26,567 人」、停止營運「平日 3 點捷運停止營運，沒有最忙的站」、全部少於 10 人「…每一站的進出都少於 10 人，不排名」、列上「看這站 ›」、說明段落；車站卡返回鈕「‹ 這個時段最忙」；環狀線站不排名；卡不進網址、沒有分享。
 
 ## Verification
 
