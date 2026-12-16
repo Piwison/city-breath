@@ -115,7 +115,12 @@ context: ['{project-root}/DESIGN.md', '{project-root}/design/prototypes/3.25-no-
 
 ## Verification
 
-**Commands:**
-- `cd web && npm test && npm run build` -- expected: 全過
-- `cd web && E2E_PORT=4411 npm run e2e` -- expected: 全過
-- `uv run _bmad/method/scripts/tickets.py --project-root . status _bmad-output/initiative-city-breath` -- expected: 只有已知的 order_conflict
+**Commands:**（2026-12-16，併 main 17f7638（1.17 契約 v5）之後）
+- `cd web && npm test` -- 54 檔、629 個測試通過
+- `cd web && npm run build` -- 成功、check-build 通過（首頁資料 288,353 bytes）
+- `cd web && E2E_PORT=4457 npm run e2e` -- 19 個全部通過（13.7 分鐘，本機 SwiftShader）
+- `uv run _bmad/method/scripts/tickets.py --project-root . status _bmad-output/initiative-city-breath` -- 只有已知的 order_conflict（epic-city-breath-home 等 epic-explore-shortcuts）
+
+**Manual checks:**
+- 中階 Android 實機：瞄準時五個目標環呼吸（CSS 動畫）、鏡頭飛行時每格重寫 SVG 位置、光點 InstancedMesh 一直跑，看是否維持 30 fps（AD-6）。
+- 併 main 後沒有數字的通勤寫「少於 10 人或不公開」（format.ts 的 HIDDEN），弧頂標籤與瞄準列同一句。
