@@ -1,7 +1,8 @@
 // 首頁的三條路（3.24，Piwi 2026-11-21 選原型 C「一個底座」；DESIGN.md 版面、體驗原則 9、10）。
 // 畫面下方一張玻璃底座：上半是③看城市呼吸（TimeBar：播放、時間與月份日型、平日／假日、細拖曳條），分隔線，
 // 下排「找你的站（②，次）｜搭板南線（①，主，最大、置中）｜⋯更多」。按 ⋯ 底座就地翻成更多清單（不另開一層），再按翻回；
-// Esc、點場景、開卡、上車也翻回。更多清單：關於（3.17，第一項）、分享這一刻、圖層、播放速度、靜態模式、怎麼看這張圖（文字圖例）。
+// Esc、點場景、開卡、上車也翻回。更多清單：關於（3.17，第一項）、城市徽章（8.3，收集冊）、分享這一刻、圖層（含音效開關）、播放速度、
+// 靜態模式、怎麼看這張圖（文字圖例）。
 // 按「關於」：清單翻回、底座收起，從下方浮起關於面板（about/About.tsx；開不開在 state/view.ts 的 about）。
 // 「回到全景」是貼在底座（或小卡）右上方的膠囊，只在鏡頭被移動過（state/view.ts 的 away）或選了區、站、流向時出現。
 // 搭乘結束（到終點或按下車）的分享鈕也在這裡：開 3.15 的分享面板，只有複製連結（ride＋station，打開回到那一站、暫停中）。
@@ -16,6 +17,7 @@ import { setStillMode } from "../state/clock";
 import { FOCUS, deckPath, rememberDeckPath, rescueFocus, usingKeyboard } from "../state/focus";
 import { getView, openAbout, setPlaying, setSpeed, useView } from "../state/view";
 import { SharePanel, ShareIcon, type ShareTarget } from "../share/SharePanel";
+import { GemIcon, useBadgeProgress } from "../card/BadgeCard";
 import { FlowLegend, type LegendLink } from "./FlowLegend";
 import { LayerList } from "./LayerPanel";
 import { Sub, TimeBar } from "./TimeBar";
@@ -142,6 +144,7 @@ export function MoreMenu({
   legend,
   onShare,
   onAbout,
+  onBadges,
   initial = null,
 }: {
   month?: string;
@@ -151,6 +154,8 @@ export function MoreMenu({
   onShare: () => void;
   /** 按「關於」（3.17）：翻回底座並打開關於面板 */
   onAbout: () => void;
+  /** 按「城市徽章」（8.3）：打開收集冊（卡片打開時清單翻回） */
+  onBadges?: () => void;
   /** 一開始展開哪一項（測試用） */
   initial?: Expand;
 }) {
@@ -167,6 +172,7 @@ export function MoreMenu({
           <span className="label">關於與資料來源</span>
         </button>
       </li>
+      {stations && onBadges && <BadgesItem stations={stations} onClick={onBadges} />}
       <li>
         <button type="button" className="mitem" aria-haspopup="dialog" disabled={!month} onClick={onShare}>
           <ShareIcon />
@@ -229,6 +235,22 @@ export function MoreMenu({
   );
 }
 
+/** 更多清單的「城市徽章 3/8」（8.3）：打開收集冊。 */
+function BadgesItem({ stations, onClick }: { stations: StationIndex; onClick: () => void }) {
+  const { n, total } = useBadgeProgress(stations);
+  return (
+    <li>
+      <button type="button" className="mitem" aria-label={`城市徽章，找到 ${n}／${total} 個，打開收集冊`} onClick={onClick}>
+        <GemIcon />
+        <span className="label">城市徽章</span>
+        <span className="val num">
+          {n}/{total}
+        </span>
+      </button>
+    </li>
+  );
+}
+
 /**
  * 首頁底座（沒開卡、沒在搭乘時）。menu：底座翻成更多清單；hidden：搜尋或通勤面板蓋著時收起（元素留著，
  * 面板關掉時焦點回得到「找你的站」）。
@@ -242,6 +264,7 @@ export function HomeDeck({
   findReady,
   onRide,
   onFind,
+  onBadges,
   menu,
   onMenu,
   hidden = false,
@@ -254,6 +277,8 @@ export function HomeDeck({
   findReady: boolean;
   onRide: () => void;
   onFind: () => void;
+  /** 「⋯更多」的「城市徽章」（8.3） */
+  onBadges?: () => void;
   menu: boolean;
   onMenu: (open: boolean) => void;
   hidden?: boolean;
@@ -306,6 +331,7 @@ export function HomeDeck({
               onMenu(false);
               openAbout("top");
             }}
+            onBadges={onBadges}
           />
         </div>
       ) : (

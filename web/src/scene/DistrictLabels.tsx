@@ -27,6 +27,9 @@ export interface LabelBoard {
   /** 這個時段最忙皇冠（8.2）在畫面上佔的矩形（不含上下浮）：流向標籤避開它；crownVersion 每次改寫加一 */
   crownRect?: [number, number, number, number] | null;
   crownVersion?: number;
+  /** 城市徽章的寶石（8.3）在畫面上佔的矩形（不含上下浮）：流向標籤與區名避開它們；gemVersion 每次改寫加一 */
+  gemRects?: [number, number, number, number][];
+  gemVersion?: number;
 }
 
 /** Canvas 外的 DOM：每區一個標籤。 */
@@ -111,6 +114,7 @@ export function DistrictLabelProjector({
       ...(board?.rects ?? []),
       ...(board?.stationRects ?? []),
       ...(board?.crownRect ? [board.crownRect] : []),
+      ...(board?.gemRects ?? []),
     ];
     for (const i of order) {
       const el = els.current[i];

@@ -90,7 +90,8 @@ export function FlowLabelProjector({
     const stationFirst = getView().district !== null;
     const sv = stationFirst ? board.stationVersion : -1;
     // 皇冠（8.2）：流向標籤避開它（蓋在皇冠上的標籤會擋住點皇冠，tap.ts 的 H1 規則）
-    const cv = board.crownVersion ?? 0;
+    // 寶石（8.3）同一種：流向標籤避開它們
+    const cv = (board.crownVersion ?? 0) * 100000 + (board.gemVersion ?? 0);
     if (
       L.sv === sv &&
       L.cv === cv &&
@@ -118,7 +119,11 @@ export function FlowLabelProjector({
         return [el.offsetWidth || 90, el.offsetHeight || 34];
       });
     }
-    const ahead: [number, number, number, number][] = [...(stationFirst ? board.stationRects : []), ...(board.crownRect ? [board.crownRect] : [])];
+    const ahead: [number, number, number, number][] = [
+      ...(stationFirst ? board.stationRects : []),
+      ...(board.crownRect ? [board.crownRect] : []),
+      ...(board.gemRects ?? []),
+    ];
     const taken: [number, number, number, number][] = [...ahead];
     els.current.forEach((el, k) => {
       if (!el) return;

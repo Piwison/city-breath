@@ -6,6 +6,7 @@
 // 環狀線站出站未入檔（A7）：出站寫「未入檔」並附說明，不排名、沒有個性；目的地照 od 分片。
 // 類型標籤與一句話（第二個 PR，決定 13）：整年最常見的那一型（station-types.json，打開卡才載），當月不同加一行小字；
 // 環狀線站與沒有類型的站不顯示。整天前 10、同類型站與誰來這站由 epic-station-personality 加進同一張卡。
+import type { ReactNode } from "react";
 import { stationAnswer } from "../data/answer";
 import { formatCount, formatNumber } from "../data/format";
 import { CLOSED, whenLabel } from "../data/periods";
@@ -67,6 +68,8 @@ export interface StationCardProps {
   rideLine?: LineId;
   /** 按「搭這條線」 */
   onRide?: () => void;
+  /** 城市徽章（8.3）：這站拿到的徽章橫幅（card/BadgeCard.tsx BadgeBanner），放在答案下面、路線之前 */
+  badge?: ReactNode;
 }
 
 export function StationCard(props: StationCardProps) {
@@ -86,6 +89,7 @@ export function StationCardView({
   legend,
   rideLine,
   onRide,
+  badge,
   od,
   yearly = { status: "loading" },
 }: StationCardProps & { od: OdState; yearly?: StationTypesState }) {
@@ -135,6 +139,7 @@ export function StationCardView({
         </>
       }
     >
+      {badge}
       <div className="card-lines">
         {stations.lines(i).map((l) => (
           <span key={l}>
