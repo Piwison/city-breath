@@ -1,4 +1,4 @@
-// 4.2 通勤卡：一句答案、同路人數與名次、早晚一小時三格、少於 10 人、停止營運，以及分享面板的圖（含同路人數、月份、來源、短網址）。
+// 4.2 通勤卡：一句答案、同路人數與名次、早晚一小時三格、少於 10 人或不公開、停止營運，以及分享面板的圖（含同路人數、月份、來源、短網址）。
 // 用最新月份的真實 od 分片；測試環境沒有 DOM，用 react-dom/server 輸出 HTML 檢查（點擊在 design/reviews/4.2-commute-card/ 用 Playwright 驗）。
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -99,22 +99,28 @@ describe("通勤卡（4.2）", () => {
     expect(after).toContain(`早一小時，6 點出發：`);
   });
 
-  it("少於 10 人：答案、名次、分享圖都不寫數字", async () => {
+  it("沒有數字（少於 10 人或不公開，Piwi 2026-12-05）：答案、數字、名次、鄰格、分享圖都寫同一句、不寫數字", async () => {
     const [o, d] = [at("台北101/世貿"), at("南港軟體園區")];
     const shard = await shardOf(stations[o].id);
     const res = computeCommute(shard, o, d, "weekday", 8)!;
     expect(res.companions).toBeNull();
+    expect(res.companionsLabel).toBe("少於 10 人或不公開");
     const html = render(o, d, 8, shard);
-    expect(html).toContain("平日 8 點，和你一樣從台北101/世貿到南港軟體園區的人少於 10 人");
-    expect(html).toContain('<b class="num">不排名</b><span>少於 10 人不排名</span>');
-    expect(html).toContain('<b class="num">少於 10</b><span>平均同路（人）</span>');
+    expect(html).toContain("平日 8 點，和你一樣從台北101/世貿到南港軟體園區的人數少於 10 人或不公開");
+    expect(html).toContain('<b class="num">不排名</b><span>少於 10 人或不公開，不排名</span>');
+    expect(html).toContain('<b class="num">少於 10 人或不公開</b><span>平均同路（人）</span>');
+    expect(html).toContain("這個時段，8 點出發：少於 10 人或不公開");
     const text = visible(html);
     expect(text.match(SMALL_PEOPLE)?.[0] ?? null).toBeNull();
-    // 分享圖的資料：同路人數是 null（render.ts 畫「少於 10 人」），沒有名次
+    // 不分種類：不單獨寫「少於 10 人」或「不公開」
+    expect(text).not.toMatch(/少於 10 人(?!或不公開)/);
+    expect(text).not.toMatch(/(?<!少於 10 人或)不公開/);
+    // 分享圖的資料：同路人數是 null（render.ts 畫「少於 10 人或不公開」），沒有名次，也沒有分種類的欄位
     const target = commuteShareTarget({ origin: stations[o], dest: stations[d], dayType: "weekday", hour: 8, when: "平日 8 點", answer: "x", result: res, meta });
     const card = target.image!("https://city.example/?from=a&to=b&at=8");
     expect(card.companions).toBeNull();
     expect(card.rank).toBeNull();
+    expect("withheld" in card).toBe(false);
   });
 
   it("停止營運：答案寫明沒有列車、不寫 0；停駛的鄰格寫「停止營運」且不能點；沒有圖可存", async () => {

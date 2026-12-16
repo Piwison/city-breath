@@ -61,7 +61,8 @@ export function FlowLabelProjector({
     () => (focused ? arcs.filter((a) => a.key === focused) : [...arcs].sort((a, b) => b.w - a.w).slice(0, 3)),
     [arcs, focused],
   );
-  // 文字：流向變了才寫（layout effect：下一格量大小前就寫好）；人數 null 顯示「少於 10 人」（AD-3），不會出現在前三，但不假設
+  // 文字：流向變了才寫（layout effect：下一格量大小前就寫好）；人數 null（少於 10 人或不公開，AD-3）不會出現在前三（只畫公開的流向），
+  // 萬一出現也只寫「少於 10 人或不公開」、不另加單位
   useLayoutEffect(() => {
     els.current.forEach((el, k) => {
       const a = top[k];
@@ -72,7 +73,7 @@ export function FlowLabelProjector({
       const unit = el.querySelector<HTMLElement>(".unit");
       if (route) route.textContent = `${names.get(a.flow.from) ?? ""} → ${names.get(a.flow.to) ?? ""}`;
       if (num) num.textContent = formatNumber(a.flow.value);
-      if (unit) unit.hidden = false; // formatNumber 寫「少於 10」，單位照放
+      if (unit) unit.hidden = a.flow.value === null; // 數字與「少於 10」後面照放單位；null 的那句自己帶「人」
     });
   }, [top, names, els]);
 

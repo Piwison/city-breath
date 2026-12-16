@@ -81,7 +81,7 @@ export function AimCard({ o, stage, stations, search, riding, calm }: AimCardPro
         : !dest?.operating
           ? "這個時段停止營運，沒有列車：用「其他站」挑一站，或換個時段"
           : top.length === 0
-            ? "這一小時從這站出發的每個方向都少於 10 人：用「其他站」挑一站"
+            ? "這一小時從這站出發的每個方向都少於 10 人或不公開：用「其他站」挑一站"
             : riding
               ? "搭乘中鏡頭跟著列車：從下面挑一站"
               : `紅圈是這一小時從${origin.display}出發最常去的五站（號碼同下面），場景裡任何一站都點得到`;

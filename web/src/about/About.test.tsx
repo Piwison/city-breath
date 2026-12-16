@@ -58,13 +58,20 @@ describe("關於頁（3.17）", () => {
     expect(t).toContain(`資料：${monthText}・平日 ${meta.dayCounts.weekday} 天、假日 ${meta.dayCounts.holiday} 天的平均`);
   });
 
-  it("五項資料說明：出處、授權、起訖是什麼、少於 10 人與環狀線、活動日", () => {
+  it("五項資料說明：出處、授權、起訖是什麼、少於 10 人或不公開・環狀線、活動日", () => {
     const dts = [...html.matchAll(/<dt>([^<]*)<\/dt>/g)].map((m) => m[1]);
-    expect(dts).toEqual(["出處", "授權", "起訖是什麼", "少於 10 人與環狀線", "活動日"]);
+    expect(dts).toEqual(["出處", "授權", "起訖是什麼", "少於 10 人或不公開、環狀線", "活動日"]);
     expect(t).toContain(`${meta.source.publisher}〈${meta.source.name}〉`);
     expect(t).toContain(meta.source.license);
     expect(t).toContain("不是實際走的路線");
-    expect(t).toContain("「少於 10 人」");
+    // 一律一句「少於 10 人或不公開」（Piwi 2026-12-05），並說明是兩種情況之一、都不顯示也不排名、畫面不分
+    expect(t).toContain("「少於 10 人或不公開」");
+    expect(t).toContain("這個月平均少於 10 人");
+    expect(t).toMatch(/推算出別的小數字/);
+    expect(t).toMatch(/不一定少於\s*10/);
+    expect(t).toContain("兩種都不顯示數字、不排名");
+    expect(t).not.toContain("「少於 10 人」");
+    expect(t).not.toContain("「不公開」");
     expect(t).toContain(`環狀線的 ${stationsFile.stations.filter((s) => !s.exitsRecorded).length} 個站`);
     expect(t).toContain("原因未查證");
   });

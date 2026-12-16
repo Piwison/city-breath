@@ -39,7 +39,7 @@ describe("行政區卡的一句答案", () => {
   it("第一名少於 10 人（排名空或值 < 10）：換成少於 10 人的句子，不寫 0", () => {
     for (const out of [[], [{ name: "乙區", value: 4 }]]) {
       const s = districtAnswer({ name: "甲甲區", dayType: "weekday", hour: 5, operating: true, out });
-      expect(s).toBe("平日 5 點，甲甲的人往別區的每個方向都少於 10 人");
+      expect(s).toBe("平日 5 點，甲甲的人往別區的每個方向都少於 10 人或不公開");
       expect(s).not.toMatch(SMALL);
     }
   });
@@ -67,7 +67,7 @@ describe("車站卡的一句答案", () => {
   it("第一名少於 10 人或沒有目的地", () => {
     for (const top of [[], [{ name: "乙站", value: 9 }]]) {
       const s = stationAnswer({ ...base, top });
-      expect(s).toBe("平日 8 點，從甲站出發的每個方向都少於 10 人");
+      expect(s).toBe("平日 8 點，從甲站出發的每個方向都少於 10 人或不公開");
     }
   });
 
@@ -99,10 +99,10 @@ describe("通勤卡的一句答案（4.2）", () => {
     expect(commuteAnswer({ ...base, dayType: "holiday", hour: 0, companions: 10 })).toBe("假日 0 點，約 10 人和你一樣從甲站到乙站");
   });
 
-  it("少於 10 人（null 或 0–9）：寫「少於 10 人」，不寫數字", () => {
+  it("沒有數字（null 或 0–9）：寫「人數少於 10 人或不公開」，不寫數字", () => {
     for (const companions of [null, 0, 3, 9.4]) {
       const s = commuteAnswer({ ...base, companions });
-      expect(s).toBe("平日 8 點，和你一樣從甲站到乙站的人少於 10 人");
+      expect(s).toBe("平日 8 點，和你一樣從甲站到乙站的人數少於 10 人或不公開");
       expect(s).not.toMatch(SMALL);
       expect(s).not.toContain("約");
     }

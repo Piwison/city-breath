@@ -1,6 +1,7 @@
 {
  "about": "1.16 改之前（basemapRevision 2）的 basemap.json 摘要；test_basemap.py 用它確認 revision 3 只改了廣慈/奉天宮的線別與那兩段軌道",
  "basemapRevision": 2,
+ "sourcesWithoutRetrieved": "246d24deb56f729094a2dea5c037faeda566117cffd51afa574c9f059e15d724",
  "keys": {
   "v": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
   "basemapRevision": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",

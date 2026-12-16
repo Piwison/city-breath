@@ -173,6 +173,7 @@ describe("loadOdShard", () => {
     });
     await expect(loadOdShard("2031-12", "s1")).rejects.toThrow("對不上");
   });
+
 });
 
 describe("loadInboundShard", () => {
@@ -180,7 +181,7 @@ describe("loadInboundShard", () => {
   const day = (n: number) => ({
     top: hours((h) => (h >= 2 && h <= 4 ? null : [{ station: n - 1, avg: 12 }])),
     districts: hours((h) => (h >= 2 && h <= 4 ? null : [30, null])),
-    allDay: [{ station: 0, avg: null }],
+    allDay: [{ station: 0, avg: 25 }],
   });
   const inbound = (month: string, dest: string, n = 2, over: Record<string, unknown> = {}) => ({
     v: CONTRACT_VERSION,

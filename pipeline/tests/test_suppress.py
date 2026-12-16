@@ -8,10 +8,12 @@ import pytest
 from city_breath_pipeline.suppress import (
     apply,
     district_groups,
+    hide_priority,
     od_groups,
     primary,
     secondary,
     unprotected,
+    venue_day_floor,
 )
 
 DATA = Path(__file__).resolve().parents[2] / "web" / "public" / "data"
@@ -116,6 +118,58 @@ def test_prefer_falls_back_to_old_cells_when_forced():
     assert unprotected(out, groups) == []
 
 
+def test_priority_levels_daily_before_new_before_old():
+    """1.17：逐日場館來源區格 2 ＞ v3 新格（來源區格、v2 沒公開過的全日格）1 ＞ 舊格 0。"""
+    rank = hide_priority([("A", 0, 1, "weekday")])
+    assert rank(("V", "2026-09-01", 3, 0, 8)) == 2
+    assert rank(("I", 0, 3, "weekday", 8)) == 1 and rank(("A", 0, 2, "weekday")) == 1
+    assert rank(("A", 0, 1, "weekday")) == 0 and rank((0, 1, "weekday", 8)) == 0 and rank(("D", 0, 1, "weekday", 8)) == 0
+
+
+def test_daily_cells_hidden_before_monthly_inbound_cells():
+    """聯合組（月平均來源區格＋逐日格）：只剩一格 null 時藏逐日格，就算月平均那格比較小。"""
+    rank = hide_priority([])
+    joint = [["I", "V1", "V2", "V3"]]
+    keys = {"I": ("I", 0, 3, "weekday", 8), "V1": ("V", "d1", 3, 0, 8), "V2": ("V", "d2", 3, 0, 8),
+            "V3": ("V", "d3", 3, 0, 8)}
+    values = {keys["I"]: 12, keys["V1"]: None, keys["V2"]: 40, keys["V3"]: 30}
+    out, hidden = secondary(values, [[keys[k] for k in g] for g in joint], prefer=rank)
+    assert hidden == [keys["V3"]] and out[keys["I"]] == 12
+    # 逐日格都藏了、月平均是唯一公開的格：只能藏它（退化情況，仍保證受保護）
+    values = {keys["I"]: 12, keys["V1"]: None, keys["V2"]: None, keys["V3"]: None}
+    assert secondary(values, [[keys[k] for k in g] for g in joint], prefer=rank)[1] == []
+
+
+def test_daily_candidate_that_would_force_a_monthly_cell_is_skipped():
+    """要藏一格逐日格：藏 d1 會讓另一組只剩一格 null、組內又沒有別的逐日格可藏（只能改藏月平均）；藏 d2 不會。"""
+    rank = hide_priority([])
+    i0, i1 = ("I", 0, 3, "weekday", 8), ("I", 1, 3, "weekday", 8)
+    d1, d2, d3 = (("V", "d1", 3, f, 8) for f in range(3))
+    e2 = ("V", "d2", 3, 1, 8)
+    groups = [[d1, d2, d3], [i0, d1], [i1, d2, e2]]  # 同日同站同小時；兩個聯合組
+    values = {d1: 15, d2: 30, d3: None, i0: 15, i1: 60, e2: None}
+    out, hidden = secondary(values, groups, prefer=rank)
+    assert hidden == [d2] and out[i0] == 15
+    assert unprotected(out, groups) == []
+
+
+def test_keep_hidden_cells_stay_hidden_and_count_as_secondary():
+    """已發布版本藏過的格（≥ 門檻）這一版照樣藏，算次要隱藏；少於門檻的照舊是主要隱藏。"""
+    res = apply({"a": 50.0, "b": 30.0, "c": 4.0, "d": 70.0}, [["a", "b", "d"]], keep_hidden=["b", "c"])
+    assert res.values["b"] is None and res.secondary_hidden[0] == "b"
+    assert res.primary_keys == ["c"] and "c" not in res.secondary_hidden
+    # b 藏了以後 a、b、d 這組只剩一格 null → 再藏最小的 a
+    assert res.values == {"a": None, "b": None, "c": None, "d": 70}
+
+
+def test_venue_day_floor_is_the_per_day_rule():
+    """1.10–1.16 的逐日檔每天單獨隱藏：同日同站同小時只剩一格 null 就藏最小的公開格（同值取區索引小的）。"""
+    raw = {("V", "d1", 3, 0, 8): 20, ("V", "d1", 3, 1, 8): 4, ("V", "d1", 3, 2, 8): 15,
+           ("V", "d2", 3, 0, 8): 20, ("V", "d2", 3, 1, 8): 12, ("V", "d2", 3, 2, 8): 12}
+    floor = venue_day_floor(raw, {"d1": [8], "d2": [8]}, [3], 3)
+    assert floor == [("V", "d1", 3, 2, 8)]
+
+
 def test_district_groups_shapes():
     # 站 0、1 在區 0，站 2 在區 1；站 1 出站未入檔
     groups = district_groups(
@@ -200,6 +254,57 @@ def test_od_shards_every_group_has_zero_or_two_nulls(month):
                     bad.append(("col", stations[d]["id"], t, h))
     assert checked > 0
     assert bad == []
+
+
+OD_KEYS = {"v", "origin", "month", "weekday", "holiday", "weekdayDepartures", "holidayDepartures"}
+FLOWS_KEYS = {"v", "month", "districts", "weekday", "holiday"}
+INBOUND_KEYS = {"v", "month", "dest", "districts", "weekday", "holiday"}
+INBOUND_DAY_KEYS = {"top", "districts", "allDay"}
+VENUE_KEYS = {"station", "venueIds", "origins", "arrivals"}
+
+
+def _keys(obj) -> set[str]:
+    if isinstance(obj, dict):
+        return set(obj).union(*(_keys(v) for v in obj.values()))
+    if isinstance(obj, list):
+        return set().union(*(_keys(v) for v in obj))
+    return set()
+
+
+@pytest.mark.parametrize("month", MONTHS)
+def test_committed_files_do_not_mark_kinds_of_null(month):
+    """Piwi 2026-12-05：少於 10 人與次要隱藏的格都只寫成 null，公開檔不分種類（分種類的標記會讓少於 10 人那格的
+    範圍縮小：總量 − 公開格 − 10 × 不公開格數）。畫面一律寫「少於 10 人或不公開」。
+
+    od 分片、district-flows、inbound 分片、逐日檔的 venues[] 只有契約列出的欄位，整個月份資料夾沒有 withheld；
+    逐日檔的 origins 只看有沒有公開的格（只剩 null 的區不列），列不列出才不會透露那一區藏的是哪一種。
+    """
+    root = DATA / month
+    for p in sorted(root.rglob("*.json")):
+        assert "withheld" not in _keys(json.loads(p.read_text("utf-8"))), p.relative_to(DATA)
+    _, shards, flows = _load(month)
+    assert all(set(j) == OD_KEYS for j in shards.values())
+    assert set(flows) == FLOWS_KEYS
+    for p in sorted((root / "inbound").glob("*.json")):
+        j = json.loads(p.read_text("utf-8"))
+        assert set(j) == INBOUND_KEYS and all(set(j[t]) == INBOUND_DAY_KEYS for t in ("weekday", "holiday"))
+    for p in sorted((root / "daily").glob("*.json")):
+        for v in json.loads(p.read_text("utf-8"))["venues"]:
+            assert set(v) == VENUE_KEYS
+            assert all(any(x is not None for x in row) for row in v["arrivals"]), (p.name, v["station"])
+
+
+@pytest.mark.parametrize("month", MONTHS)
+def test_committed_meta_notes_match_current_rules(month):
+    """6.5 審查 L2：meta.json 的說明照現行做法（優先藏新格、前 10 不列 null），不再寫「同組最小的一格」；
+    Piwi 2026-12-05 起畫面一律寫「少於 10 人或不公開」，資料不分種類，說明也不再提 withheld。"""
+    from city_breath_pipeline.export import META_NOTES
+
+    notes = json.loads((DATA / month / "meta.json").read_text("utf-8"))["notes"]
+    assert notes == list(META_NOTES)
+    text = " ".join(notes)
+    assert "最小" not in text and "withheld" not in text
+    assert "少於 10 人或不公開" in text and "不佔名次" in text
 
 
 @pytest.mark.parametrize("month", MONTHS)

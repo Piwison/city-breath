@@ -1,7 +1,8 @@
 // 通勤卡（4.2；產品計畫 v2 決定 10、11、17，走查 A3、B1）：起訖都選好（state/view.ts commuteReady）就在下方開這張卡，
 // 共用卡框（兩段高度、打開就暫停、卡內時間列、標題列分享鈕）。第一行是一句答案（data/answer.ts commuteAnswer），
 // 下面依序是「早一點、晚一點出門呢？」三格（點了直接換時段，A3）、同路人數與名次、這小時從起站出發最常去的前 5 站。
-// 數字全部來自 computeCommute／nearbyHours（od 分片，AD-6），經 data/format.ts：少於 10 人寫「少於 10 人」、不排名（AD-3），
+// 數字全部來自 computeCommute／nearbyHours（od 分片，AD-6），經 data/format.ts：沒有數字的格一律寫「少於 10 人或不公開」、
+// 不排名（AD-3；資料不分是少於 10 人還是為了防反推而一併隱藏，Piwi 2026-12-05），
 // 停駛寫「停止營運」不寫 0（AD-5）。時段只有一份：卡上的時段＝畫面的時刻（view.hour；writeTime 同步 commute.h），
 // 卡內時間列與三格都經 clock 換時段；日型跟畫面的平日／假日。
 // 分享（3.15 面板）：預覽與「存成圖片」用 4.3 的版型（share/card.ts commuteCard，render.ts 依資料重畫，AD-17），
@@ -11,7 +12,7 @@
 import { useEffect, useRef } from "react";
 import { commuteAnswer } from "../data/answer";
 import { computeCommute, nearbyHours, type CommuteResult } from "../data/commute";
-import { formatCount, formatNumber } from "../data/format";
+import { formatCount, formatNumber, HIDDEN } from "../data/format";
 import { CLOSED, whenLabel } from "../data/periods";
 import type { DayType, MetaFile, Station } from "../data/types";
 import { useOdShard, type OdState } from "../data/useOdShard";
@@ -178,7 +179,7 @@ export function CommuteCardView({ commute, month, stations, byId, meta, onClose 
               </div>
               <div>
                 <b className="num">{res.rank !== null ? `第 ${res.rank}` : res.companions === null ? "不排名" : "—"}</b>
-                <span>{res.companions === null ? "少於 10 人不排名" : `熱門目的地（共 ${res.rankedOf} 站）`}</span>
+                <span>{res.companions === null ? `${HIDDEN}，不排名` : `熱門目的地（共 ${res.rankedOf} 站）`}</span>
               </div>
               <div>
                 <b className="num">{formatNumber(res.departures, CLOSED)}</b>
@@ -193,7 +194,7 @@ export function CommuteCardView({ commute, month, stations, byId, meta, onClose 
             <div>
               <h3 className="card-sec">從{os.display}出發最常去・這一小時</h3>
               {res.top.length === 0 ? (
-                <p className="card-note">這一小時每個方向都少於 10 人。</p>
+                <p className="card-note">這一小時每個方向都少於 10 人或不公開。</p>
               ) : (
                 <ol className="card-rank commute-top">
                   {res.top.map((t, k) => {
@@ -224,7 +225,7 @@ export function CommuteCardView({ commute, month, stations, byId, meta, onClose 
       <p className="card-note">
         {monthLabel(month)}
         {day}平均{meta ? `（${meta.dayCounts[dayType]} 天）` : ""}。同路＝同一小時從{os.display}進站、在{ds.display}出站的人；
-        起訖是進出站配對，不是實際乘車路徑。少於 10 人不顯示數字、不排名。
+        起訖是進出站配對，不是實際乘車路徑。少於 10 人或不公開的不顯示數字、不排名。
       </p>
     </CardFrame>
   );

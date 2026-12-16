@@ -200,7 +200,10 @@ def test_published_guangci_is_xinyi_line_connected_to_xiangshan(published):
 
 
 def test_published_basemap_only_guangci_changed_since_revision_2(published):
-    """1.16：和 revision 2 比，只有廣慈/奉天宮的線別、那兩段軌道（拿掉一段 BL approx、加上一段 R）與說明改了。"""
+    """1.16：和 revision 2 比，只有廣慈/奉天宮的線別、那兩段軌道（拿掉一段 BL approx、加上一段 R）與說明改了。
+
+    ``v`` 是資料契約版本（1.17 升 v5），不是底圖內容；``sources`` 只容許取得日期不同（1.17 整份重建時重新下載，
+    sha256 照樣要相同）。"""
     if published["basemapRevision"] != 3:
         pytest.skip("只比對 1.16 這一版（revision 3）；之後的版本另有自己的比對")
     old = json.loads((Path(__file__).parent / "fixtures" / "basemap_r2_digest.json").read_text("utf-8"))
@@ -208,7 +211,10 @@ def test_published_basemap_only_guangci_changed_since_revision_2(published):
     def h(obj):
         return hashlib.sha256(json.dumps(obj, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode()).hexdigest()
 
-    changed = {k for k in published if h(published[k]) != old["keys"].get(k)}
+    assert published["v"] == CONTRACT_VERSION
+    undated = [{k: v for k, v in s.items() if k != "retrieved"} for s in published["sources"]]
+    assert h(undated) == old["sourcesWithoutRetrieved"]
+    changed = {k for k in published if h(published[k]) != old["keys"].get(k)} - {"v", "sources"}
     assert changed == {"tracks", "stationLines", "basemapRevision", "notes"}
     gid = next(s["id"] for s in _latest()[1] if s["name"] == "廣慈/奉天宮")
     assert {k: v for k, v in published["stationLines"].items() if k != gid} == {

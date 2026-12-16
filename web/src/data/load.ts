@@ -13,7 +13,7 @@ import type {
   StationTypesFile,
 } from "./types";
 
-export const CONTRACT_VERSION = 4;
+export const CONTRACT_VERSION = 5;
 const BASE = `${import.meta.env.BASE_URL}data`;
 
 const cache = new Map<string, Promise<unknown>>();
@@ -133,7 +133,8 @@ export async function loadInboundShard(month: string, stationId: string): Promis
     d.districts?.length === 24 &&
     d.top.every((row) => row === null || row.every((x) => isIndex(x.station))) &&
     d.districts.every((row) => row === null || row.length === shard.districts.length) &&
-    !!d.allDay?.every((x) => isIndex(x.station));
+    // v5：整天前 10 只列公開的格（null 不列、不佔名次）
+    !!d.allDay?.every((x) => isIndex(x.station) && typeof x.avg === "number");
   if (
     shard.month !== stations.month ||
     shard.dest !== stationId ||

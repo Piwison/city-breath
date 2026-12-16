@@ -97,7 +97,7 @@ export type FlowKind = "out" | "in";
 
 /**
  * 一條流向：from、to 為 8 碼行政區代碼（AD-9），選站時（3.12）為站 ID（AD-2）；
- * value 為該小時平均人次，null＝少於 10 人（AD-3）。
+ * value 為該小時平均人次，null＝少於 10 人或不公開（AD-3），不畫。
  */
 export interface FlowFrame {
   from: string;
@@ -168,7 +168,7 @@ export function ribbonWidth(value: number, max: number): number {
 
 /**
  * 某日型某小時人數最多的前 n 條跨區流向（由大到小，同人數依代碼排序以求穩定）。
- * null（少於 10 人或次要隱藏）不排名、不當 0；整小時 null＝停止營運，回傳 null（AD-5）。
+ * null（少於 10 人或不公開）不排名、不當 0；整小時 null＝停止營運，回傳 null（AD-5）。
  */
 export function topFlows(file: DistrictFlowsFile, dayType: DayType, hour: number, n: number = TOP_FLOWS): FlowFrame[] | null {
   const m = file[dayType][hour];
@@ -217,7 +217,7 @@ export interface FlowSource {
   operating(dayType: DayType, hour: number): boolean;
   /** 選了某區時要畫的流向：這區前 5 去哪＋前 5 誰來（3.6）；光點換算與全城同一個函式 */
   district(dayType: DayType, hour: number, id: string): FlowHour;
-  /** 一對區某小時的人數（聚焦的那條不在前 5 時補畫用）；null＝少於 10 人或停止營運 */
+  /** 一對區某小時的人數（聚焦的那條不在前 5 時補畫用）；null＝少於 10 人、不公開或停止營運 */
   pair(dayType: DayType, hour: number, from: string, to: string): number | null;
 }
 
@@ -306,7 +306,7 @@ export interface Destination {
 export interface StationDestinations {
   /** 這一小時有營運（od 分片該小時整格不是 null，AD-5） */
   operating: boolean;
-  /** 由多到少；排除同站進出與少於 10 人（null，不排名、不當 0，AD-3） */
+  /** 由多到少；排除同站進出與沒有公開人數的格（少於 10 人或不公開的 null，不排名、不當 0，AD-3） */
   top: Destination[];
 }
 
@@ -378,17 +378,17 @@ export interface DistrictRank {
 export interface DistrictRanks {
   /** 這一小時停止營運（整天模式永遠 true） */
   operating: boolean;
-  /** 這區的人去哪（只列別區），由大到小；少於 10 人（null）不列 */
+  /** 這區的人去哪（只列別區），由大到小；少於 10 人或不公開（null）不列 */
   out: DistrictRank[];
   /** 誰來這裡（只列別區），由大到小 */
   in: DistrictRank[];
-  /** 留在區內（起訖都在這區，矩陣對角線）；null＝少於 10 人或沒有公開的小時 */
+  /** 留在區內（起訖都在這區，矩陣對角線）；null＝少於 10 人或不公開（整天：沒有公開人數的小時） */
   stay: number | null;
 }
 
 /**
  * 去哪／誰來的排名（卡片用）。這一小時：直接讀矩陣；整天：每格只加有公開人數的小時（null 不當 0，
- * 停止營運的小時跳過），全部小時都是 null 的格才算「少於 10 人」、不列。
+ * 停止營運的小時跳過），全部小時都是 null 的格（少於 10 人或不公開）不列。
  * 產品計畫 v2 決定 12：排名只列跨區（「去哪」的直覺是去別的地方），區內另成一行 stay（對角線），不讓它消失。
  */
 export function districtRanks(file: DistrictFlowsFile, dayType: DayType, range: DistrictRange, hour: number, id: string): DistrictRanks {
@@ -468,7 +468,7 @@ export function bandCuts(legend: readonly [number, number, number]): [number, nu
   return [(legend[0] + legend[1]) / 2, (legend[1] + legend[2]) / 2];
 }
 
-/** 光帶等級：1／2／3；null（少於 10 人）與 0 不畫，回傳 0（AD-3、AD-19）。 */
+/** 光帶等級：1／2／3；null（少於 10 人或不公開）與 0 不畫，回傳 0（AD-3、AD-19）。 */
 export function bandTier(value: number | null, legend: readonly [number, number, number]): 0 | 1 | 2 | 3 {
   if (value === null || value <= 0) return 0;
   const [a, b] = bandCuts(legend);

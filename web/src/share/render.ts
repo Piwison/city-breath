@@ -8,7 +8,7 @@
 import tokensCss from "../styles/tokens.css?raw";
 import { canvasColor, cssTokenReader, tokenRgba, type Rgba, type TokenReader } from "../styles/tokens";
 import { phaseAt, tokenAt } from "../scene/daylight";
-import { formatCount } from "../data/commute";
+import { formatNumber, HIDDEN, SUPPRESS_BELOW } from "../data/format";
 import { DAY_LABEL, cardFileName, type CommuteCard, type ShareCard } from "./card";
 
 /** IG／Threads 限動的 9:16。 */
@@ -230,8 +230,6 @@ export interface Box {
 
 // ── 內容區：每種卡一個函式，在 box 內畫完，不碰外框 ──
 
-const count = (n: number) => n.toLocaleString("zh-TW");
-
 function drawCommute(ctx: Ctx, box: Box, card: CommuteCard, theme: Theme) {
   const { size } = theme;
   const dot = Math.round(8 * SCALE);
@@ -246,20 +244,24 @@ function drawCommute(ctx: Ctx, box: Box, card: CommuteCard, theme: Theme) {
     return { o, d, origin: lines(o.lines, { size: o.size, weight: 700, color: theme.ink }, 1.2), dest: lines(d.lines, { size: d.size, weight: 700, color: theme.ink }, 1.2) };
   };
 
-  // 大數字用字色：通勤色在夜晚面板上只有約 3:1，留給路線與站珠
-  const big = card.companions === null
-    ? line([{ text: formatCount(null), size: size.xl, weight: 700, color: theme.ink }], 1.2)
-    : line([
-        { text: count(card.companions), size: Math.round(size.xl * 1.5), weight: 700, color: theme.ink },
+  // 大數字用字色：通勤色在夜晚面板上只有約 3:1，留給路線與站珠。人數一律經 data/format.ts（6.5 審查 L1）：
+  // 沒有數字（含 0–9 的數字，雖然資料不會給）一律寫「少於 10 人或不公開」（Piwi 2026-12-05），不寫數字、不給名次；
+  // 這句比數字長，xl 放不下一行就縮字，最小 lg
+  const shown = card.companions !== null && card.companions >= SUPPRESS_BELOW ? card.companions : null;
+  const hidden = fitText(ctx, theme, HIDDEN, { max: size.xl, min: size.lg, weight: 700, maxWidth: box.w, maxLines: 2 });
+  const big = shown === null
+    ? lines(hidden.lines, { size: hidden.size, weight: 700, color: theme.ink }, 1.2)
+    : [line([
+        { text: formatNumber(shown), size: Math.round(size.xl * 1.5), weight: 700, color: theme.ink },
         { text: " 人", size: size.lg, weight: 700, color: theme.ink },
-      ], 1.1);
+      ], 1.1)];
   const number = [
     ...lines([`${DAY_LABEL[card.dayType]}平均每天`], { size: size.md, weight: 400, color: theme.muted }),
-    big,
+    ...big,
     ...lines(["和你同一個小時、同起訖"], { size: size.md, weight: 400, color: theme.ink }),
   ];
-  const rankText = card.companions === null
-    ? "人數太少，依資料規則不顯示確切數字。"
+  const rankText = shown === null
+    ? "人數可能少於 10，也可能公開了就能推算出別的小數字，依資料規則不顯示。"
     : card.rank === null
       ? ""
       : `是${card.origin} ${card.hour}${NBSP}點出發的第${NBSP}${card.rank}${NBSP}熱門目的地（共${NBSP}${card.rankedOf}${NBSP}站）。`;
