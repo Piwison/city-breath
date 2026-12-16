@@ -92,6 +92,8 @@ context: ['{project-root}/DESIGN.md', '{project-root}/.claude/skills/diorama-gam
 
 ## Verification
 
+結果（2026-12-16，commit 9397c61 之後的建置）：`npm test` 56 個檔、656 個測試通過；`npm run build` 通過（首頁資料 288,353 bytes）；`npm run e2e` 23 個全過（新增 `e2e/crown.spec.ts` 4 個）；`tickets.py status` 只有已知的 order_conflict（epic-city-breath-home 等 epic-explore-shortcuts）。沒動管線，沒跑 pytest。審查：這次執行環境開不了子代理，review lens 沒有獨立跑，只做了自己對 diff 的檢查（修了皇冠消失時直接不見、鍵盤關卡後焦點沒回到名牌兩件）。
+
 **Commands:**
 - `cd web && npm test && npm run build && npm run e2e` -- expected: 全過
 - `uv run _bmad/method/scripts/tickets.py --project-root . status _bmad-output/initiative-city-breath` -- expected: 只有已知的 order_conflict
