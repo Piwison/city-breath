@@ -3,7 +3,7 @@ title: '這個時段最忙皇冠'
 type: 'feature'
 ticket: '2'
 created: '2026-12-16'
-status: 'built'
+status: done
 baseline_revision: 'ae267432a3562d9a6b7793846bcf0be9719f7648'
 route: 'full'
 route_source: 'auto'
