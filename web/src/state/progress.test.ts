@@ -1,7 +1,7 @@
 // 4.1 最近用過的站（AD-22）：只存站 ID 字串、最多 5 個、新的在前不重複；保留其他欄位；壞資料與封鎖時退回記憶體；
 // 不進網址與分享卡。測試環境沒有 localStorage：每個測試裝一個假的。
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PROGRESS_KEY, RECENT_MAX, recentStations, rememberStation, resetProgressForTest } from "./progress";
+import { addBadges, BADGE_MONTHS, foundBadges, PROGRESS_KEY, RECENT_MAX, recentStations, rememberStation, resetBadges, resetProgressForTest, STORED_ITEMS } from "./progress";
 import { shareLink, shareUrl, urlStateOf } from "./url";
 import { closeCard, getView } from "./view";
 
@@ -131,5 +131,80 @@ describe("最近用過的站（4.1，AD-22）", () => {
       expect(s).not.toContain("s0e91ddb9");
       expect(s).not.toContain("sd821b2ec");
     }
+  });
+});
+
+describe("城市徽章的進度（8.3，AD-22）", () => {
+  it("找到的徽章記在那個月份，重複的不再加；回傳這次新找到的", () => {
+    expect(addBadges("2026-09", ["heart"])).toEqual(["heart"]);
+    expect(addBadges("2026-09", ["heart", "owl", "owl"])).toEqual(["owl"]);
+    expect(addBadges("2026-09", ["heart"])).toEqual([]);
+    expect(foundBadges("2026-09")).toEqual(["heart", "owl"]);
+    expect(foundBadges("2026-08")).toEqual([]);
+    expect(saved().badges).toEqual({ "2026-09": ["heart", "owl"] });
+  });
+
+  it("重新整理（重讀儲存）後還在，其他欄位原樣保留", () => {
+    store.setItem(PROGRESS_KEY, JSON.stringify({ recentStations: ["s1"], seenTips: ["x"], future: { a: 1 } }));
+    addBadges("2026-09", ["spike"]);
+    resetProgressForTest();
+    expect(foundBadges("2026-09")).toEqual(["spike"]);
+    expect(saved()).toEqual({ recentStations: ["s1"], seenTips: ["x"], future: { a: 1 }, badges: { "2026-09": ["spike"] } });
+    // 最近用過的站照樣寫得進去，徽章進度不被洗掉
+    rememberStation("s2");
+    expect(saved().badges).toEqual({ "2026-09": ["spike"] });
+  });
+
+  it("重新收集只清這個月份", () => {
+    addBadges("2026-08", ["heart"]);
+    addBadges("2026-09", ["owl"]);
+    resetBadges("2026-09");
+    expect(foundBadges("2026-09")).toEqual([]);
+    expect(foundBadges("2026-08")).toEqual(["heart"]);
+  });
+
+  it("壞掉的欄位當空的；看不懂的月份與 ID 略過", () => {
+    store.setItem(PROGRESS_KEY, JSON.stringify({ badges: "oops", recentStations: ["s1"] }));
+    expect(foundBadges("2026-09")).toEqual([]);
+    store.setItem(PROGRESS_KEY, JSON.stringify({ badges: { "2026-09": ["heart", 3, "有 空白", "heart"], nope: ["owl"] } }));
+    resetProgressForTest();
+    expect(foundBadges("2026-09")).toEqual(["heart"]);
+    addBadges("2026-09", ["owl"]);
+    expect(saved().badges).toEqual({ "2026-09": ["heart", "owl"] });
+  });
+
+  it("封鎖 localStorage（存取丟錯）時照常解鎖，只是不保存", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("SecurityError");
+      },
+    });
+    resetProgressForTest();
+    expect(addBadges("2026-09", ["heart"])).toEqual(["heart"]);
+    expect(foundBadges("2026-09")).toEqual(["heart"]);
+    resetProgressForTest();
+    expect(foundBadges("2026-09")).toEqual([]);
+  });
+
+  it("最多留 24 個月份，最舊的先丟", () => {
+    for (let k = 0; k < BADGE_MONTHS + 2; k++) addBadges(`2024-${String((k % 12) + 1).padStart(2, "0")}`.replace("2024", String(2024 + Math.floor(k / 12))), ["heart"]);
+    const months = Object.keys(saved().badges as object).sort();
+    expect(months).toHaveLength(BADGE_MONTHS);
+    expect(months[0]).toBe("2024-03");
+  });
+
+  it("關於頁「只存在這個瀏覽器」列出徽章進度", () => {
+    expect(STORED_ITEMS.map((x) => x.field)).toContain("badges");
+    expect(STORED_ITEMS.find((x) => x.field === "badges")!.label).toBe("城市徽章的進度");
+  });
+
+  it("不進網址與分享連結", () => {
+    addBadges("2026-09", ["heart", "owl"]);
+    closeCard();
+    const link = shareLink(getView(), "https://example.test/");
+    expect(link).not.toMatch(/heart|owl|badge/);
   });
 });

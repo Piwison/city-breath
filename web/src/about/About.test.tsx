@@ -111,10 +111,10 @@ describe("關於頁（3.17）", () => {
     expect(t).toContain("中山站在大同區");
   });
 
-  it("只存在這個瀏覽器：列出目前會存的東西（最近用過的站）", () => {
+  it("只存在這個瀏覽器：列出目前會存的東西（最近用過的站、城市徽章的進度）", () => {
     expect(t).toContain("只存在這個瀏覽器");
     for (const s of STORED_ITEMS) expect(t).toContain(s.label);
-    expect(STORED_ITEMS.map((s) => s.field)).toEqual(["recentStations"]);
+    expect(STORED_ITEMS.map((s) => s.field)).toEqual(["recentStations", "badges"]);
   });
 
   it("meta.json 還沒到：網站說明照出，來源清單寫載入中", () => {
