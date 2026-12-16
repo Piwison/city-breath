@@ -371,7 +371,8 @@
 .period-toast,
 .sleep-hint {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 12px + var(--tap) + 8px + 34px + 8px);
+  /* 第一排（說明）、第二排（這個時段最忙，8.2：名牌高 --tap）之下 */
+  top: calc(env(safe-area-inset-top, 0px) + 12px + var(--tap) + 8px + var(--tap) + 8px);
   left: 50%;
   padding: 8px 14px;
   border-radius: var(--radius-pill);
@@ -632,8 +633,74 @@
 .ride-end-share { border: 0; background: var(--hud-accent); color: var(--hud-on); }
 .ride-end-home { border: 1px solid var(--hud-line); background: var(--hud-chip); color: var(--hud-ink); }
 
+/* ── 8.2 這個時段最忙：上方第二排的名牌、場景裡皇冠的定位點（落地漣漪） ─────────────── */
+/* 名牌：第一排（打開的連結有問題時的說明）之下、置中；高 --tap；只在首頁出（Crown.tsx plateShown） */
+.crown-plate {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px + var(--tap) + 8px);
+  left: 50%;
+  translate: -50% 0;
+  max-width: calc(100vw - 24px);
+  min-height: var(--tap);
+  padding: 0 12px 0 10px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--dur-press) var(--ease-out), opacity var(--dur-enter) var(--ease-out);
+}
+@starting-style {
+  .crown-plate { opacity: 0; }
+}
+.crown-plate:active { transform: scale(0.97); }
+.crown-icon { width: 18px; height: 15px; flex: none; }
+.crown-plate-k { font-size: var(--text-2xs); font-weight: 700; color: var(--gem-ink); }
+:root[data-phase="night"] .crown-plate-k { color: var(--gem); }
+.crown-plate-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+  /* 第一名換站時名字淡入上移（--dur-enter，減少動態歸零＝直接換） */
+  animation: crown-name-in var(--dur-enter) var(--ease-out);
+}
+.crown-plate-name i { width: 8px; height: 8px; border-radius: var(--radius-pill); flex: none; }
+.crown-plate-v { font-size: var(--text-xs); color: var(--hud-muted); }
+.crown-plate-go { color: var(--hud-muted); }
+@keyframes crown-name-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+/* 定位點：皇冠中心（Crown.tsx 每格寫 transform）；看不到、不擋點擊，裡面只有落地時的一圈漣漪 */
+.crown-spot { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.crown-ripple {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--gem);
+  border-radius: var(--radius-pill);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+}
+/* 「這個時段最忙」卡：前 3 名每列高 --tap（主要點擊目標） */
+.crown-rank button { min-height: var(--tap); }
+.crown-rank .n { display: flex; align-items: center; gap: 6px; }
+.crown-rank .k { font-size: var(--text-2xs); color: var(--hud-muted); min-width: 1ch; }
+.crown-rank .crown-line { width: 8px; height: 8px; border-radius: var(--radius-pill); flex: none; }
+.crown-rank .go { margin-left: 4px; font-size: var(--text-2xs); color: var(--hud-accent); font-weight: 700; }
+.card[data-kind="crown"] .card-kicker { display: inline-flex; align-items: center; gap: 4px; }
+.card[data-kind="crown"] .card-kicker .crown-icon { width: 14px; height: 12px; }
+
 /* 減少動態：按壓不縮放（時長 token 已歸零，翻面、膠囊、小卡都是直接出現） */
 @media (prefers-reduced-motion: reduce) {
+  .crown-plate:active,
   .deck-paths button:active:not(:disabled),
   .home-recenter:active,
   .ride-end-btns button:active,

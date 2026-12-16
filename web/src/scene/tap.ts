@@ -3,6 +3,8 @@
 // 站（22px 內）→ 區 → 空白處關卡。
 // 3.25（原型 C「拉一條線」）：瞄準時目標環（挪開的也算那一站）最優先、再來是站：點到就發射（環狀線站不發射、說明原因），
 // 其他地方（地塊、標籤、天空、起站本身）＝不找了、回到車站卡（不選區）。通勤卡開著時點別站＝直接改射那一站。
+// 8.2：場景裡的皇冠（22px 內）在流向標籤之後、站之前：打開「這個時段最忙」卡。皇冠浮在第一名的站珠上方，
+// 手指同時在皇冠與站珠的半徑裡時看哪個比較近（crownWins）。瞄準、通勤卡、搭乘中不畫皇冠，也點不到。
 
 /** 移動超過幾像素就不算點（整段按住期間的最大位移，不只比按下與放開兩點）。 */
 export const TAP_SLOP = 6;
@@ -22,6 +24,23 @@ export function nearestSpot(spots: readonly { id: string; x: number; y: number }
     }
   }
   return best;
+}
+
+/**
+ * 這一下點的是皇冠（8.2）：皇冠中心在 22px 內，而且比最近的可點站珠還近（沒有站在半徑內就是皇冠）。
+ * 皇冠浮在站珠上方約 20px 以上，所以點站珠本身照樣是選站，點皇冠是開「這個時段最忙」。
+ */
+export function crownWins(
+  crown: { x: number; y: number } | null,
+  spots: readonly { id: string; x: number; y: number }[],
+  x: number,
+  y: number,
+  r: number = STATION_HIT_PX,
+): boolean {
+  if (!crown) return false;
+  const dc = Math.hypot(crown.x - x, crown.y - y);
+  if (dc > r) return false;
+  return spots.every((s) => Math.hypot(s.x - x, s.y - y) > dc || Math.hypot(s.x - x, s.y - y) > r);
 }
 
 /** 這一下是不是主按鍵：滑鼠左鍵（不按 Ctrl／⌘，那是旋轉）、觸控或觸控筆的第一根手指。 */
@@ -65,6 +84,8 @@ export interface TapInput {
   ring?: string | null;
   /** 這一站能不能當迄站（環狀線沒有出站紀錄，不能） */
   canBeDest?: (id: string) => boolean;
+  /** 點在場景裡的皇冠上（crownWins；8.2） */
+  crown?: boolean;
 }
 
 export type TapResult =
@@ -83,7 +104,9 @@ export type TapResult =
   /** 瞄準時點到不能當迄站的站（環狀線）：不發射、說明 */
   | { kind: "refuse"; id: string }
   /** 瞄準時點了站以外的地方：不找了 */
-  | { kind: "cancelAim" };
+  | { kind: "cancelAim" }
+  /** 點了場景裡的皇冠（8.2）：打開「這個時段最忙」卡 */
+  | { kind: "crown" };
 
 export function tapResult(t: TapInput): TapResult {
   if (t.riding || !t.primary || !t.onCanvas || t.maxMove > TAP_SLOP) return { kind: "none" };
@@ -97,6 +120,8 @@ export function tapResult(t: TapInput): TapResult {
   }
   // 流向標籤是不透明的膠囊，看不到底下的站：點在上面不選站也不選區（之後的「點緞帶聚焦」接在這裡）
   if (t.onLabel) return { kind: "none" };
+  // 皇冠（8.2）：瞄準、通勤卡時不畫（呼叫端不會給 true），這裡再擋一次，不和 3.25 的發射搶
+  if (t.crown && !t.route) return { kind: "crown" };
   // 通勤卡開著：點起訖以外的站＝直接改射那一站（環狀線站不能當迄站：不做事）
   if (t.route && t.station) {
     if (t.station === t.route.o || t.station === t.route.d) return { kind: "none" };
