@@ -66,7 +66,7 @@ export function FlowLegend({ source, stations, link }: { source?: FlowSource; st
   if (now.flows.length === 0)
     return (
       <div className="legend">
-        {mode === "city" ? "這一小時，各區之間的流向都少於 10 人" : mode === "district" ? "這一小時，這區往來各區都少於 10 人" : "這一小時，從這站出發的每個方向都少於 10 人，或還在載入"}
+        {mode === "city" ? "這一小時，各區之間的流向都少於 10 人或不公開" : mode === "district" ? "這一小時，這區往來各區都少於 10 人或不公開" : "這一小時，從這站出發的每個方向都少於 10 人或不公開，或還在載入"}
         {PILLAR_ROW}
       </div>
     );

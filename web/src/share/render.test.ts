@@ -95,16 +95,36 @@ describe("通勤卡", () => {
     expect(all()).toContain("平日 8 點出發");
   });
 
-  it("少於 10 人：圖上寫「少於 10 人」，不出現人數與名次", () => {
+  it("沒有數字：大字寫「少於 10 人或不公開」、說明一句講兩種情況，不出現人數與名次（Piwi 2026-12-05）", () => {
     const c = card(3);
     expect(c.companions).toBeNull();
     expect(c.rank).toBeNull();
+    expect("withheld" in c).toBe(false);
     const { all, texts } = draw(c);
-    expect(all()).toContain("少於 10 人");
+    // 大字放得下一行（比數字長，必要時縮到 lg），不超出內容區
+    const big = texts.find((t) => t.text === "少於 10 人或不公開")!;
+    expect(big).toBeDefined();
+    expect(big.x + big.width).toBeLessThanOrEqual(CONTENT_BOX.x + CONTENT_BOX.w);
+    expect(all().replace(/\n/g, "")).toContain("人數可能少於 10，也可能公開了就能推算出別的小數字");
     expect(all()).not.toMatch(/熱門目的地/);
+    // 不分種類：不單獨寫「少於 10 人」或「不公開」
+    expect(all().replace(/\n/g, "")).not.toMatch(/少於 10 人(?!或不公開)/);
     // 卡上出現的數字只有門檻 10、時段 8 與頁尾的月份、天數、資料集與網址
     const numbers = texts.flatMap((t) => t.text.match(/\d[\d,]*/g) ?? []);
     expect(new Set(numbers)).toEqual(new Set(["10", "8", "2026", "9", "20", "1", "128506"]));
+  });
+
+  it("大數字經 format.ts（6.5 審查 L1）：companions 7 不印數字、不給名次；1234 加千分位", () => {
+    const seven = commuteCard({
+      meta, origin: { display: "板橋" }, dest: { display: "台北車站" }, dayType: "weekday", hour: 8, url: URL_,
+      result: { ...computeCommute(shard, 0, 1, "weekday", 8)!, companions: 7, rank: 3 },
+    });
+    expect(seven.rank).toBeNull();
+    const { all, texts } = draw(seven);
+    expect(all()).toContain("少於 10 人或不公開");
+    expect(texts.some((t) => /(?<![\d,])7(?![\d,])/.test(t.text))).toBe(false);
+    const big = draw({ ...card(1), companions: 1234 });
+    expect(big.all()).toContain("1,234");
   });
 
   it("頁尾有資料月份、來源與網址，而且在安全區內", () => {

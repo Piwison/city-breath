@@ -3,7 +3,7 @@ title: '上線品質'
 type: 'feature'
 ticket: '5'
 created: '2026-12-02'
-status: built
+status: done
 baseline_revision: 'f492c16c5192ecad8f6f947e2cb18a61e7239b60'
 route: 'full'
 route_source: 'auto'

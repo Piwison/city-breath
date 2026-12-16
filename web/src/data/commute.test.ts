@@ -26,11 +26,12 @@ describe("computeCommute", () => {
     expect(r.top.map((t) => t.station)).toEqual([3, 1]);
   });
 
-  it("少於 10 人只顯示「少於 10 人」且不給名次", () => {
+  it("沒有數字（null）一律寫「少於 10 人或不公開」且不給名次（Piwi 2026-12-05：不分種類）", () => {
     const r = computeCommute(shard, 0, 2, "weekday", 8)!;
     expect(r.companions).toBeNull();
-    expect(r.companionsLabel).toBe("少於 10 人");
+    expect(r.companionsLabel).toBe("少於 10 人或不公開");
     expect(r.rank).toBeNull();
+    expect("withheld" in r).toBe(false);
   });
 
   it("停止營運時段回傳 null", () => {

@@ -5,13 +5,13 @@ import type { DayType, OdShard } from "./types";
 export { formatCount, SUPPRESS_BELOW } from "./format";
 
 export interface CommuteResult {
-  /** 平均同路人數；null 表示少於 10 人 */
+  /** 平均同路人數；null 表示少於 10 人或不公開（資料不分是哪一種，AD-3） */
   companions: number | null;
-  /** 顯示用文字，少於 10 人一律「少於 10 人」 */
+  /** 顯示用文字：null 一律寫「少於 10 人或不公開」 */
   companionsLabel: string;
   /** 這個時段從起站出發的總人次 */
   departures: number | null;
-  /** 你的迄站在起站該時段所有目的地中的名次（1 起算）；少於 10 人時為 null */
+  /** 你的迄站在起站該時段所有目的地中的名次（1 起算）；沒有公開人數時為 null */
   rank: number | null;
   /** 該時段有數字可顯示的目的地數 */
   rankedOf: number;
@@ -51,7 +51,7 @@ export interface NearbyHour {
   offset: -1 | 0 | 1;
   /** 這小時從起站有列車（od 分片該小時不是整列 null，AD-5） */
   operating: boolean;
-  /** 平均同路人數；null＝少於 10 人或停止營運（看 operating） */
+  /** 平均同路人數；null＝少於 10 人或不公開，或停止營運（看 operating） */
   companions: number | null;
 }
 

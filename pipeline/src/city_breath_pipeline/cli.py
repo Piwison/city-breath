@@ -249,7 +249,7 @@ def cmd_build(args) -> None:
     ]
     sources += snapshot.sources
     try:
-        result = export_month(agg, stations, Path(args.out), districts, sources)
+        result = export_month(agg, stations, Path(args.out), districts, sources, venue_stations)
     except types_.StationTypeError as e:
         raise SystemExit(str(e)) from e
     m = result["meta"]
@@ -258,7 +258,7 @@ def cmd_build(args) -> None:
     print(f"車站類型：固定 {m['clustering']['k']} 型（config/station_type_centroids.json），"
           f"當月輪廓係數 {m['clustering']['silhouette']}")
     for kind, label in (("od", "站起訖格"), ("allday", "全日前 10 格"), ("district", "行政區起訖格"),
-                        ("inbound", "來源行政區格")):
+                        ("inbound", "來源行政區格"), ("venue", "逐日場館來源區格")):
         sup = result["suppression"][kind]
         print(f"{label} {sup['cells']:,}：少於 10 人隱藏 {sup['primary']:,} 格，次要隱藏 {sup['secondary']:,} 格")
     for ty in result["clusters"].types:
@@ -269,11 +269,9 @@ def cmd_build(args) -> None:
     print(f"inbound 分片 {len(inbound)} 個共 {sum(inbound.values()) / 1e3:.0f} KB（最大 {max(inbound.values()) / 1e3:.1f} KB）")
     print(f"行政區 {len(districts.districts)} 個，{len(districts.station_codes)} 站都有行政區（人工修正 {overrides} 站），"
           f"簡化容差 {districts.tolerance}，districts.json {result['sizes']['districts.json'] / 1e3:.0f} KB")
-    daily = export_daily(agg, stations, districts, venue_stations, Path(args.out))
-    dsup = daily["suppression"]
+    daily = export_daily(agg, stations, districts, venue_stations, Path(args.out), result)
     print(f"逐日檔 {len(daily['sizes'])} 個共 {sum(daily['sizes'].values()) / 1e3:.0f} KB（最大 "
-          f"{max(daily['sizes'].values()) / 1e3:.0f} KB）；場館站 {len(venue_stations)} 站，來源行政區格 "
-          f"{dsup['cells']:,}：少於 10 人隱藏 {dsup['primary']:,} 格，次要隱藏 {dsup['secondary']:,} 格")
+          f"{max(daily['sizes'].values()) / 1e3:.0f} KB）；場館站 {len(venue_stations)} 站的來源區格與月檔一起隱藏（見上）")
     result["sizes"].update(daily["sizes"])
     events = export_events(agg, stations, Path(args.out), snapshot.schedules + manual, venue_stations)
     _report_anomalies(events["detection"], stations)
