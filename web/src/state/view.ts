@@ -68,6 +68,11 @@ export interface ViewState {
   searching: boolean;
   /** 首頁底座翻成「⋯更多」清單（3.24；6.5 起搬進來）。開卡、上車、碰到場景就翻回。不進網址、不保存。 */
   menu: boolean;
+  /**
+   * 「這個時段最忙」卡（8.2）開著：點上方名牌或場景裡的皇冠打開，列這個時段進出前 3 名。點一列換成那站的車站卡時仍是 true
+   * （車站卡的「‹ 這個時段最忙」回來）；在地圖上選區、選別站、關卡、上車、打開連結就收。不進網址、不保存。
+   */
+  crown: boolean;
 }
 
 export type AboutSection = "top" | "sources";
@@ -131,6 +136,7 @@ let state: ViewState = {
   about: null,
   searching: false,
   menu: false,
+  crown: false,
 };
 const listeners = new Set<() => void>();
 /** 已送過 commute_result_shown 的起訖組（「起站>迄站」）；換起訖、收起通勤時重設。 */
@@ -240,8 +246,8 @@ export function setAway(away: boolean) {
 export function selectDistrict(district: string | null) {
   if (district === state.district && state.station === null && state.focus === null) return;
   const opened = district !== null && district !== state.district;
-  // 在地圖上點了別的區：通勤卡（蓋在最上面）收起，露出那張行政區卡
-  set(opened ? { district, station: null, focus: null, ...noCommute() } : { district, station: null, focus: null });
+  // 在地圖上點了別的區：通勤卡（蓋在最上面）收起，露出那張行政區卡；「這個時段最忙」卡也收（8.2）
+  set(opened ? { district, station: null, focus: null, crown: false, ...noCommute() } : { district, station: null, focus: null, crown: false });
   // 計數（AD-20）：打開一張行政區卡；不帶是哪一區
   if (opened) track("district_opened");
 }
@@ -256,14 +262,16 @@ export function selectStation(station: string | null, district?: string) {
   if (station === state.station && state.focus === null && !move) return;
   const opened = station !== null && station !== state.station;
   const where = move ? { district } : {};
-  set(opened ? { station, focus: null, ...where, ...noCommute() } : { station, focus: null, ...where });
+  // 在地圖或搜尋選了一站＝不是從「這個時段最忙」點的：收起那張卡（8.2）；返回（null）時留著，回到皇冠清單
+  const crown = station === null ? {} : { crown: false };
+  set(opened ? { station, focus: null, ...where, ...crown, ...noCommute() } : { station, focus: null, ...where, ...crown });
   // 計數（AD-20）：打開一張車站卡；不帶是哪一站
   if (opened) track("station_opened");
 }
 
 /** 打開分享連結時還原選取（3.15）：行政區與站一起寫（從行政區卡進的車站卡，回上一層到那一區）。 */
 export function restoreSelection(district: string | null, station: string | null) {
-  set({ district, station, focus: null });
+  set({ district, station, focus: null, crown: false });
   // 從分享連結打開的卡也算打開（AD-20）：連結還原出車站卡就是車站卡，否則有區就是行政區卡
   if (station !== null) track("station_opened");
   else if (district !== null) track("district_opened");
@@ -280,8 +288,24 @@ export function setFocus(focus: string | null) {
 
 /** 關掉小卡：回到全城、不選站不聚焦、收起通勤；播放維持暫停（走查 F1）。 */
 export function closeCard() {
-  if (state.district !== null || state.station !== null || state.focus !== null || state.sheet !== "peek" || state.commute !== null)
-    set({ district: null, station: null, focus: null, sheet: "peek", ...noCommute() });
+  if (state.district !== null || state.station !== null || state.focus !== null || state.sheet !== "peek" || state.commute !== null || state.crown)
+    set({ district: null, station: null, focus: null, sheet: "peek", crown: false, ...noCommute() });
+}
+
+// ── 這個時段最忙（8.2）：上方名牌或場景裡的皇冠 → 前 3 名的卡 → 點一列換成那站的車站卡（同一個位置，3.25 一張卡） ──
+
+/** 打開「這個時段最忙」卡：取代開著的卡（行政區、車站、通勤都收），摘要高度；打開就暫停（共用卡框）。 */
+export function openCrown() {
+  if (state.crown && state.station === null && state.district === null && state.commute === null) return;
+  set({ crown: true, district: null, station: null, focus: null, sheet: "peek", ...noCommute() });
+}
+
+/** 在「這個時段最忙」卡點一列：換成那站的車站卡，卡上「‹ 這個時段最忙」回到清單（selectStation(null)）。 */
+export function pickCrownStation(id: string) {
+  if (!state.crown || state.station === id) return;
+  set({ station: id, focus: null, ...noCommute() });
+  // 使用者點了一站（AD-20），同在地圖上選站
+  track("station_opened");
 }
 
 /** 小卡切到摘要或完整（把手、上下滑、鍵盤；3.22）。 */
@@ -411,7 +435,8 @@ export function commuteResultShown(o: string, d: string) {
  */
 export function writeRide(patch: Partial<Pick<ViewState, "ride" | "station" | "district" | "focus" | "commute" | "sheet" | "playing">>) {
   if (patch.commute === null) shownCommute = null;
-  set(patch);
+  // 上車（或還原搭乘的連結）：「這個時段最忙」卡收起（8.2；搭乘中不畫皇冠）
+  set(patch.ride ? { ...patch, crown: false } : patch);
 }
 
 /** 任何小卡打開就暫停播放（共用卡框掛上時呼叫；走查 2026-11-11 F1）。關卡不恢復播放。 */

@@ -2,6 +2,7 @@
 // 3.12 車站卡的個性（全日人次、假日倍數、早上進出比、晚上與清晨占比，全線排名與「前 20 的特質」）在這裡；
 // 8.2 這個時段最忙皇冠、3.9 徽章也加在這裡，大日子時改餵那天的 daily 資料、用同一個函式。
 // 都是純函式，不寫死站名或數字：換月份就從那個月的 stations.json 重算。
+import { SUPPRESS_BELOW } from "./format";
 import type { DayType, Station } from "./types";
 
 /** 一站在某日型某小時（或整天）的進出人數。 */
@@ -50,6 +51,34 @@ export function busiestStations(
     .filter((i) => stations[i])
     .map((index) => ({ index, volume: stationVolume(stations[index], dayType, hour) }))
     .sort((a, b) => (b.volume.value ?? -1) - (a.volume.value ?? -1) || a.index - b.index);
+}
+
+// ── 這個時段最忙（8.2，決定 2：不用會被當成即時的字）：皇冠跟著第一名跑，名牌點了列前 3 名 ──
+
+/** 皇冠的清單列幾名（票面：點名牌先列前 3 名）。 */
+export const CROWN_TOP = 3;
+
+/**
+ * 這個時段進出最多的站（皇冠＝第一名）：依日型與整點，值＝車站卡同一小時的進站＋出站（stationVolume，不內插）。
+ * 只排「進出比得起來」而且看得到數字的站：
+ * - 環狀線站（exitsRecorded=false）只有進站，和別站的進＋出不能比，不排（同車站卡的個性與全線名次）；
+ * - 停止營運（null）與少於 10 人（畫面不寫數字，format.ts）不排、不給皇冠；
+ * 同人數照 stations.json 索引（同 busiestStations）。整點沒有任何站可排（停止營運）回傳空陣列＝沒有皇冠。
+ */
+export function crownRanking(
+  stations: readonly Station[],
+  dayType: DayType,
+  hour: number,
+  n: number = CROWN_TOP,
+): { index: number; volume: StationVolume }[] {
+  const out: { index: number; volume: StationVolume }[] = [];
+  stations.forEach((s, index) => {
+    if (!s.exitsRecorded) return;
+    const volume = stationVolume(s, dayType, hour);
+    if (volume.value === null || volume.value < SUPPRESS_BELOW) return;
+    out.push({ index, volume });
+  });
+  return out.sort((a, b) => b.volume.value! - a.volume.value! || a.index - b.index).slice(0, n);
 }
 
 /** 一站整天 24 格的進出（車站卡的整天長條）：每格同 stationVolume；停止營運為 null。 */

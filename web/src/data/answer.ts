@@ -85,3 +85,20 @@ export function commuteAnswer({ origin, dest, dayType, hour, operating, companio
     return `${when}，和你一樣從${origin}到${dest}的人數${HIDDEN}`;
   return `${when}，約 ${formatCount(companions)}和你一樣從${origin}到${dest}`;
 }
+
+export interface CrownAnswerInput {
+  dayType: DayType;
+  hour: number;
+  /** 這小時有營運 */
+  operating: boolean;
+  /** 第一名（traits.ts crownRanking）；null＝沒有可排的站（每一站都少於 10 人） */
+  first: { name: string; value: number } | null;
+}
+
+/** 這個時段最忙（8.2，決定 2）：「平日 8 點，進出最多的是台北車站：26,567 人」。不用會被當成即時的字（體驗原則 3）。 */
+export function crownAnswer({ dayType, hour, operating, first }: CrownAnswerInput): string {
+  const when = whenLabel(dayType, hour);
+  if (!operating) return `${when}捷運停止營運，沒有最忙的站`;
+  if (!first || first.value < SUPPRESS_BELOW) return `${when}，每一站的進出都少於 ${SUPPRESS_BELOW} 人，不排名`;
+  return `${when}，進出最多的是${first.name}：${formatCount(first.value)}`;
+}
