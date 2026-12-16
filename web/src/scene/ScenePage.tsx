@@ -50,6 +50,7 @@ import { FindStation } from "../find/FindStation";
 import { startSearch } from "../find/StationSearch";
 import { Blocks } from "./Blocks";
 import { CameraRig, type CameraLink } from "./CameraRig";
+import { CommuteFx, CommuteLayer } from "./Commute";
 import type { CommuteLink } from "./commuteFx";
 import { Clouds } from "./Clouds";
 import { Daylight, type FrameLight } from "./Daylight";
@@ -149,6 +150,8 @@ function World({
         scale={overlays.legend}
         reduced={reduced}
       />
+      {/* 拉一條通勤線（3.25）：目標環、通勤弧線、光點；站珠位置在 Stations 之後讀（同一格） */}
+      <CommuteFx view={view} index={stations} stations={overlays.stations} link={overlays.commute} board={overlays.board} scale={overlays.legend} reduced={reduced} />
       <Clouds box={box} reduced={reduced} />
       <DistrictLabelProjector view={view} els={overlays.labels} visible={showLabels} board={overlays.board} />
       <CameraRig reduced={reduced} box={box} link={overlays.camera} />
@@ -389,7 +392,7 @@ export default function ScenePage() {
       legend: { bars: [], px: 4, k: 1 },
       camera: {},
       press: {},
-      stations: { els: new Map(), spots: [] },
+      stations: { els: new Map(), spots: [], beads: new Map(), beadVersion: 0 },
       commute: { rings: [], svg: null, label: null },
     }),
     [labels, flowLabels],
@@ -608,6 +611,7 @@ export default function ScenePage() {
       {data && <DistrictLabelLayer view={data.view} els={labels} visible={showLabels && !riding} />}
       {data && <StationLabelLayer index={data.stations} link={overlays.stations} />}
       {data && <FlowLabelLayer els={flowLabels} />}
+      {data && <CommuteLayer index={data.stations} link={overlays.commute} />}
       {/* 搭乘中不出時段名與停駛提示（行進中不給說明，8.6） */}
       {data && !riding && <PeriodToast source={data.flows} />}
       {data && !riding && <SleepHint />}

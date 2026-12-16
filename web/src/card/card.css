@@ -428,6 +428,9 @@
 .share-face-foot { flex: none; display: grid; gap: 4px; padding-bottom: 10px; }
 
 /* ── 3.25 瞄準列（原型 C）：一句說明＋這一小時最常去的五站與「其他站」；橫向捲動 ── */
+/* 欄寬 minmax(0, 1fr)：橫向捲的那一排不把說明撐成一行 */
+.card[data-kind="aim"] .card-body { grid-template-columns: minmax(0, 1fr); }
+.aim-body { display: grid; gap: 8px; min-width: 0; }
 .aim-msg { margin: 0; font-size: var(--text-xs); line-height: 1.45; color: var(--hud-muted); }
 .aim-msg[data-warn] { color: var(--hud-ink); font-weight: 700; }
 .aim-chips {

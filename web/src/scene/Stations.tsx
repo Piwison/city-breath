@@ -66,6 +66,12 @@ const DETAIL: Record<Tier, { plaza: number; column: number; bead: [number, numbe
 export interface StationLink {
   els: Map<string, HTMLDivElement>;
   spots: { id: string; x: number; y: number }[];
+  /**
+   * 每顆站珠中心的場景位置（含柱高、區的抬起與按壓；3.25 通勤弧線的端點、目標環與端點標記從這裡投影）。
+   * 只在柱高、抬起、選取這些變了時改寫，beadVersion 跟著加一（讀的人比對自己記的值）。
+   */
+  beads?: Map<string, Vector3>;
+  beadVersion?: number;
 }
 
 /** 全部的站（Canvas 內外各自訂閱，算法同一個純函式）。 */
@@ -347,7 +353,13 @@ export function Stations({
         } else o.scale.setScalar((f.id === station ? BEAD_ON * (pop.id === f.id ? pop.v : 1) : 1) * wave.pulse[i]);
         o.updateMatrix();
         meshes.bead.setMatrixAt(i, o.matrix);
+        if (link.beads && !riding) {
+          let b = link.beads.get(f.id);
+          if (!b) link.beads.set(f.id, (b = new Vector3()));
+          b.copy(o.position);
+        }
       }
+      if (link.beads && !riding) link.beadVersion = (link.beadVersion ?? 0) + 1;
       for (const m of [meshes.plaza, meshes.column, meshes.bead]) {
         m.count = n;
         m.instanceMatrix.needsUpdate = true;

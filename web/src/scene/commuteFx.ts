@@ -152,4 +152,6 @@ export interface CommuteLink {
   rings: { id: string; x: number; y: number }[];
   svg: SVGSVGElement | null;
   label: HTMLDivElement | null;
+  /** 弧線畫完、落地的那一刻（標籤的數字從這時候跳出來）；CommuteLayer 掛上 */
+  onLand?: () => void;
 }
