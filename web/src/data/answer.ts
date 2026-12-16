@@ -89,16 +89,22 @@ export function commuteAnswer({ origin, dest, dayType, hour, operating, companio
 export interface CrownAnswerInput {
   dayType: DayType;
   hour: number;
-  /** 這小時有營運 */
-  operating: boolean;
-  /** 第一名（traits.ts crownRanking）；null＝沒有可排的站（每一站都少於 10 人） */
-  first: { name: string; value: number } | null;
+  /** traits.ts crownRanking 的狀態 */
+  status: "crown" | "calm" | "few" | "closed";
+  /** 戴皇冠的站（status 是 crown 時）：站名、這小時進出、倍數 */
+  first: { name: string; value: number; ratio: number } | null;
+  /** 排名的門檻（traits.ts CROWN_MIN_VOLUME） */
+  minVolume: number;
 }
 
-/** 這個時段最忙（8.2，決定 2）：「平日 8 點，進出最多的是台北車站：26,567 人」。不用會被當成即時的字（體驗原則 3）。 */
-export function crownAnswer({ dayType, hour, operating, first }: CrownAnswerInput): string {
+/**
+ * 這個時段最忙（8.2，2026-12-16 Piwi：跟自己比）：「平日 8 點，跟自己平常比最忙的是先嗇宮：進出 2,400 人，是平常每小時的 4.1 倍」。
+ * 沒有一站比平常忙、沒有一站夠多人、停止營運各有一句。不用會被當成即時的字（體驗原則 3）。
+ */
+export function crownAnswer({ dayType, hour, status, first, minVolume }: CrownAnswerInput): string {
   const when = whenLabel(dayType, hour);
-  if (!operating) return `${when}捷運停止營運，沒有最忙的站`;
-  if (!first || first.value < SUPPRESS_BELOW) return `${when}，每一站的進出都少於 ${SUPPRESS_BELOW} 人，不排名`;
-  return `${when}，進出最多的是${first.name}：${formatCount(first.value)}`;
+  if (status === "closed") return `${when}捷運停止營運，沒有最忙的站`;
+  if (status === "few") return `${when}，沒有一站進出達 ${minVolume.toLocaleString("zh-TW")} 人，不排名`;
+  if (status === "calm" || !first) return `${when}，沒有一站比自己平常更忙`;
+  return `${when}，跟自己平常比最忙的是${first.name}：進出 ${formatCount(first.value)}，是平常每小時的 ${first.ratio.toFixed(1)} 倍`;
 }

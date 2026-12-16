@@ -54,32 +54,76 @@ export function busiestStations(
 }
 
 // ── 這個時段最忙（8.2，決定 2：不用會被當成即時的字）：皇冠跟著第一名跑，名牌點了列前 3 名 ──
+// 2026-12-16 Piwi：改成「跟自己比最忙」。原本比進出人數，平日 20 個營運小時有 18 小時都在台北車站，皇冠幾乎不動；
+// 改成這小時的進出是這站平常每小時的幾倍，大站小站各跟自己比。
 
-/** 皇冠的清單列幾名（票面：點名牌先列前 3 名）。 */
+/** 皇冠的清單最多列幾名（票面：點名牌先列前 3 名）。 */
 export const CROWN_TOP = 3;
+/** 這小時進出至少幾人才排名（2026-12-16 Piwi）：擋住平常很少人的站偶爾多幾個人就翻倍。 */
+export const CROWN_MIN_VOLUME = 1000;
+
+/** 一站在某日型「每個營運小時」的平均進出：進＋出加總 ÷ 有營運（不是 null）的小時數；整天停駛或沒有人時 null。 */
+export function stationUsual(s: Station, dayType: DayType): number | null {
+  let total = 0;
+  let hours = 0;
+  for (let h = 0; h < 24; h++) {
+    const v = stationVolume(s, dayType, h).value;
+    if (v === null) continue;
+    total += v;
+    hours++;
+  }
+  return hours > 0 && total > 0 ? total / hours : null;
+}
+
+/** 清單的一列：這小時的進出、平常每小時的平均、倍數（進出 ÷ 平常）。 */
+export interface CrownRow {
+  index: number;
+  volume: StationVolume;
+  /** 這站同一日型每個營運小時的平均進出（stationUsual） */
+  usual: number;
+  /** 這小時進出 ÷ 平常 */
+  ratio: number;
+}
 
 /**
- * 這個時段進出最多的站（皇冠＝第一名）：依日型與整點，值＝車站卡同一小時的進站＋出站（stationVolume，不內插）。
- * 只排「進出比得起來」而且看得到數字的站：
- * - 環狀線站（exitsRecorded=false）只有進站，和別站的進＋出不能比，不排（同車站卡的個性與全線名次）；
- * - 停止營運（null）與少於 10 人（畫面不寫數字，format.ts）不排、不給皇冠；
- * 同人數照 stations.json 索引（同 busiestStations）。整點沒有任何站可排（停止營運）回傳空陣列＝沒有皇冠。
+ * 這個時段的皇冠：
+ * - crown：有站比自己平常忙（倍數 ≥ 1）；rows 是倍數 ≥ 1 的站，最多 n 名，rows[0] 戴皇冠；
+ * - calm：有站達到門檻，但倍數最高的也不到 1 倍（沒有一站比平常更忙），沒有皇冠；
+ * - few：有營運，但沒有一站進出達到 CROWN_MIN_VOLUME，不排名、沒有皇冠；
+ * - closed：每一站這小時都是 null（停止營運，AD-5）。
  */
-export function crownRanking(
-  stations: readonly Station[],
-  dayType: DayType,
-  hour: number,
-  n: number = CROWN_TOP,
-): { index: number; volume: StationVolume }[] {
-  const out: { index: number; volume: StationVolume }[] = [];
-  stations.forEach((s, index) => {
-    if (!s.exitsRecorded) return;
-    const volume = stationVolume(s, dayType, hour);
-    if (volume.value === null || volume.value < SUPPRESS_BELOW) return;
-    out.push({ index, volume });
-  });
-  return out.sort((a, b) => b.volume.value! - a.volume.value! || a.index - b.index).slice(0, n);
+export interface CrownBoard {
+  status: "crown" | "calm" | "few" | "closed";
+  rows: CrownRow[];
 }
+
+/**
+ * 這個時段跟自己比最忙的站（皇冠＝第一名）：倍數＝這小時的進出（＝車站卡同一小時的進站＋出站，stationVolume，不內插）
+ * ÷ 這站同一日型每個營運小時的平均進出。只排「進出比得起來」、看得到數字而且夠多人的站：
+ * - 環狀線站（exitsRecorded=false）只有進站，不排（同車站卡的個性與全線名次）；
+ * - 停止營運（null）、少於 10 人（畫面不寫數字，format.ts）、這小時進出不到 CROWN_MIN_VOLUME 不排；
+ * 倍數大的在前，同倍數進出多的在前，再相同照 stations.json 索引。
+ */
+export function crownRanking(stations: readonly Station[], dayType: DayType, hour: number, n: number = CROWN_TOP): CrownBoard {
+  const all: CrownRow[] = [];
+  let operating = false;
+  stations.forEach((s, index) => {
+    const volume = stationVolume(s, dayType, hour);
+    if (volume.value !== null) operating = true;
+    if (!s.exitsRecorded || volume.value === null || volume.value < SUPPRESS_BELOW || volume.value < CROWN_MIN_VOLUME) return;
+    const usual = stationUsual(s, dayType);
+    if (usual === null) return;
+    all.push({ index, volume, usual, ratio: volume.value / usual });
+  });
+  if (!operating) return { status: "closed", rows: [] };
+  if (all.length === 0) return { status: "few", rows: [] };
+  all.sort((a, b) => b.ratio - a.ratio || b.volume.value! - a.volume.value! || a.index - b.index);
+  if (all[0].ratio < 1) return { status: "calm", rows: [] };
+  return { status: "crown", rows: all.filter((r) => r.ratio >= 1).slice(0, n) };
+}
+
+/** 倍數的寫法：小數點後一位（「4.1 倍」的數字部分）。 */
+export const ratioText = (r: number) => r.toFixed(1);
 
 /** 一站整天 24 格的進出（車站卡的整天長條）：每格同 stationVolume；停止營運為 null。 */
 export function daySeries(s: Station, dayType: DayType): (number | null)[] {
