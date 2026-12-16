@@ -68,8 +68,10 @@ export interface StationCardProps {
   rideLine?: LineId;
   /** 按「搭這條線」 */
   onRide?: () => void;
-  /** 城市徽章（8.3）：這站拿到的徽章橫幅（card/BadgeCard.tsx BadgeBanner），放在答案下面、路線之前 */
+  /** 城市徽章（8.3）：剛剛在這站解鎖時的橫幅（card/BadgeCard.tsx BadgeBanner），放在答案下面、路線之前 */
   badge?: ReactNode;
+  /** 城市徽章（8.3）：之前就找到的徽章，一行小字放在個性下面（不佔摘要高度） */
+  badgeNote?: ReactNode;
 }
 
 export function StationCard(props: StationCardProps) {
@@ -90,6 +92,7 @@ export function StationCardView({
   rideLine,
   onRide,
   badge,
+  badgeNote,
   od,
   yearly = { status: "loading" },
 }: StationCardProps & { od: OdState; yearly?: StationTypesState }) {
@@ -201,6 +204,7 @@ export function StationCardView({
           ))}
         </div>
       )}
+      {badgeNote}
 
       <div className="card-spark-wrap">
         <h3 className="card-sec">{day}整天每小時{v.entriesOnly ? "進站" : "進出"}・點一下跳到那個時段</h3>

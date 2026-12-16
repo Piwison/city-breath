@@ -43,7 +43,7 @@ export interface CommuteCardProps {
    * 沒給（替代頁）照舊「‹ 換起訖站」回到通勤面板（起站與時段保留、迄站清空）。
    */
   back?: { label: string; onClick: () => void };
-  /** 城市徽章（8.3）：起站或迄站剛剛解鎖徽章時的橫幅（card/BadgeCard.tsx BadgeBanner）；首頁才給 */
+  /** 城市徽章（8.3）：起站或迄站剛剛解鎖徽章時的橫幅（card/BadgeCard.tsx BadgeBanner），放在內容後面；首頁才給 */
   badge?: ReactNode;
 }
 
@@ -142,7 +142,6 @@ export function CommuteCardView({ commute, month, stations, byId, meta, onClose 
       answer={answerNode}
       footer={<SourceLine month={month} />}
     >
-      {badge}
       {od.status === "error" ? (
         <p className="card-note" role="alert">
           資料載入失敗：{od.message}
@@ -225,6 +224,8 @@ export function CommuteCardView({ commute, month, stations, byId, meta, onClose 
         </>
       )}
 
+      {/* 城市徽章（8.3）：放在內容後面，不把「早一點、晚一點出門呢？」擠到摘要高度看不到的地方 */}
+      {badge}
       <p className="card-note">
         {monthLabel(month)}
         {day}平均{meta ? `（${meta.dayCounts[dayType]} 天）` : ""}。同路＝同一小時從{os.display}進站、在{ds.display}出站的人；

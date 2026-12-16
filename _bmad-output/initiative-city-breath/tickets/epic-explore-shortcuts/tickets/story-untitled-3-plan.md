@@ -3,13 +3,13 @@ title: '城市徽章'
 type: 'feature'
 ticket: '3'
 created: '2026-12-16'
-status: 'in-progress'
+status: 'in-review'
 baseline_revision: '1d8aac06e6a706c465ed55d3e8ff5b3281ddac69'
 route: 'full'
 route_source: 'auto'
 risk: 'medium'
-review: ''
-review_source: ''
+review: 'quick'
+review_source: 'pinned'
 lenses_ran: []
 review_loop_iteration: 0
 context: ['{project-root}/DESIGN.md', '{project-root}/.claude/skills/diorama-game-juice/SKILL.md', '{project-root}/design/reviews/6.5-review-picking.md']
@@ -52,7 +52,7 @@ context: ['{project-root}/DESIGN.md', '{project-root}/.claude/skills/diorama-gam
 
 ## Code Map
 
-- `web/src/data/traits.ts` -- `StationMetrics` 加 `spike`（平日最忙那小時 ÷ `stationUsual`）、`peakH` 與資格用的人數（amIn、amOut、lateN、earlyN、peak）；不動現有指標與排名。
+- `web/src/data/traits.ts` -- 只讀：`stationMetrics`、`stationUsual`、`stationVolume`、`traitBoard`、`times`、`percent`（實作時改成不動 traits.ts，尖峰與人數在 badges.ts 的 `badgeMetrics` 算）。
 - `web/src/data/badges.ts`（新） -- `BADGES`（8 個：id、名稱、提示、指標、方向、資格、fact）、`cityBadges(stations)`（WeakMap 快取）、`badgeStations`、`badgesAt(id)`。
 - `web/src/state/progress.ts` -- 加 `badges` 欄位（{ 月份: id[] }）、`foundBadges`、`addBadges`、`resetBadges`、`useFoundBadges`；`STORED_ITEMS` 加一行。
 - `web/src/state/view.ts` -- `badges`（收集冊開著）、`gemPeek`（鏡頭飛到寶石附近的請求）、`sound`；`openBadges`、`pickBadgeStation`、`peekGem`、`setSound`；選區、選站、關卡、上車、openCrown 收起收集冊。
@@ -73,14 +73,14 @@ context: ['{project-root}/DESIGN.md', '{project-root}/.claude/skills/diorama-gam
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `web/src/data/traits.ts`、`badges.ts` + tests -- 得主與 2026-09 手算一致、少於 10 人不得獎、環狀線不排。
-- [ ] `web/src/state/progress.ts`、`badges.ts`、`view.ts`、`cards.ts` + tests -- 存讀、storage 丟錯、其他欄位保留、解鎖路徑、卡片關係。
-- [ ] `web/src/scene/tap.ts` + test -- 寶石的優先序。
-- [ ] `web/src/scene/Gems.tsx`、`Confetti.tsx`、`sfx.ts`、`Selection.tsx`、`Crown.tsx`、標籤 -- 場景。
-- [ ] `web/src/card/BadgeCard.tsx`、`BadgeBanner.tsx`、`StationCard.tsx` + tests -- 卡與橫幅。
-- [ ] `web/src/scene/HomeDeck.tsx`、`LayerPanel.tsx`、`ScenePage.tsx`、css -- 接線。
-- [ ] `web/e2e/badges.spec.ts` -- 點寶石解鎖、找你的站解鎖、通勤解鎖、收集冊、鏡頭飛、重新整理、storage 丟錯、鍵盤、減少動態；截圖。
-- [ ] `DESIGN.md` -- 徽章與寶石的規則。
+- [x] `web/src/data/traits.ts`、`badges.ts` + tests -- 得主與 2026-09 手算一致、少於 10 人不得獎、環狀線不排。
+- [x] `web/src/state/progress.ts`、`badges.ts`、`view.ts`、`cards.ts` + tests -- 存讀、storage 丟錯、其他欄位保留、解鎖路徑、卡片關係。
+- [x] `web/src/scene/tap.ts` + test -- 寶石的優先序。
+- [x] `web/src/scene/Gems.tsx`、`Confetti.tsx`、`sfx.ts`、`Selection.tsx`、`Crown.tsx`、標籤 -- 場景。
+- [x] `web/src/card/BadgeCard.tsx`、`BadgeBanner.tsx`、`StationCard.tsx` + tests -- 卡與橫幅。
+- [x] `web/src/scene/HomeDeck.tsx`、`LayerPanel.tsx`、`ScenePage.tsx`、css -- 接線。
+- [x] `web/e2e/badges.spec.ts` -- 點寶石解鎖、找你的站解鎖、通勤解鎖、收集冊、鏡頭飛、重新整理、storage 丟錯、鍵盤、減少動態；截圖。
+- [x] `DESIGN.md` -- 徽章與寶石的規則。
 
 **Acceptance Criteria:**
 - Given 首頁, when 看場景, then 8 顆發光的寶石在 8 個得主站上方，點寶石 44px 內都選到那站（不是行政區）。
@@ -89,6 +89,29 @@ context: ['{project-root}/DESIGN.md', '{project-root}/.claude/skills/diorama-gam
 - Given 減少動態, when 解鎖, then 沒有彩紙、寶石不轉、橫幅不彈。
 
 ## Implementation Notes
+
+### 實作紀錄（2026-12-16，commit 1d8aac0 之後）
+
+這個執行環境開不了子代理：照 step-03「沒有子代理就直接照 plan 實作」自己做。
+
+- 得主：`web/src/data/badges.ts` `cityBadges(stations)`（WeakMap 快取）。指標用 `traits.ts` 的 `stationMetrics`（不改 traits.ts），另算 `badgeMetrics`：`spike`＝平日最忙那小時的進出 ÷ `stationUsual(s, "weekday")`（和皇冠同一個「平常」）、`peakH`、`peak`、`amIn`／`amOut`／`lateN`／`earlyN`。資格 `badgeEligible`：`ranked`（出站有紀錄、平日有進出）且這個徽章用到的人數都 ≥ `SUPPRESS_BELOW`。同分照索引；沒人符合 `index = -1`。夜貓子、早起鳥的「平均」用 `traitBoard().avg`（同車站卡個性）。不需要新欄位，沒動管線與資料契約。
+- 2026-09 得主（vitest 另寫一份手算對過，12 個月份都對）：城市心臟 台北車站（平日 295,042 人次）、臥室之王 蘆洲（12.8 倍）、上班族大本營 台大醫院（7.67 倍）、假日人氣王 動物園（1.27 倍）、夜貓子 國父紀念館（7.2%）、早起鳥 三重國小（4.2%，第二名復興崗 4.1%）、尖峰衝刺 先嗇宮（8 點，4.06 倍）、祕境小站 萬芳社區（5,164 人次）。
+- 進度：`state/progress.ts` 加 `badges`（{ 月份: id[] }，每月最多 16 個、最多 24 個月份）、`foundBadges`／`addBadges`／`resetBadges`／`useFoundBadges`；`STORED_ITEMS` 加「城市徽章的進度」。
+- 解鎖：`state/badges.ts` `noteSelection(month, winners, view)`：選到的站＝`station`＋通勤卡起訖；搭乘中沒有。解鎖事件 `{station, ids, n}` 給橫幅、彩紙、寶石；離開那站就清掉。ScenePage 的 `BadgeWatch` 在 station／通勤起訖／上下車變了時呼叫，解鎖時 `playSfx("gem", sound)`。
+- 畫面狀態：`view.ts` 加 `badges`、`gemPeek`、`sound` 與 `openBadges`／`pickBadgeStation`／`peekGem`／`setSound`；選區、選站、還原連結、關卡、上車、打開皇冠卡收起收集冊。`cards.ts`：通勤 > 瞄準 > 車站 > 搭乘 > 皇冠 > 收集冊 > 行政區。`crown.ts` 的 `plateShown`：收集冊開著時名牌讓路。
+- 點選：`tap.ts` `gemAt()`（寶石、皇冠、別站站珠誰近；同一站的站珠不搶）、`TapInput.gem`／`gemDistrict`，結果是 `station`（含 M4 換區）。順序：搭乘／非主按鍵／拖曳 → 面板 → 瞄準 → 流向標籤 → 皇冠／寶石 → 通勤改射 → 站 → 區 → 空白。按在寶石上不壓區。
+- 場景：`scene/Gems.tsx`（寶石 InstancedMesh＋光暈 InstancedMesh，renderOrder 12／13，畫面上約 26px，皇冠同站或站名牌出現時往上讓；`GemMarkers` 定位點給 e2e）、`scene/Confetti.tsx`（110 張，一個 InstancedMesh，鏡頭飛到一半才噴，噴著時 `.gem-spots[data-confetti]`）、`scene/sfx.ts`。`LabelBoard.gemRects`：流向標籤與區名避開寶石。`SelectionCamera` 處理 `gemPeek`（距離 56、中心偏開 5 單位，方向由站 ID 雜湊決定）。`Crown.tsx` 只把 `beadOf` export 出來。
+- 卡：`card/BadgeCard.tsx`（收集冊、`BadgeBanner`、`GemIcon`、`useBadgeProgress`）；`StationCard` 與 `CommuteCard` 加 `badge` 插槽。`HomeDeck` 的「⋯更多」第二項「城市徽章 n/8」；`LayerPanel` 最後一列音效。
+- 第一次截圖發現：①台北車站的寶石被選中時的站名牌蓋住 → 站名牌出現時寶石往上讓 22px；②光暈用加法混色在白天淺色地面上看不出來 → 改一般混色；③收集冊開著時皇冠名牌還在、收集冊有不相干的時間列 → 名牌讓路、`timeRow={false}`。
+- 第一次全套冒煙測試（2026-12-16，29／31）抓到兩件，已修：④區名避開 8 顆寶石時「文山」整個不見（萬芳社區的寶石）→ 區名不避開寶石，只有流向標籤避開；⑤通勤卡的解鎖橫幅放在答案下面，把「早一點、晚一點出門呢？」擠到摘要高度看不到的地方（Playwright 點「9 點」時捲動了 `.scene-page`，之後的點擊落在卡片上）→ 通勤卡的橫幅移到內容後面；車站卡只有剛剛解鎖時在答案下面放橫幅，之前就找到的改成個性下面一行小字（`BadgeBanner show="fresh" | "found"`、`StationCard.badgeNote`）。
+- 已知：台北車站與台大醫院離得很近，選台北車站時兩顆寶石在畫面上幾乎疊在一起（找到的青綠那顆在後面）；全景時相距約 30px，各自點得到。平日 10 點皇冠在台大醫院時會擋住台北車站的寶石，皇冠換站後就露出來。
+- 沒問就定（使用者看得到）：收集冊入口在「⋯更多」第二項與橫幅；kicker「收集冊」、標題「城市徽章」；三種一句答案；列上「看這站 ›」「寶石在哪 ›」「寶石就在畫面裡：找找發光的那一顆，點它。」；橫幅「解鎖徽章：…」／「徽章：…」＋「找到 n／8 個・看收集冊 ›」；8 句提示照原型（「早上大家從哪一站出門，卻很少人在那裡下車？」等）；8 句 fact；「重新收集」；圖層「音效・解鎖徽章時響一聲，預設關」；關於「城市徽章的進度：找到了哪幾個徽章（每個資料月份各記各的），收集冊的「重新收集」可以清掉重來」。行為：搭乘自動停靠不解鎖、分享連結還原的卡會解鎖、進度按月份分開、找到的寶石留在地圖上變青綠、音效不保存、只在使用者動作後響。
+
+## Review Triage Log
+
+### 第 1 輪（2026-12-16，quick）
+
+這個執行環境開不了子代理，review lens 沒有獨立跑（同 8.2），只做了自己對 diff（1d8aac0..HEAD）的逐檔檢查：沒有 high／medium。修掉的三件在實作紀錄「第一次截圖發現」。其餘看過、判定不是問題的：BadgeWatch 在連結還原時也會解鎖（照「畫面狀態裡選到的站」，記為沒問就定）；`setColorAt` 在第一格之後才建 instanceColor（three 依 program cache key 重編，截圖確認變色正常）；`foundBadges` 的快照在 `save()` 時清掉（useSyncExternalStore 拿到穩定的陣列）。
 
 ## Verification
 

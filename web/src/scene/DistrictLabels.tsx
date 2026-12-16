@@ -27,7 +27,10 @@ export interface LabelBoard {
   /** 這個時段最忙皇冠（8.2）在畫面上佔的矩形（不含上下浮）：流向標籤避開它；crownVersion 每次改寫加一 */
   crownRect?: [number, number, number, number] | null;
   crownVersion?: number;
-  /** 城市徽章的寶石（8.3）在畫面上佔的矩形（不含上下浮）：流向標籤與區名避開它們；gemVersion 每次改寫加一 */
+  /**
+   * 城市徽章的寶石（8.3）在畫面上佔的矩形（不含上下浮）：流向標籤避開它們（點在標籤上不選東西，蓋住寶石就點不到）；gemVersion 每次改寫加一。
+   * 區名不避開：區名不接手指、不擋點寶石，8 顆寶石都避開的話文山、蘆洲這些區名會整個不見（冒煙測試抓到）。
+   */
   gemRects?: [number, number, number, number][];
   gemVersion?: number;
 }
@@ -114,7 +117,6 @@ export function DistrictLabelProjector({
       ...(board?.rects ?? []),
       ...(board?.stationRects ?? []),
       ...(board?.crownRect ? [board.crownRect] : []),
-      ...(board?.gemRects ?? []),
     ];
     for (const i of order) {
       const el = els.current[i];

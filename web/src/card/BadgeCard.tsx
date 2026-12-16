@@ -119,25 +119,35 @@ export function BadgeCard({ stations }: { stations: StationIndex }) {
 }
 
 /**
- * 車站卡（與通勤卡）上的徽章橫幅：這站是得主而且找到了才出（搭乘停靠時還沒找到的不洩漏答案）。剛剛在這站解鎖時寫「解鎖徽章」、
- * 彈一下（減少動態時淡入，時長 token 歸零＝直接出現）；之後再來是「徽章」。「看收集冊 ›」打開收集冊（取代這張卡）。
- * only＝只在剛剛解鎖時出（通勤卡用：起訖站本來就是使用者選的，解鎖了才提）。
+ * 車站卡（與通勤卡）上的徽章橫幅：這站是得主而且找到了才出（搭乘停靠時還沒找到的不洩漏答案）。
+ * show＝fresh：只在剛剛在這站解鎖時出，寫「解鎖徽章」、彈一下（減少動態時淡入，時長 token 歸零＝直接出現）——車站卡放在答案下面、
+ * 通勤卡放在內容後面；show＝found：之前就找到的，一行小字「徽章：…」（車站卡放在個性下面，不佔摘要高度）。
+ * 「看收集冊 ›」打開收集冊（取代這張卡）。
  */
-export function BadgeBanner({ stations, station, only = false }: { stations: StationIndex; station: string; only?: boolean }) {
+export function BadgeBanner({ stations, station, show }: { stations: StationIndex; station: string; show: "fresh" | "found" }) {
   const { winners, found, n, total } = useBadgeProgress(stations);
   const unlock = useUnlock();
   const still = useView((s) => s.still);
   const here = winners.filter((w) => w.station === station && found.includes(w.id));
   const fresh = unlock?.station === station;
-  if (!here.length || (only && !fresh)) return null;
+  if (!here.length || (show === "fresh") !== fresh) return null;
+  if (show === "found")
+    return (
+      <p className="badge-note">
+        <GemIcon />
+        <span>
+          <b>徽章：{here.map((w) => w.title).join("、")}</b>　{here.map((w) => w.fact).join(" ")}
+        </span>
+        <button type="button" className="badge-banner-go" onClick={openBadges}>
+          看收集冊 ›
+        </button>
+      </p>
+    );
   return (
-    <div className="badge-banner" data-new={fresh ? "" : undefined} data-calm={still ? "" : undefined} role={fresh ? "status" : undefined}>
+    <div className="badge-banner" data-new="" data-calm={still ? "" : undefined} role="status">
       <GemIcon />
       <div className="t">
-        <b>
-          {fresh ? "解鎖徽章：" : "徽章："}
-          {here.map((w) => w.title).join("、")}
-        </b>
+        <b>解鎖徽章：{here.map((w) => w.title).join("、")}</b>
         {here.map((w) => (
           <span key={w.id}>{w.fact}</span>
         ))}

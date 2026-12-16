@@ -87,7 +87,7 @@ describe("車站卡的徽章橫幅（8.3）", () => {
   it("剛剛在這站解鎖：寫「解鎖徽章」、一句話、找到幾個、看收集冊；data-new 才會彈一下", () => {
     selectStation(idOf("先嗇宮"));
     noteSelection(month, winners, getView());
-    const html = renderToStaticMarkup(<BadgeBanner stations={index} station={idOf("先嗇宮")} />);
+    const html = renderToStaticMarkup(<BadgeBanner stations={index} station={idOf("先嗇宮")} show="fresh" />);
     expect(text(html)).toContain("解鎖徽章：尖峰衝刺");
     expect(text(html)).toContain(winners[6].fact!);
     expect(text(html)).toContain("找到 1／8 個・看收集冊 ›");
@@ -99,19 +99,27 @@ describe("車站卡的徽章橫幅（8.3）", () => {
     setStill(true);
     selectStation(idOf("先嗇宮"));
     noteSelection(month, winners, getView());
-    expect(renderToStaticMarkup(<BadgeBanner stations={index} station={idOf("先嗇宮")} />)).toContain("data-calm");
+    expect(renderToStaticMarkup(<BadgeBanner stations={index} station={idOf("先嗇宮")} show="fresh" />)).toContain("data-calm");
   });
 
-  it("之前就找到的：寫「徽章」、不彈；通勤卡（only）不出", () => {
+  it("之前就找到的：一行小字「徽章：…」（個性下面、不彈）；答案下面的解鎖橫幅不出", () => {
     addBadges(month, ["spike"]);
-    const html = renderToStaticMarkup(<BadgeBanner stations={index} station={idOf("先嗇宮")} />);
+    const html = renderToStaticMarkup(<BadgeBanner stations={index} station={idOf("先嗇宮")} show="found" />);
     expect(text(html)).toContain("徽章：尖峰衝刺");
+    expect(html).toContain("badge-note");
     expect(html).not.toContain("data-new");
-    expect(renderToStaticMarkup(<BadgeBanner stations={index} station={idOf("先嗇宮")} only />)).toBe("");
+    expect(renderToStaticMarkup(<BadgeBanner stations={index} station={idOf("先嗇宮")} show="fresh" />)).toBe("");
+  });
+
+  it("剛剛解鎖時，個性下面那一行不出（不重複）", () => {
+    selectStation(idOf("先嗇宮"));
+    noteSelection(month, winners, getView());
+    expect(renderToStaticMarkup(<BadgeBanner stations={index} station={idOf("先嗇宮")} show="found" />)).toBe("");
   });
 
   it("還沒找到的得主站（例如搭乘停靠）、不是得主的站：沒有橫幅（不洩漏答案）", () => {
-    expect(renderToStaticMarkup(<BadgeBanner stations={index} station={idOf("先嗇宮")} />)).toBe("");
-    expect(renderToStaticMarkup(<BadgeBanner stations={index} station={idOf("西湖")} />)).toBe("");
+    expect(renderToStaticMarkup(<BadgeBanner stations={index} station={idOf("先嗇宮")} show="fresh" />)).toBe("");
+    expect(renderToStaticMarkup(<BadgeBanner stations={index} station={idOf("先嗇宮")} show="found" />)).toBe("");
+    expect(renderToStaticMarkup(<BadgeBanner stations={index} station={idOf("西湖")} show="found" />)).toBe("");
   });
 });

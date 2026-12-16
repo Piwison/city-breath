@@ -47,9 +47,14 @@ test("首頁 8 顆發光的寶石；點寶石周圍 44px 內選到那一站（�
   await expectOneCard(page);
   await page.waitForTimeout(900);
   await shot(page, "badges-02-unlock-moment");
-  // 再選一次同一站：「徽章：」，不再寫解鎖
+  // 關卡、回到全景：找到的那顆變青綠、沒有光暈，其他 7 顆照樣發光
   await card.getByRole("button", { name: "關閉" }).click();
   await expect.poll(() => confetti(page)).toBe(false);
+  await page.getByRole("button", { name: "回到全景" }).click();
+  await expect.poll(async () => (await gems(page)).filter((x) => x.found).map((x) => x.id)).toEqual([SPIKE]);
+  await expect.poll(async () => (await gems(page)).length).toBe(8);
+  await page.waitForTimeout(1200);
+  await shot(page, "badges-02b-found-one");
 });
 
 test("收集冊：從橫幅打開；找到的列開那站的車站卡、‹ 城市徽章回來；沒找到的列鏡頭飛到寶石附近、卡留著", async ({ page }) => {
@@ -86,7 +91,9 @@ test("收集冊：從橫幅打開；找到的列開那站的車站卡、‹ 城�
   // 找到的列：同一個位置換成車站卡，「‹ 城市徽章」回到收集冊
   await b.getByRole("button", { name: /^尖峰衝刺：先嗇宮/ }).click();
   await expect(stationCard(page).locator("h2")).toHaveText("先嗇宮");
-  await expect(stationCard(page).locator(".badge-banner")).toContainText("徽章：尖峰衝刺");
+  // 之前就找到的：個性下面一行小字，不是答案下面的解鎖橫幅
+  await expect(stationCard(page).locator(".badge-note")).toContainText("徽章：尖峰衝刺");
+  await expect(stationCard(page).locator(".badge-banner")).toHaveCount(0);
   await expectOneCard(page);
   await stationCard(page).getByRole("button", { name: "‹ 城市徽章" }).click();
   await expect(b).toBeVisible();

@@ -838,3 +838,8 @@
   from { opacity: 0; }
 }
 .layer-list .sw-sound { background: radial-gradient(circle at 50% 50%, var(--gem) 0 34%, transparent 36%); border: 1px solid var(--hud-muted); border-radius: var(--radius-pill); }
+/* 之前就找到的徽章：車站卡個性下面一行小字（不佔摘要高度） */
+.badge-note { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; font-size: var(--text-2xs); line-height: 1.5; color: var(--hud-muted); }
+.badge-note .gem-icon { width: 16px; height: 16px; }
+.badge-note span { flex: 1 1 200px; min-width: 0; }
+.badge-note b { color: var(--hud-ink); font-weight: 700; }

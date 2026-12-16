@@ -263,8 +263,8 @@ function SceneCommuteCard({ data, commute }: { data: Loaded; commute: { o: strin
       // 城市徽章（8.3）：起站或迄站剛剛解鎖時的橫幅
       badge={
         <>
-          <BadgeBanner stations={data.stations} station={commute.o} only />
-          <BadgeBanner stations={data.stations} station={commute.d} only />
+          <BadgeBanner stations={data.stations} station={commute.o} show="fresh" />
+          <BadgeBanner stations={data.stations} station={commute.d} show="fresh" />
         </>
       }
     />
@@ -315,8 +315,9 @@ function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink;
         districtNames={data.districtNames}
         // 從行政區卡進來回到那一區；從「這個時段最忙」點進來回到前 3 名（8.2）；從收集冊點進來回到收集冊（8.3）
         backTo={district ? data.districtNames.get(district) : crown ? "這個時段最忙" : badges ? "城市徽章" : undefined}
-        // 這站拿到的城市徽章（8.3）：找到了才出，剛剛解鎖時寫「解鎖徽章」
-        badge={<BadgeBanner stations={data.stations} station={card.id} />}
+        // 這站拿到的城市徽章（8.3）：剛剛解鎖時答案下面一條橫幅；之前就找到的在個性下面一行小字
+        badge={<BadgeBanner stations={data.stations} station={card.id} show="fresh" />}
+        badgeNote={<BadgeBanner stations={data.stations} station={card.id} show="found" />}
         // 搭乘中流向不畫（8.6），卡底的緞帶圖例也不放
         legend={riding ? undefined : legend}
         // 板南線車站卡的「搭這條線」（8.6）：這站在搭乘路線上、還沒在搭
