@@ -14,7 +14,6 @@ import { useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import { useEffect, useMemo, useRef } from "react";
 import {
-  AdditiveBlending,
   Color,
   InstancedMesh,
   Matrix4,
@@ -39,13 +38,13 @@ import type { LabelBoard } from "./DistrictLabels";
 import type { StationLink } from "./Stations";
 import { useTokenColor } from "./useTokenColor";
 
-/** 寶石在畫面上大約多高（px）、最小的世界高度（場景單位）。 */
-export const GEM_PX = 24;
+/** 寶石在畫面上大約多高（px，比皇冠的 30px 小一點）、最小的世界高度（場景單位）。 */
+export const GEM_PX = 26;
 export const GEM_MIN = 0.5;
 /** 找到的寶石縮成幾倍（原型 0.7）。 */
 export const GEM_FOUND_SCALE = 0.7;
 /** 光暈是寶石高的幾倍、呼吸的幅度。 */
-const HALO = 2.8;
+const HALO = 2.5;
 const HALO_BREATH = 0.18;
 /** 站珠頂（同 Crown.tsx：放大後的站珠之上）。 */
 const BEAD_TOP = 0.27 * 1.6;
@@ -85,7 +84,7 @@ function tintEmissive(m: MeshStandardMaterial): MeshStandardMaterial {
   return m;
 }
 
-/** 光暈：面向鏡頭的方片，中心亮、往外淡（加法混色，不寫深度，照樣被山擋住）。 */
+/** 光暈：面向鏡頭的方片，中心亮、往外淡（一般混色：白天淺色地面上也看得出一圈金光；不寫深度，照樣被山擋住）。 */
 function haloMaterial(): ShaderMaterial {
   return new ShaderMaterial({
     uniforms: { uColor: { value: new Color() }, uAlpha: { value: 0.8 } },
@@ -101,12 +100,11 @@ function haloMaterial(): ShaderMaterial {
       varying vec2 vUv;
       void main() {
         float d = length(vUv - 0.5) * 2.0;
-        float a = pow(clamp(1.0 - d, 0.0, 1.0), 2.2) * uAlpha;
-        gl_FragColor = vec4(uColor * a, a);
+        float a = pow(clamp(1.0 - d, 0.0, 1.0), 1.8) * uAlpha;
+        gl_FragColor = vec4(uColor, a);
       }`,
     transparent: true,
     depthWrite: false,
-    blending: AdditiveBlending,
   });
 }
 
@@ -284,7 +282,7 @@ export function Gems({
     // 夜裡亮一點（天光：夜裡亮的是窗、站珠、列車），白天也看得出在發光；光暈跟著呼吸
     const mat = gems.material as MeshStandardMaterial;
     mat.emissiveIntensity = 0.35 + 0.25 * breath + 0.7 * night;
-    (halos.material as ShaderMaterial).uniforms.uAlpha.value = 0.55 + 0.25 * night;
+    (halos.material as ShaderMaterial).uniforms.uAlpha.value = 0.5 + 0.2 * breath + 0.15 * night;
     link.spots = spots;
     // 標籤矩形移動超過 2px 才改寫（流向標籤只在這時重排）
     const rk = rects.map((r) => `${Math.round(r[0] / 2)},${Math.round(r[1] / 2)}`).join(";");

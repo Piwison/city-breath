@@ -51,6 +51,8 @@ export function BadgeCard({ stations }: { stations: StationIndex }) {
       }
       title="城市徽章"
       when={monthLabel(stations.month)}
+      // 徽章看整個月份，不看時段：沒有卡內時間列
+      timeRow={false}
       onClose={closeCard}
       answer={answer}
       footer={<SourceLine month={stations.month} />}
