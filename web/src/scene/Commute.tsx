@@ -41,7 +41,7 @@ import { useOdShard } from "../data/useOdShard";
 import { stationDestinations, stationLabel, type BaseView, type StationIndex } from "../data/views";
 import { commuteReady, useView } from "../state/view";
 import { readDuration } from "../styles/tokens";
-import { commuteArcWidth, commuteDots, hourDir, placeCommuteLabel, placeRings, ringVisible, type CommuteLink } from "./commuteFx";
+import { ARC_HALO_PX, arcUnits, commuteArcWidth, commuteDots, hourDir, placeCommuteLabel, placeRings, ringVisible, type CommuteLink } from "./commuteFx";
 import type { LabelBoard } from "./DistrictLabels";
 import { bez, bezTan, fract, scaleTo, type Arc, type Scalable } from "./flowGeometry";
 import { REVEAL, SHOWN, withReveal } from "./flowMaterial";
@@ -53,8 +53,12 @@ import { useTokenColor } from "./useTokenColor";
 
 /** 弧線的端點在站珠中心上方多高（站珠半徑約 0.27）。 */
 const END_LIFT = 0.18;
-/** 白底襯線比弧線寬多少（場景單位，乘同一個 k）：在街廓與緞帶上看得清楚。 */
-const HALO = 0.32;
+/** 白底襯線比弧線寬多少（場景單位，乘同一個 k）：在街廓與緞帶上看得清楚（原型 C：多 4px）。 */
+const HALO = arcUnits(ARC_HALO_PX);
+/** 彗星頭的半徑：至少 4px、弧線寬的 0.6 倍（原型 C）。 */
+const COMET_MIN = arcUnits(4);
+/** 光點的半徑（脈衝時 0.8–1.5 倍，約 2–4px，原型 C 的 2.2–3.8px）。 */
+const DOT_R = arcUnits(2.6);
 /** 光點最多幾顆（一顆 50 人：6,400 人以上才會碰到，單一起訖沒有這麼多）。 */
 const DOT_MAX = 128;
 /** 弧線切幾段（二次貝茲，夠圓）。 */
@@ -230,8 +234,8 @@ export function CommuteFx({
   const meshes = useMemo(() => {
     const line = new Mesh(new BufferGeometry(), lineMat);
     const halo = new Mesh(new BufferGeometry(), haloMat);
-    const comet = new Mesh(new SphereGeometry(0.26, 12, 8), cometMat);
-    const dots = new InstancedMesh(new SphereGeometry(0.16, 8, 6), dotMat, DOT_MAX);
+    const comet = new Mesh(new SphereGeometry(1, 12, 8), cometMat);
+    const dots = new InstancedMesh(new SphereGeometry(DOT_R, 8, 6), dotMat, DOT_MAX);
     dots.instanceMatrix.setUsage(DynamicDrawUsage);
     dots.count = 0;
     halo.renderOrder = 7;
@@ -394,7 +398,7 @@ export function CommuteFx({
       const u = 1 - (1 - S.drawn) * (1 - S.drawn);
       bez(a, u, tmp.P);
       meshes.comet.position.copy(tmp.P);
-      meshes.comet.scale.setScalar(Math.max(1, a.w * 1.6) * scale.k);
+      meshes.comet.scale.setScalar(Math.max(COMET_MIN, a.w * 0.6) * scale.k);
       meshes.comet.updateMatrix();
     }
     if (!drawing && !S.landed) S.landed = true;

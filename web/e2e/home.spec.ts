@@ -1,9 +1,14 @@
 // 首頁的三條路（6.5 冒煙測試；3.24、產品計畫 v2 2026-11-20）：用指標（點按）走一遍。
 // 1 載入首頁、2 搭板南線一趟（停靠開車站卡、下車）、3 找你的站 → 車站卡 → 拉一條通勤線（瞄準列）→ 通勤卡 → 分享面複製連結 →
-// 用那個連結重開、4「⋯更多」→ 關於、5 點地圖開行政區卡。每一步截圖到 e2e/screenshots/。
+// 用那個連結重開、4 場景裡拉一條通勤線（目標環、發射、換時段、不找了）、5「⋯更多」→ 關於、6 點地圖開行政區卡。
+// 每一步截圖到 e2e/screenshots/。
 // 3.25（Piwi 2026-12-02，原型 C）：每一步都檢查畫面上最多一張卡（expectOneCard）。
 import { expect, test } from "@playwright/test";
-import { deck, expectOneCard, open, shot } from "./helpers";
+import { commuteLabel, deck, expectOneCard, open, ringAt, shot } from "./helpers";
+
+// 頂溪、台北車站（2026-09 的站 ID，AD-2）
+const DINGXI = "sd3f4ec1f";
+const TAIPEI = "s560caae9";
 
 test("首頁：載入後看得到三條路", async ({ page }) => {
   await open(page);
@@ -130,6 +135,74 @@ test("找你的站 → 車站卡 → 拉一條通勤線 → 通勤卡 → 複製
   await reopened.getByRole("button", { name: "‹ 頂溪" }).click();
   await expect(again.locator('section.card[data-kind="station"] h2')).toHaveText("頂溪");
   await expectOneCard(again);
+});
+
+test("拉一條通勤線：場景裡點台北車站的目標環 → 弧線與標籤 → 換時段 → 返回、不找了", async ({ page }) => {
+  await open(page, `/?month=2026-09&day=weekday&hour=8&station=${DINGXI}`, { home: false });
+  const station = page.locator('section.card[data-kind="station"]');
+  await expect(station.locator("h2")).toHaveText("頂溪");
+
+  // 瞄準：這一小時最常去的五站畫目標環（環裡是名次，和列上一樣），起站是發射台
+  await station.getByRole("button", { name: /拉一條通勤線/ }).first().click();
+  const aim = page.locator('section.card[data-kind="aim"]');
+  await expect(aim).toHaveAttribute("data-sheet", "bar");
+  await expect(page.locator("g[data-ring]")).toHaveCount(5);
+  await expect.poll(() => ringAt(page, TAIPEI), { message: "台北車站的目標環要畫在場景裡" }).not.toBeNull();
+  await expect(page.locator(`g[data-ring="${TAIPEI}"] .c-rank`)).toHaveText("4");
+  await expect(aim.getByRole("button", { name: /第 4 名，台北車站/ })).toBeVisible();
+  await expectOneCard(page);
+  await shot(page, "aim-01-rings");
+
+  // 發射：點場景裡的環（不是列上的按鈕），卡片換成通勤卡，弧頂標籤寫起訖與人數
+  const [x, y] = (await ringAt(page, TAIPEI))!;
+  await page.touchscreen.tap(x, y);
+  const commute = page.locator('section.card[data-kind="commute"]');
+  await expect(commute.locator("h2")).toHaveText(/頂溪 → 到?台北車站/);
+  await expect.poll(() => commuteLabel(page), { message: "弧頂標籤" }).toBe("頂溪 → 台北車站 296 人");
+  await expect(page.locator("g[data-ring]")).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.get("to")).toBe(TAIPEI);
+  await expectOneCard(page);
+  await shot(page, "aim-02-launched");
+
+  // 換時段：晚一小時，場景標籤與答案的數字一起換（9 點 194 人）
+  await commute.getByRole("button", { name: /9 點/ }).first().click();
+  await expect.poll(() => commuteLabel(page)).toBe("頂溪 → 台北車站 194 人");
+  await expect(commute.locator(".card-answer")).toHaveText("平日 9 點，約 194 人和你一樣從頂溪到台北車站");
+  expect(new URL(page.url()).searchParams.get("at")).toBe("9");
+  await expectOneCard(page);
+
+  // ‹ 頂溪：回到車站卡，弧線與標籤收起
+  await commute.getByRole("button", { name: "‹ 頂溪" }).click();
+  await expect(station).toBeVisible();
+  await expect.poll(() => commuteLabel(page)).toBeNull();
+
+  // 再瞄準一次，點環以外的地方＝不找了，回到車站卡（不選區）
+  await station.getByRole("button", { name: /拉一條通勤線/ }).first().click();
+  await expect(aim).toBeVisible();
+  await page.touchscreen.tap(195, 480);
+  await expect(station).toBeVisible();
+  await expect(aim).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.get("district")).toBeNull();
+  await expectOneCard(page);
+});
+
+test.describe("減少動態", () => {
+  test.use({ reducedMotion: "reduce" });
+  test("拉一條通勤線：環不呼吸，發射後弧線直接畫好、數字直接出現", async ({ page }) => {
+    await open(page, `/?month=2026-09&day=weekday&hour=8&station=${DINGXI}`, { home: false });
+    const station = page.locator('section.card[data-kind="station"]');
+    await station.getByRole("button", { name: /拉一條通勤線/ }).first().click();
+    const aim = page.locator('section.card[data-kind="aim"]');
+    await expect(aim).toBeVisible();
+    await expect(page.locator("g[data-ring]")).toHaveCount(5);
+    await expect(page.locator(".c-pulse")).toHaveCount(0);
+    await aim.getByRole("button", { name: /台北車站/ }).click();
+    await expect.poll(() => commuteLabel(page)).toBe("頂溪 → 台北車站 296 人");
+    // 數字直接換：沒有正在滑出去的舊字
+    await expect(page.locator(".clabel .odo-old, .card-answer .odo-old")).toHaveCount(0);
+    await expectOneCard(page);
+    await shot(page, "aim-03-reduced-motion");
+  });
 });
 
 test("「⋯更多」→ 關於與資料來源", async ({ page }) => {

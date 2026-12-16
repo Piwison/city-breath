@@ -1,7 +1,7 @@
 // 拉一條通勤線（3.25，原型 C）的純函式：光點數、弧線粗細、目標環挪開、弧頂標籤的位置、數字一位一位翻。
 // 場景（Commute.tsx）、點擊判斷（Selection.tsx）與卡片（AimCard、Odometer）共用，數字只由資料算（AD-3、AD-19）。
 import { SUPPRESS_BELOW } from "../data/format";
-import { dotScale, ribbonWidth, W_MIN } from "../data/views";
+import { dotScale, RIBBON_MAX_PX, W_MAX } from "../data/views";
 import type { SafeArea } from "./labelPlace";
 
 /**
@@ -13,14 +13,24 @@ export function commuteDots(companions: number | null): number {
   return dotScale([{ value: companions }]).counts[0];
 }
 
+/** 弧線在畫面上的粗細（px，放大到緞帶上限時）：原型 C 的 3–10px；少於 10 人是 2.5px 的細虛線。白底襯線多 4px。 */
+export const ARC_MIN_PX = 3;
+export const ARC_MAX_PX = 10;
+export const ARC_THIN_PX = 2.5;
+export const ARC_HALO_PX = 4;
+
+/** 畫面 px（在緞帶上限 RIBBON_MAX_PX 那個縮放下）→ 場景單位：和緞帶同一個 k 縮放，拉遠時一起變細。 */
+export const arcUnits = (px: number): number => (W_MAX * px) / RIBBON_MAX_PX;
+
 /**
  * 弧線的寬（場景單位）：人數 ÷ 這一小時起站最常去那一站的人數（同選站時站對站緞帶的比例，決定 7；README 決定 8），
- * 用同一個 ribbonWidth。迄站比最常去的那站還多（不會發生，但不假設）時夾在最粗。少於 10 人：最細、虛線（thin）。
+ * 粗細範圍照原型 C（3–10px，比緞帶細，光點看得到）。迄站比最常去的那站還多（不會發生，但不假設）時夾在最粗。
+ * 少於 10 人：最細、虛線（thin）。
  */
 export function commuteArcWidth(companions: number | null, top: number | null): { w: number; thin: boolean } {
-  if (companions === null || !Number.isFinite(companions) || companions < SUPPRESS_BELOW) return { w: W_MIN, thin: true };
-  const max = Math.max(companions, top ?? 0);
-  return { w: ribbonWidth(companions, max), thin: false };
+  if (companions === null || !Number.isFinite(companions) || companions < SUPPRESS_BELOW) return { w: arcUnits(ARC_THIN_PX), thin: true };
+  const r = Math.min(1, companions / Math.max(companions, top ?? 0));
+  return { w: arcUnits(ARC_MIN_PX + (ARC_MAX_PX - ARC_MIN_PX) * r), thin: false };
 }
 
 /** 目標環的直徑（px）與相鄰兩環的最小距離：環 26px＋一點空隙。點擊半徑另外是 22px（--tap 的一半）。 */

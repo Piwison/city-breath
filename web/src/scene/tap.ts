@@ -7,6 +7,23 @@
 /** 移動超過幾像素就不算點（整段按住期間的最大位移，不只比按下與放開兩點）。 */
 export const TAP_SLOP = 6;
 
+/** 站珠與目標環的命中半徑（螢幕像素）：直徑 44px＝--tap。 */
+export const STATION_HIT_PX = 22;
+
+/** 離點擊位置最近、在半徑內的站（或目標環：挪開的環用環的位置，id 仍是那一站）；沒有回傳 null。 */
+export function nearestSpot(spots: readonly { id: string; x: number; y: number }[], x: number, y: number, r: number = STATION_HIT_PX): string | null {
+  let best: string | null = null;
+  let bd = r;
+  for (const s of spots) {
+    const d = Math.hypot(s.x - x, s.y - y);
+    if (d <= bd) {
+      bd = d;
+      best = s.id;
+    }
+  }
+  return best;
+}
+
 /** 這一下是不是主按鍵：滑鼠左鍵（不按 Ctrl／⌘，那是旋轉）、觸控或觸控筆的第一根手指。 */
 export function isPrimaryPress(e: Pick<PointerEvent, "pointerType" | "button" | "ctrlKey" | "metaKey" | "isPrimary">): boolean {
   if (!e.isPrimary) return false;

@@ -38,25 +38,9 @@ import type { LabelBoard } from "./DistrictLabels";
 import type { PressLink } from "./DistrictLift";
 import type { StationLink } from "./Stations";
 import { project } from "./projection";
-import { inRects, isPrimaryPress, tapResult, TAP_SLOP } from "./tap";
+import { inRects, isPrimaryPress, nearestSpot, STATION_HIT_PX, tapResult, TAP_SLOP } from "./tap";
 
-export { TAP_SLOP };
-/** 站珠的命中半徑（螢幕像素）。 */
-export const STATION_HIT_PX = 22;
-
-/** 離點擊位置最近、在半徑內的站；沒有回傳 null。 */
-export function nearestSpot(spots: readonly { id: string; x: number; y: number }[], x: number, y: number, r: number = STATION_HIT_PX): string | null {
-  let best: string | null = null;
-  let bd = r;
-  for (const s of spots) {
-    const d = Math.hypot(s.x - x, s.y - y);
-    if (d <= bd) {
-      bd = d;
-      best = s.id;
-    }
-  }
-  return best;
-}
+export { nearestSpot, STATION_HIT_PX, TAP_SLOP };
 
 export function SelectionInput({
   view,
