@@ -1,7 +1,7 @@
 // 8.2 這個時段最忙皇冠（冒煙測試）：皇冠在哪一站、名牌的字與人數、點名牌與點皇冠開哪張卡、換時段皇冠會移動、
 // 停止營運沒有皇冠、減少動態時直接換位置不轉不浮。每一步檢查畫面上最多一張卡（3.25）。截圖到 e2e/screenshots/crown-*。
 import { expect, test, type Page } from "@playwright/test";
-import { deck, expectOneCard, open, shot } from "./helpers";
+import { deck, expectFocusOn, expectOneCard, open, shot, tabTo } from "./helpers";
 
 // 2026-09 的站 ID（AD-2）
 const TAIPEI = "s560caae9";
@@ -40,7 +40,7 @@ test("首頁：皇冠在台北車站、名牌寫進出人數；點名牌列前 3
   await expect(card.locator("li").nth(1)).toContainText("南京復興");
   await expect(card.locator("li").nth(2)).toContainText("松江南京");
   // 名牌讓路給卡片；畫面上只有一張卡
-  await expect(plate(page)).toHaveCount(0);
+  await expect(plate(page)).toBeHidden();
   await expectOneCard(page);
   await shot(page, "crown-02-top3");
 
@@ -73,21 +73,41 @@ test("點場景裡的皇冠開同一張卡；換時段皇冠跳到下一站（0 
   expect(new URL(page.url()).searchParams.get("district")).toBeNull();
   expect(new URL(page.url()).searchParams.get("station")).toBeNull();
   await expectOneCard(page);
+  await shot(page, "crown-03-tap-crown");
 
   // 卡內時間列：晚一小時，第一名換成淡水，皇冠跟著跳過去
   await card.getByRole("button", { name: "後一小時" }).click();
   await expect(card.locator(".card-answer")).toHaveText("平日 1 點，進出最多的是淡水：64 人");
   await expect.poll(async () => (await crownAt(page))?.id, { message: "皇冠要跳到淡水" }).toBe(TAMSUI);
   await expectOneCard(page);
-  await shot(page, "crown-03-next-hour");
+  await shot(page, "crown-04-next-hour");
+
+  // 關卡回到首頁：名牌跟著寫淡水（整點的值）
+  await card.getByRole("button", { name: "關閉" }).click();
+  await expect(plate(page)).toContainText("淡水");
+  await expect(plate(page)).toContainText("進出 64 人");
+  await shot(page, "crown-05-next-hour-home");
 
   // 2 點停止營運：沒有皇冠、沒有名次
+  await plate(page).click();
   await card.getByRole("button", { name: "後一小時" }).click();
   await expect(card.locator(".card-answer")).toHaveText("平日 2 點捷運停止營運，沒有最忙的站");
   await expect(card.locator("li")).toHaveCount(0);
   await expect.poll(() => crownAt(page)).toBeNull();
   await card.getByRole("button", { name: "關閉" }).click();
-  await expect(plate(page)).toHaveCount(0);
+  await expect(plate(page)).toBeHidden();
+});
+
+test("鍵盤：Tab 到名牌、Enter 開前 3 名的卡、Esc 關掉後焦點回到名牌", async ({ page }) => {
+  await open(page, "/?month=2026-09&day=weekday&hour=8");
+  await tabTo(page, /^這個時段最忙：台北車站/);
+  await page.keyboard.press("Enter");
+  const card = crownCard(page);
+  await expect(card).toBeVisible();
+  await expect(card).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+  await expectFocusOn(page, /^這個時段最忙：台北車站/);
 });
 
 test.describe("減少動態", () => {
@@ -104,6 +124,6 @@ test.describe("減少動態", () => {
     await page.waitForTimeout(600);
     expect(await crownAt(page)).toEqual(a);
     await expectOneCard(page);
-    await shot(page, "crown-04-reduced-motion");
+    await shot(page, "crown-06-reduced-motion");
   });
 });

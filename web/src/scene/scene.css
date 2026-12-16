@@ -655,6 +655,7 @@
 @starting-style {
   .crown-plate { opacity: 0; }
 }
+.crown-plate[hidden] { display: none; }
 .crown-plate:active { transform: scale(0.97); }
 .crown-icon { width: 18px; height: 15px; flex: none; }
 .crown-plate-k { font-size: var(--text-2xs); font-weight: 700; color: var(--gem-ink); }

@@ -520,7 +520,7 @@ export default function ScenePage() {
     });
     if (dock.current) mo.observe(dock.current, { childList: true, subtree: true, attributeFilter: ["hidden"] });
     // 名牌出現、收起（開卡、上車）也重量
-    if (top.current) mo.observe(top.current, { childList: true });
+    if (top.current) mo.observe(top.current, { childList: true, subtree: true, attributeFilter: ["hidden"] });
     addEventListener("resize", measure);
     const d = dock.current;
     d?.addEventListener("transitionend", measure);

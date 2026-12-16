@@ -48,11 +48,11 @@ describe("名牌（上方第二排）", () => {
     seek(1);
     expect(text(renderToStaticMarkup(<CrownPlate index={index} />))).toContain("淡水");
     seek(3);
-    expect(renderToStaticMarkup(<CrownPlate index={index} />)).toBe("");
+    expect(renderToStaticMarkup(<CrownPlate index={index} />)).toMatch(/^<button[^>]*hidden=""[^>]*><\/button>$/);
   });
   it("開了卡就讓路", () => {
     openCrown();
-    expect(renderToStaticMarkup(<CrownPlate index={index} />)).toBe("");
+    expect(renderToStaticMarkup(<CrownPlate index={index} />)).toMatch(/hidden=""/);
   });
 });
 

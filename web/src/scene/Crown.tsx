@@ -18,6 +18,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { formatCount } from "../data/format";
 import { crownRanking, type StationVolume } from "../data/traits";
 import { stationLabel, type BaseView, type StationIndex } from "../data/views";
+import { FOCUS, rescueFocus } from "../state/focus";
 import { openCrown, time, useView } from "../state/view";
 import { readDuration } from "../styles/tokens";
 import { sunAt } from "./daylight";
@@ -169,6 +170,8 @@ export function Crown({
   const st = useMemo(
     () => ({
       id: null as string | null,
+      /** 畫在哪一站：消失（縮小）的那一下還畫在原本那站，id 已經是 null */
+      drawId: null as string | null,
       from: new Vector3(),
       pos: new Vector3(),
       hop: { p: 1 },
@@ -187,6 +190,7 @@ export function Crown({
     const prev = st.id;
     st.id = id;
     if (id === prev) return;
+    if (id !== null) st.drawId = id;
     gsap.killTweensOf(st.hop);
     gsap.killTweensOf(st.appear);
     gsap.killTweensOf(st.squash);
@@ -249,7 +253,7 @@ export function Crown({
   };
   useFrame(({ camera }, dt) => {
     const a = st.appear.v;
-    const target = st.id ? beadOf(index, view, stations, st.id, tmp.T) : null;
+    const target = st.drawId ? beadOf(index, view, stations, st.drawId, tmp.T) : null;
     if (!target || a <= 0.001) {
       mesh.visible = false;
       link.spot = null;
@@ -287,7 +291,8 @@ export function Crown({
     const front = tmp.P.z <= 1;
     const x = (tmp.P.x * 0.5 + 0.5) * size.width;
     const y = (-tmp.P.y * 0.5 + 0.5) * size.height;
-    link.spot = front && a > 0.5 ? { id: st.id!, x, y } : null;
+    // 消失中（id 已是 null）點不到
+    link.spot = front && a > 0.5 && st.id ? { id: st.id, x, y } : null;
     // 流向標籤避開的矩形：不含上下浮（皇冠在原地浮動時標籤不跟著重排），點擊範圍那麼大（44px）
     if (link.spot) {
       tmp.P.set(st.pos.x, baseY - bob + H * 0.5, st.pos.z).project(camera);
@@ -348,28 +353,45 @@ export function CrownIcon() {
 export function CrownPlate({ index }: { index: StationIndex }) {
   const top = useCrownTop(index);
   const shown = useView((s) => plateShown(s, top !== null));
-  if (!shown || !top) return null;
-  const s = index.stations[top.index];
-  const name = stationLabel(s.display);
-  const count = formatCount(top.volume.value);
+  const s = top ? index.stations[top.index] : null;
+  const count = top ? formatCount(top.volume.value) : "";
+  const ref = useRef<HTMLButtonElement>(null);
+  // 鍵盤（6.5 的做法）：從名牌打開的卡關掉、名牌回來時，焦點掉了就接回名牌（比底座優先）。
+  // 名牌在卡片打開那一刻就藏起來了，卡框記不到「打開它的元素」，所以由名牌自己登記。
+  const opened = useRef(false);
+  const visible = shown && !!s;
+  useEffect(() => {
+    if (!visible || !opened.current) return;
+    opened.current = false;
+    rescueFocus(FOCUS.opener, () => ref.current);
+  }, [visible]);
   return (
     <button
+      ref={ref}
       type="button"
       className="hud crown-plate"
-      aria-label={`這個時段最忙：${s.display}，進出 ${count}。看前 3 名`}
+      hidden={!visible}
+      aria-label={s ? `這個時段最忙：${s.display}，進出 ${count}。看前 3 名` : undefined}
       // 打開就停在這個整點（共用卡框掛上時暫停播放）
-      onClick={openCrown}
+      onClick={() => {
+        opened.current = true;
+        openCrown();
+      }}
     >
-      <CrownIcon />
-      <span className="crown-plate-k">這個時段最忙</span>
-      <span className="crown-plate-name" key={top.id}>
-        <i style={{ background: `var(${index.token(top.index)})` }} aria-hidden="true" />
-        {name}
-      </span>
-      <span className="crown-plate-v num">進出 {count}</span>
-      <span className="crown-plate-go" aria-hidden="true">
-        ›
-      </span>
+      {s && top && (
+        <>
+          <CrownIcon />
+          <span className="crown-plate-k">這個時段最忙</span>
+          <span className="crown-plate-name" key={top.id}>
+            <i style={{ background: `var(${index.token(top.index)})` }} aria-hidden="true" />
+            {stationLabel(s.display)}
+          </span>
+          <span className="crown-plate-v num">進出 {count}</span>
+          <span className="crown-plate-go" aria-hidden="true">
+            ›
+          </span>
+        </>
+      )}
     </button>
   );
 }
