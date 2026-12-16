@@ -3,7 +3,7 @@ title: '城市徽章'
 type: 'feature'
 ticket: '3'
 created: '2026-12-16'
-status: 'in-review'
+status: 'built'
 baseline_revision: '1d8aac06e6a706c465ed55d3e8ff5b3281ddac69'
 route: 'full'
 route_source: 'auto'
@@ -114,6 +114,8 @@ context: ['{project-root}/DESIGN.md', '{project-root}/.claude/skills/diorama-gam
 這個執行環境開不了子代理，review lens 沒有獨立跑（同 8.2），只做了自己對 diff（1d8aac0..HEAD）的逐檔檢查：沒有 high／medium。修掉的三件在實作紀錄「第一次截圖發現」。其餘看過、判定不是問題的：BadgeWatch 在連結還原時也會解鎖（照「畫面狀態裡選到的站」，記為沒問就定）；`setColorAt` 在第一格之後才建 instanceColor（three 依 program cache key 重編，截圖確認變色正常）；`foundBadges` 的快照在 `save()` 時清掉（useSyncExternalStore 拿到穩定的陣列）。
 
 ## Verification
+
+結果（2026-12-17，commit 430c2b2 的建置）：`npm test` 59 個檔、700 個測試通過；`npm run build` 通過（首頁資料 288,353 bytes）；`npm run e2e` 31 個全過（新增 `e2e/badges.spec.ts` 6 個；`keyboard.spec.ts` 的「⋯更多」方向鍵多走一項城市徽章）；`tickets.py status` 只有已知的 order_conflict（epic-city-breath-home 等 epic-explore-shortcuts）。沒動管線，沒跑 pytest。第一次全套（2026-12-16）29／31，兩件修法見實作紀錄 ④⑤。截圖在 `design/reviews/8.3-badges/`（390×844、DPR 2）：01 首頁的寶石、02 解鎖那一刻（彩紙、橫幅）、03 找到一顆（回到全景，先嗇宮青綠）、04 收集冊、05 寶石在哪（鏡頭飛到蘆洲附近）、06 通勤解鎖、07 減少動態。
 
 **Commands:**
 - `cd web && npm test && npm run build && npm run e2e` -- expected: 全過
