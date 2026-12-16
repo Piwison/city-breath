@@ -8,6 +8,8 @@
 // 首頁三條路（3.24，原型 C「一個底座」）：沒開卡時下方只有底座（HomeDeck.tsx）——看城市呼吸的時間軸、
 // 找你的站｜搭板南線｜⋯更多；「回到全景」只在鏡頭動過或選了東西時貼在底座或小卡右上方。上方不再放按鈕。
 // 這個時段最忙皇冠（8.2）：場景裡的皇冠跟著第一名跳，上方第二排的名牌（只在首頁）；點名牌或皇冠開前 3 名的卡，點一列換成車站卡。
+// 城市徽章（8.3）：8 個得主站上方發光的寶石；點寶石或從任何地方選到得主站就解鎖（彩紙、車站卡橫幅、寶石變青綠）；
+// 收集冊從「⋯更多」的「城市徽章」或橫幅打開（首頁不加新按鈕，體驗原則 10）。音效開關在「⋯更多」的圖層。
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NeutralToneMapping } from "three";
@@ -16,12 +18,15 @@ import { bootDone } from "../boot";
 import { AimCard } from "../card/AimCard";
 import { CardSwap } from "../card/CardFrame";
 import { CommuteCard } from "../card/CommuteCard";
+import { BadgeBanner, BadgeCard } from "../card/BadgeCard";
 import { CrownCard } from "../card/CrownCard";
 import { DistrictCard } from "../card/DistrictCard";
 import { StationCard } from "../card/StationCard";
 import { loadBasemap, loadDistrictFlows, loadDistricts, loadMonths, loadStations } from "../data/load";
 import type { BasemapFile, DistrictFlowsFile, DistrictsFile, LineId } from "../data/types";
+import { cityBadges } from "../data/badges";
 import { baseView, flowSource, stationIndex, type BaseView, type FlowSource, type StationIndex } from "../data/views";
+import { noteSelection } from "../state/badges";
 import { pickHour, startClock } from "../state/clock";
 import { atLineEnd, canRide, endRide, leaveRide, nextStop, pauseRide, restoreRide, setRideRoute, startRide, toggleRide } from "../state/ride";
 import { setService } from "../state/service";
@@ -33,6 +38,7 @@ import {
   commutePanel,
   commuteReady,
   getView,
+  openBadges,
   restoreCommute,
   restoreSelection,
   setDayType,
@@ -55,7 +61,10 @@ import { CameraRig, type CameraLink } from "./CameraRig";
 import { CommuteFx, CommuteLayer } from "./Commute";
 import type { CommuteLink } from "./commuteFx";
 import { Clouds } from "./Clouds";
+import { Confetti } from "./Confetti";
 import { Crown, CrownMarker, CrownPlate, type CrownLink } from "./Crown";
+import { GemMarkers, Gems, type GemLink } from "./Gems";
+import { playSfx } from "./sfx";
 import { Daylight, type FrameLight } from "./Daylight";
 import { DistrictKeys } from "./DistrictKeys";
 import { DistrictLabelLayer, DistrictLabelProjector, type LabelBoard, type LabelEls } from "./DistrictLabels";
@@ -96,6 +105,8 @@ interface Overlays {
   commute: CommuteLink;
   /** 這個時段最忙皇冠（8.2）：皇冠中心的螢幕位置（點擊判斷）與畫面上的定位點 */
   crown: CrownLink;
+  /** 城市徽章的寶石（8.3）：寶石中心的螢幕位置（點擊判斷）與畫面上的定位點 */
+  gems: GemLink;
 }
 
 function World({
@@ -107,10 +118,13 @@ function World({
   reduced,
   overlays,
   ride,
+  month,
 }: {
   view: BaseView;
   flows: FlowSource;
   stations: StationIndex;
+  /** 資料月份（徽章進度每個月份各記各的，8.3） */
+  month: string;
   headway: BasemapFile["headway"];
   box: PlinthBox;
   reduced: boolean;
@@ -124,6 +138,8 @@ function World({
   const shadowMapSize = useThree((s) => (Math.min(s.size.width, s.size.height) < 600 ? 1024 : 2048));
   const farEdge = useMemo<[number, number, number]>(() => [box.cx, 0, box.cz - box.d / 2], [box]);
   const ids = useMemo(() => view.districts.map((d) => d.id), [view]);
+  // 城市徽章的得主（8.3，data/badges.ts，同一份 stations 只算一次）
+  const winners = useMemo(() => cityBadges(stations.stations), [stations]);
   return (
     <>
       <Daylight frame={frame} shadowMapSize={shadowMapSize} />
@@ -159,6 +175,9 @@ function World({
       <CommuteFx view={view} index={stations} stations={overlays.stations} link={overlays.commute} board={overlays.board} scale={overlays.legend} reduced={reduced} />
       {/* 這個時段最忙皇冠（8.2）：浮在第一名的站珠上（站珠位置在 Stations 之後讀，同一格） */}
       <Crown view={view} index={stations} stations={overlays.stations} link={overlays.crown} board={overlays.board} reduced={reduced} />
+      {/* 城市徽章的寶石與解鎖彩紙（8.3）：浮在得主站的站珠上（站珠位置在 Stations 之後讀，同一格）；皇冠同站時寶石讓到上面 */}
+      <Gems view={view} index={stations} stations={overlays.stations} link={overlays.gems} board={overlays.board} winners={winners} month={month} reduced={reduced} />
+      <Confetti view={view} index={stations} stations={overlays.stations} link={overlays.gems} reduced={reduced} />
       <Clouds box={box} reduced={reduced} />
       <DistrictLabelProjector view={view} els={overlays.labels} visible={showLabels} board={overlays.board} />
       <CameraRig reduced={reduced} box={box} link={overlays.camera} />
@@ -170,6 +189,7 @@ function World({
         board={overlays.board}
         commute={overlays.commute}
         crown={overlays.crown}
+        gems={overlays.gems}
       />
       <SelectionCamera view={view} index={stations} reduced={reduced} />
       <RideCamera path={ride} view={view} reduced={reduced} />
@@ -240,6 +260,13 @@ function SceneCommuteCard({ data, commute }: { data: Loaded; commute: { o: strin
       meta={meta.status === "ok" ? meta.meta : undefined}
       back={{ label: origin, onClick: commuteBack }}
       onClose={closeCard}
+      // 城市徽章（8.3）：起站或迄站剛剛解鎖時的橫幅
+      badge={
+        <>
+          <BadgeBanner stations={data.stations} station={commute.o} show="fresh" />
+          <BadgeBanner stations={data.stations} station={commute.d} show="fresh" />
+        </>
+      }
     />
   );
 }
@@ -264,7 +291,8 @@ function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink;
   const riding = ride !== null;
   const about = useView((s) => s.about !== null);
   const crown = useView((s) => s.crown);
-  const card = cardOf({ district, station, commute, ride, crown });
+  const badges = useView((s) => s.badges);
+  const card = cardOf({ district, station, commute, ride, crown, badges });
   const key = cardKey(card);
   // 上一張卡被這一張取代＝換面（掛上時讀一次）
   const prev = useRef<string | null>(null);
@@ -285,8 +313,11 @@ function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink;
         source={data.flows}
         lineNames={data.lineNames}
         districtNames={data.districtNames}
-        // 從行政區卡進來回到那一區；從「這個時段最忙」點進來回到前 3 名（8.2）
-        backTo={district ? data.districtNames.get(district) : crown ? "這個時段最忙" : undefined}
+        // 從行政區卡進來回到那一區；從「這個時段最忙」點進來回到前 3 名（8.2）；從收集冊點進來回到收集冊（8.3）
+        backTo={district ? data.districtNames.get(district) : crown ? "這個時段最忙" : badges ? "城市徽章" : undefined}
+        // 這站拿到的城市徽章（8.3）：剛剛解鎖時答案下面一條橫幅；之前就找到的在個性下面一行小字
+        badge={<BadgeBanner stations={data.stations} station={card.id} show="fresh" />}
+        badgeNote={<BadgeBanner stations={data.stations} station={card.id} show="found" />}
         // 搭乘中流向不畫（8.6），卡底的緞帶圖例也不放
         legend={riding ? undefined : legend}
         // 板南線車站卡的「搭這條線」（8.6）：這站在搭乘路線上、還沒在搭
@@ -295,6 +326,7 @@ function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink;
       />
     );
   else if (data && card.kind === "crown") node = <CrownCard key={key} stations={data.stations} source={data.flows} />;
+  else if (data && card.kind === "badges") node = <BadgeCard key={key} stations={data.stations} />;
   else if (data && card.kind === "district")
     node = (
       <DistrictCard
@@ -320,6 +352,7 @@ function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink;
       findReady={!!data}
       onRide={() => startRide(undefined, calm)}
       onFind={() => startSearch(() => ui.setSearching(true))}
+      onBadges={openBadges}
       menu={ui.menu}
       onMenu={ui.setMenu}
       // 搜尋面板、通勤面板（還在選起訖）、關於（3.17）蓋著時收起底座
@@ -387,6 +420,22 @@ function RideControls({ data, calm, onHome }: { data: Loaded; calm: boolean; onH
   );
 }
 
+/**
+ * 城市徽章的解鎖（8.3）：畫面狀態裡選到的站（車站卡、通勤卡起訖）換了就看一次，得主站就解鎖（state/badges.ts）。
+ * 音效開著時響一聲（只在使用者選了站之後；打開網站時音效一定是關的，所以分享連結還原的卡不會出聲）。
+ */
+function BadgeWatch({ month, stations }: { month: string; stations: StationIndex }) {
+  const winners = useMemo(() => cityBadges(stations.stations), [stations]);
+  const station = useView((s) => s.station);
+  const route = useView((s) => (commuteReady(s.commute) ? `${s.commute.o}>${s.commute.d}` : null));
+  const riding = useView((s) => s.ride !== null);
+  useEffect(() => {
+    const u = noteSelection(month, winners, getView());
+    if (u) playSfx("gem", getView().sound);
+  }, [month, winners, station, route, riding]);
+  return null;
+}
+
 export default function ScenePage() {
   const [webgl] = useState(hasWebGL);
   const [reduced] = useState(prefersReducedMotion);
@@ -406,6 +455,7 @@ export default function ScenePage() {
       stations: { els: new Map(), spots: [], beads: new Map(), beadVersion: 0 },
       commute: { rings: [], svg: null, label: null },
       crown: { spot: null, marker: null },
+      gems: { spots: [], markers: new Map() },
     }),
     [labels, flowLabels],
   );
@@ -613,6 +663,7 @@ export default function ScenePage() {
               reduced={reduced}
               overlays={overlays}
               ride={data.ride}
+              month={data.month}
             />
             {/* 選區時建築與樹跟著區一起彈起（DistrictLift 寫 lifts.ref）；搭乘時軌道兩側走廊裡的沉下去（8.6） */}
             <Blocks view={data.view} month={data.month} reduced={reduced} lift={lifts.ref} corridor={data.ride} />
@@ -630,6 +681,8 @@ export default function ScenePage() {
       {data && <FlowLabelLayer els={flowLabels} />}
       {data && <CommuteLayer index={data.stations} link={overlays.commute} />}
       {data && <CrownMarker link={overlays.crown} />}
+      {data && <GemMarkers winners={cityBadges(data.stations.stations)} link={overlays.gems} />}
+      {data && <BadgeWatch month={data.month} stations={data.stations} />}
       {/* 搭乘中不出時段名與停駛提示（行進中不給說明，8.6） */}
       {data && !riding && <PeriodToast source={data.flows} />}
       {data && !riding && <SleepHint />}

@@ -9,7 +9,7 @@
 // 「複製連結」由 state/url.ts 帶起站、迄站與時段（AD-16），打開回到同一張通勤卡。
 // 計數（AD-20）：od 分片載好、卡上出現結果時送 commute_result_shown（同一組起訖一次，view.ts commuteResultShown）；
 // 存圖、複製連結由分享面板送。
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { commuteAnswer } from "../data/answer";
 import { computeCommute, nearbyHours, type CommuteResult } from "../data/commute";
 import { formatCount, formatNumber, HIDDEN } from "../data/format";
@@ -43,6 +43,8 @@ export interface CommuteCardProps {
    * 沒給（替代頁）照舊「‹ 換起訖站」回到通勤面板（起站與時段保留、迄站清空）。
    */
   back?: { label: string; onClick: () => void };
+  /** 城市徽章（8.3）：起站或迄站剛剛解鎖徽章時的橫幅（card/BadgeCard.tsx BadgeBanner），放在內容後面；首頁才給 */
+  badge?: ReactNode;
 }
 
 export function CommuteCard(props: CommuteCardProps) {
@@ -85,7 +87,7 @@ const NEAR_LABEL = { [-1]: "早一小時", 0: "這個時段", 1: "晚一小時" 
 /** 卡片本體（od 分片從外面給，測試可以直接餵）。 */
 const CHANGE_ENDS = { label: "換起訖站", onClick: () => setCommute({ d: null }) };
 
-export function CommuteCardView({ commute, month, stations, byId, meta, onClose = clearCommute, back = CHANGE_ENDS, od }: CommuteCardProps & { od: OdState }) {
+export function CommuteCardView({ commute, month, stations, byId, meta, onClose = clearCommute, back = CHANGE_ENDS, badge, od }: CommuteCardProps & { od: OdState }) {
   const dayType = useView((s) => s.dayType);
   // 3.25：答案裡的人數一位一位翻（換時段往上或往下，發射時從空白跳出來）；句子的字照 commuteAnswer 原樣
   const still = useView((s) => s.still);
@@ -222,6 +224,8 @@ export function CommuteCardView({ commute, month, stations, byId, meta, onClose 
         </>
       )}
 
+      {/* 城市徽章（8.3）：放在內容後面，不把「早一點、晚一點出門呢？」擠到摘要高度看不到的地方 */}
+      {badge}
       <p className="card-note">
         {monthLabel(month)}
         {day}平均{meta ? `（${meta.dayCounts[dayType]} 天）` : ""}。同路＝同一小時從{os.display}進站、在{ds.display}出站的人；

@@ -15,7 +15,7 @@ import {
   setCommute,
   setSearching,
 } from "../state/view";
-import { crownWins, inRects, isPrimaryPress, tapResult, TAP_SLOP, type TapInput } from "./tap";
+import { crownWins, gemAt, inRects, isPrimaryPress, tapResult, TAP_SLOP, type TapInput } from "./tap";
 
 const base: TapInput = {
   riding: false,
@@ -209,5 +209,41 @@ describe("皇冠的點選（8.2）", () => {
     expect(crownWins(crown, bead, 100, 100)).toBe(false);
     // 站珠不在半徑裡就不算競爭
     expect(crownWins(crown, [{ id: "far", x: 100, y: 75 + 40 }], 100, 75)).toBe(true);
+  });
+});
+
+describe("寶石（8.3）：和皇冠同一層，點了選那一站", () => {
+  it("點寶石＝選那一站，優先於後面的行政區；流向標籤、面板、拖曳照舊", () => {
+    expect(tap({ gem: "sg", districtAt: () => "D1" })).toEqual({ kind: "station", id: "sg" });
+    expect(tap({ gem: "sg", station: "s1" })).toEqual({ kind: "station", id: "sg" });
+    expect(tap({ gem: "sg", onLabel: true })).toEqual({ kind: "none" });
+    expect(tap({ gem: "sg", panelOpen: true })).toEqual({ kind: "dismiss" });
+    expect(tap({ gem: "sg", maxMove: TAP_SLOP + 1 })).toEqual({ kind: "none" });
+    expect(tap({ gem: "sg", riding: true })).toEqual({ kind: "none" });
+  });
+
+  it("選了區之後點到別區的寶石：行政區跟著換（M4）；同區不帶", () => {
+    expect(tap({ gem: "sg", gemDistrict: "D2", current: { district: "D1", station: null, commute: false } })).toEqual({ kind: "station", id: "sg", district: "D2" });
+    expect(tap({ gem: "sg", gemDistrict: "D1", current: { district: "D1", station: null, commute: false } })).toEqual({ kind: "station", id: "sg" });
+  });
+
+  it("不和 3.25 搶：瞄準、通勤卡開著時寶石不算", () => {
+    expect(tap({ gem: "sg", aim: { o: "sa" } })).toEqual({ kind: "cancelAim" });
+    expect(tap({ gem: "sg", route: { o: "sa", d: "sb" } })).toEqual({ kind: "none" });
+  });
+
+  it("gemAt：22px 內最近的寶石；比皇冠、別站的站珠近才算；同一站的站珠不搶", () => {
+    const gems = [{ id: "g1", x: 100, y: 60 }, { id: "g2", x: 160, y: 60 }];
+    expect(gemAt(gems, null, [], 100, 60)).toBe("g1");
+    expect(gemAt(gems, null, [], 100 + 22, 60)).toBe("g1");
+    expect(gemAt(gems, null, [], 130, 60 + 30)).toBeNull();
+    // 手指 22px 圓（直徑 44px＝--tap）的邊上：還是寶石
+    expect(gemAt(gems, null, [], 100, 60 + 22)).toBe("g1");
+    // 皇冠更近：不是寶石（交給 crownWins）
+    expect(gemAt(gems, { x: 100, y: 50 }, [], 100, 52)).toBeNull();
+    expect(gemAt(gems, { x: 100, y: 40 }, [], 100, 58)).toBe("g1");
+    // 別站的站珠更近：不是寶石；同一站的站珠更近：照樣是寶石
+    expect(gemAt(gems, null, [{ id: "s9", x: 100, y: 75 }], 100, 72)).toBeNull();
+    expect(gemAt(gems, null, [{ id: "g1", x: 100, y: 75 }], 100, 72)).toBe("g1");
   });
 });

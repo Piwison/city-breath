@@ -761,3 +761,85 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* ── 8.3 城市徽章：寶石圖示、場景裡寶石的定位點、收集冊、車站卡的徽章橫幅、圖層的音效開關 ─────────────── */
+/* 寶石圖示（不用 emoji）：找到的是青綠實心，沒找到的是虛線空心 */
+.gem-icon { width: 18px; height: 18px; flex: none; }
+.gem-icon path:first-child { fill: var(--gem-found); stroke: var(--gem-ink); stroke-width: 1.2; stroke-linejoin: round; }
+.gem-icon .gem-icon-facet { fill: none; stroke: var(--gem-ink); stroke-width: 0.8; opacity: 0.55; }
+.gem-icon:not([data-found]) path:first-child { fill: none; stroke: var(--hud-muted); stroke-dasharray: 2.2 1.8; }
+.gem-icon:not([data-found]) .gem-icon-facet { display: none; }
+.mitem .gem-icon { color: inherit; }
+/* 定位點：寶石中心（Gems.tsx 每格寫 transform）；看不到、不擋點擊 */
+.gem-spots { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.gem-spot { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.card[data-kind="badges"] .card-kicker { display: inline-flex; align-items: center; gap: 4px; }
+.card[data-kind="badges"] .card-kicker .gem-icon { width: 13px; height: 13px; }
+/* 收集冊：每列高至少 --tap（主要點擊目標）；圖示、徽章名與一句話、右邊「看這站 ›／寶石在哪 ›」 */
+.badge-list .badge-row {
+  width: 100%;
+  min-height: var(--tap);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px 10px;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: var(--hud-chip);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.badge-list .badge-row[data-found] { border-color: color-mix(in srgb, var(--gem-found) 45%, transparent); }
+.badge-list button.badge-row:active { transform: scale(0.98); }
+.badge-list .gem-icon { width: 22px; height: 22px; }
+.badge-list .t { display: grid; gap: 2px; min-width: 0; }
+.badge-list .t b { font-size: var(--text-sm); font-weight: 700; color: var(--hud-ink); }
+.badge-list .t span { font-size: var(--text-2xs); line-height: 1.5; color: var(--hud-muted); white-space: normal; }
+.badge-list .t .badge-peek { color: var(--hud-accent); font-weight: 700; }
+.badge-list .go { font-size: var(--text-2xs); font-weight: 700; color: var(--hud-accent); white-space: nowrap; }
+.badge-list [data-none] { opacity: 0.7; }
+/* 車站卡的徽章橫幅：金色淡底；剛剛解鎖時彈一下（--ease-pop），減少動態時淡入（時長 token 歸零＝直接出現） */
+.badge-banner {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--gem) 14%, transparent);
+  border: 1px solid var(--gem);
+}
+.badge-banner + .badge-banner { margin-top: 6px; }
+.badge-banner .gem-icon { width: 26px; height: 26px; margin-top: 1px; }
+.badge-banner .t { display: grid; gap: 2px; min-width: 0; }
+.badge-banner b { font-size: var(--text-sm); font-weight: 700; }
+.badge-banner span { font-size: var(--text-2xs); line-height: 1.5; color: var(--hud-muted); }
+.badge-banner-go {
+  justify-self: start;
+  min-height: var(--tap-min);
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--hud-accent);
+}
+.badge-banner[data-new] { animation: badge-pop var(--dur-ripple) var(--ease-pop) both; }
+@keyframes badge-pop {
+  from { opacity: 0; transform: scale(0.8); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge-banner[data-new] { animation: badge-fade var(--dur-enter) var(--ease-out) both; }
+}
+/* 靜態模式（不是系統的減少動態）：不彈，只淡入 */
+.badge-banner[data-new][data-calm] { animation: badge-fade var(--dur-enter) var(--ease-out) both; }
+@keyframes badge-fade {
+  from { opacity: 0; }
+}
+.layer-list .sw-sound { background: radial-gradient(circle at 50% 50%, var(--gem) 0 34%, transparent 36%); border: 1px solid var(--hud-muted); border-radius: var(--radius-pill); }
+/* 之前就找到的徽章：車站卡個性下面一行小字（不佔摘要高度） */
+.badge-note { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; font-size: var(--text-2xs); line-height: 1.5; color: var(--hud-muted); }
+.badge-note .gem-icon { width: 16px; height: 16px; }
+.badge-note span { flex: 1 1 200px; min-width: 0; }
+.badge-note b { color: var(--hud-ink); font-weight: 700; }
