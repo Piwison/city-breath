@@ -12,6 +12,8 @@ import {
   getView,
   launchCommute,
   openAim,
+  openCrown,
+  pickCrownStation,
   openCommute,
   panelOpen,
   refuseAim,
@@ -31,7 +33,7 @@ afterEach(() => {
   writeRide({ ride: null });
 });
 
-const kinds: CardOf["kind"][] = ["none", "district", "station", "aim", "commute"];
+const kinds: CardOf["kind"][] = ["none", "district", "station", "aim", "commute", "crown"];
 
 describe("cardOf：任何畫面狀態只有一張卡", () => {
   const districts = [null, "63000030"];
@@ -53,14 +55,15 @@ describe("cardOf：任何畫面狀態只有一張卡", () => {
     for (const district of districts)
       for (const station of stations)
         for (const commute of commutes)
-          for (const ride of rides) {
-            const c = cardOf({ district, station, commute, ride });
-            expect(kinds).toContain(c.kind);
-            expect(cardKey(c) === null).toBe(c.kind === "none");
-            expect(["bar", "peek", "full"]).toContain(cardDetent(c, "peek"));
-            n++;
-          }
-    expect(n).toBe(districts.length * stations.length * commutes.length * rides.length);
+          for (const ride of rides)
+            for (const crown of [false, true]) {
+              const c = cardOf({ district, station, commute, ride, crown });
+              expect(kinds).toContain(c.kind);
+              expect(cardKey(c) === null).toBe(c.kind === "none");
+              expect(["bar", "peek", "full"]).toContain(cardDetent(c, "peek"));
+              n++;
+            }
+    expect(n).toBe(districts.length * stations.length * commutes.length * rides.length * 2);
   });
 
   it("誰取代誰：通勤卡 > 瞄準列 > 車站卡 > 行政區卡；搭乘行進中沒有卡", () => {
@@ -194,5 +197,62 @@ describe("通勤卡的網址還原（AD-16）", () => {
     const plan = planLink(parseQuery("?from=sa&to=sb&at=8"), data);
     expect(plan).toMatchObject({ kind: "restore", station: null, commute: { o: "sa", d: "sb", h: 8 } });
     expect(planLink(parseQuery("?from=sa&to=sloop&at=8"), data)).toEqual({ kind: "fallback", invalid: ["commute"] });
+  });
+});
+
+describe("這個時段最忙（8.2）：名牌或皇冠 → 前 3 名的卡 → 車站卡，同一個位置、只有一張", () => {
+  const now = () => cardOf(getView());
+
+  it("打開取代原本的卡（行政區、車站、通勤都收）；點一列換成車站卡，返回回到清單；× 全部關", () => {
+    selectDistrict("63000030");
+    openCrown();
+    expect(now()).toEqual({ kind: "crown" });
+    expect(getView()).toMatchObject({ district: null, station: null, sheet: "peek" });
+    pickCrownStation("sa");
+    expect(now()).toEqual({ kind: "station", id: "sa" });
+    expect(getView().crown).toBe(true);
+    // 車站卡的「‹ 這個時段最忙」＝selectStation(null)
+    selectStation(null);
+    expect(now()).toEqual({ kind: "crown" });
+    closeCard();
+    expect(now()).toEqual({ kind: "none" });
+    expect(getView().crown).toBe(false);
+  });
+
+  it("從清單開的車站卡照樣能拉一條通勤線，通勤卡「‹ 起站」回到車站卡、再返回回到清單", () => {
+    openCrown();
+    pickCrownStation("sa");
+    openAim("sa");
+    expect(now()).toMatchObject({ kind: "aim", o: "sa" });
+    launchCommute("sb");
+    expect(now()).toMatchObject({ kind: "commute", o: "sa", d: "sb" });
+    commuteBack();
+    expect(now()).toEqual({ kind: "station", id: "sa" });
+    selectStation(null);
+    expect(now()).toEqual({ kind: "crown" });
+  });
+
+  it("在地圖上選區、選別站、打開連結、上車都收起清單", () => {
+    openCrown();
+    selectDistrict("63000030");
+    expect(getView().crown).toBe(false);
+    openCrown();
+    pickCrownStation("sa");
+    selectStation("sb");
+    expect(getView().crown).toBe(false);
+    selectStation(null);
+    expect(now()).toEqual({ kind: "none" });
+    openCrown();
+    restoreSelection(null, "sa");
+    expect(getView().crown).toBe(false);
+    openCrown();
+    writeRide({ ride: { line: "BL", station: "sa", docked: false, playing: true } });
+    expect(getView().crown).toBe(false);
+    expect(now()).toEqual({ kind: "none" });
+  });
+
+  it("清單沒開時 pickCrownStation 不做事", () => {
+    pickCrownStation("sa");
+    expect(now()).toEqual({ kind: "none" });
   });
 });

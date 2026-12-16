@@ -15,7 +15,7 @@ import {
   setCommute,
   setSearching,
 } from "../state/view";
-import { inRects, isPrimaryPress, tapResult, TAP_SLOP, type TapInput } from "./tap";
+import { crownWins, inRects, isPrimaryPress, tapResult, TAP_SLOP, type TapInput } from "./tap";
 
 const base: TapInput = {
   riding: false,
@@ -176,5 +176,38 @@ describe("tapResult：拉一條通勤線（3.25）", () => {
     expect(tap({ route, current })).toEqual({ kind: "close" });
     // 流向標籤照舊不選（通勤時緞帶讓路，平常不會有標籤）
     expect(tap({ route, current, station: "s7", onLabel: true })).toEqual({ kind: "none" });
+  });
+});
+
+describe("皇冠的點選（8.2）", () => {
+  it("點皇冠＝打開「這個時段最忙」；比站、區優先，但在流向標籤、面板、拖曳、搭乘之後", () => {
+    expect(tap({ crown: true, station: "s1", districtAt: () => "D1" })).toEqual({ kind: "crown" });
+    expect(tap({ crown: true, onLabel: true })).toEqual({ kind: "none" });
+    expect(tap({ crown: true, panelOpen: true })).toEqual({ kind: "dismiss" });
+    expect(tap({ crown: true, maxMove: TAP_SLOP + 1 })).toEqual({ kind: "none" });
+    expect(tap({ crown: true, riding: true })).toEqual({ kind: "none" });
+    expect(tap({ crown: true, primary: false })).toEqual({ kind: "none" });
+  });
+
+  it("不和 3.25 搶：瞄準時點到環或站照樣發射、其他地方是不找了；通勤卡開著時皇冠不算", () => {
+    expect(tap({ crown: true, aim: { o: "sa" }, ring: "sb" })).toEqual({ kind: "launch", id: "sb" });
+    expect(tap({ crown: true, aim: { o: "sa" } })).toEqual({ kind: "cancelAim" });
+    expect(tap({ crown: true, route: { o: "sa", d: "sb" }, station: "sc" })).toEqual({ kind: "launch", id: "sc" });
+    expect(tap({ crown: true, route: { o: "sa", d: "sb" } })).toEqual({ kind: "none" });
+  });
+
+  it("crownWins：皇冠 22px 內（直徑 44px＝--tap）；同時在站珠半徑裡時看哪個近", () => {
+    const crown = { x: 100, y: 70 };
+    const bead = [{ id: "s1", x: 100, y: 100 }];
+    expect(crownWins(crown, [], 100, 70)).toBe(true);
+    expect(crownWins(crown, [], 100 + 22, 70)).toBe(true);
+    expect(crownWins(crown, [], 100 + 23, 70)).toBe(false);
+    expect(crownWins(null, [], 100, 70)).toBe(false);
+    // 皇冠與站珠中間偏皇冠：皇冠；偏站珠或點在站珠上：站
+    expect(crownWins(crown, bead, 100, 80)).toBe(true);
+    expect(crownWins(crown, bead, 100, 90)).toBe(false);
+    expect(crownWins(crown, bead, 100, 100)).toBe(false);
+    // 站珠不在半徑裡就不算競爭
+    expect(crownWins(crown, [{ id: "far", x: 100, y: 75 + 40 }], 100, 75)).toBe(true);
   });
 });

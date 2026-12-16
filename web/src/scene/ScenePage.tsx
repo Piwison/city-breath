@@ -7,6 +7,7 @@
 // 碰到場景或卡片就暫停搭乘。到終點時控制列多一顆分享、按下車換成「在 X 下車」小卡（分享＋回到首頁）（3.24）。
 // 首頁三條路（3.24，原型 C「一個底座」）：沒開卡時下方只有底座（HomeDeck.tsx）——看城市呼吸的時間軸、
 // 找你的站｜搭板南線｜⋯更多；「回到全景」只在鏡頭動過或選了東西時貼在底座或小卡右上方。上方不再放按鈕。
+// 這個時段最忙皇冠（8.2）：場景裡的皇冠跟著第一名跳，上方第二排的名牌（只在首頁）；點名牌或皇冠開前 3 名的卡，點一列換成車站卡。
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NeutralToneMapping } from "three";
@@ -15,6 +16,7 @@ import { bootDone } from "../boot";
 import { AimCard } from "../card/AimCard";
 import { CardSwap } from "../card/CardFrame";
 import { CommuteCard } from "../card/CommuteCard";
+import { CrownCard } from "../card/CrownCard";
 import { DistrictCard } from "../card/DistrictCard";
 import { StationCard } from "../card/StationCard";
 import { loadBasemap, loadDistrictFlows, loadDistricts, loadMonths, loadStations } from "../data/load";
@@ -53,6 +55,7 @@ import { CameraRig, type CameraLink } from "./CameraRig";
 import { CommuteFx, CommuteLayer } from "./Commute";
 import type { CommuteLink } from "./commuteFx";
 import { Clouds } from "./Clouds";
+import { Crown, CrownMarker, CrownPlate, type CrownLink } from "./Crown";
 import { Daylight, type FrameLight } from "./Daylight";
 import { DistrictKeys } from "./DistrictKeys";
 import { DistrictLabelLayer, DistrictLabelProjector, type LabelBoard, type LabelEls } from "./DistrictLabels";
@@ -91,6 +94,8 @@ interface Overlays {
   stations: StationLink;
   /** 拉一條通勤線（3.25）：目標環的螢幕位置（點擊判斷）、場景上方的 SVG 與弧頂標籤 */
   commute: CommuteLink;
+  /** 這個時段最忙皇冠（8.2）：皇冠中心的螢幕位置（點擊判斷）與畫面上的定位點 */
+  crown: CrownLink;
 }
 
 function World({
@@ -152,6 +157,8 @@ function World({
       />
       {/* 拉一條通勤線（3.25）：目標環、通勤弧線、光點；站珠位置在 Stations 之後讀（同一格） */}
       <CommuteFx view={view} index={stations} stations={overlays.stations} link={overlays.commute} board={overlays.board} scale={overlays.legend} reduced={reduced} />
+      {/* 這個時段最忙皇冠（8.2）：浮在第一名的站珠上（站珠位置在 Stations 之後讀，同一格） */}
+      <Crown view={view} index={stations} stations={overlays.stations} link={overlays.crown} board={overlays.board} reduced={reduced} />
       <Clouds box={box} reduced={reduced} />
       <DistrictLabelProjector view={view} els={overlays.labels} visible={showLabels} board={overlays.board} />
       <CameraRig reduced={reduced} box={box} link={overlays.camera} />
@@ -162,6 +169,7 @@ function World({
         press={overlays.press}
         board={overlays.board}
         commute={overlays.commute}
+        crown={overlays.crown}
       />
       <SelectionCamera view={view} index={stations} reduced={reduced} />
       <RideCamera path={ride} view={view} reduced={reduced} />
@@ -255,7 +263,8 @@ function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink;
   const ride = useView((s) => s.ride);
   const riding = ride !== null;
   const about = useView((s) => s.about !== null);
-  const card = cardOf({ district, station, commute, ride });
+  const crown = useView((s) => s.crown);
+  const card = cardOf({ district, station, commute, ride, crown });
   const key = cardKey(card);
   // 上一張卡被這一張取代＝換面（掛上時讀一次）
   const prev = useRef<string | null>(null);
@@ -276,7 +285,8 @@ function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink;
         source={data.flows}
         lineNames={data.lineNames}
         districtNames={data.districtNames}
-        backTo={district ? data.districtNames.get(district) : undefined}
+        // 從行政區卡進來回到那一區；從「這個時段最忙」點進來回到前 3 名（8.2）
+        backTo={district ? data.districtNames.get(district) : crown ? "這個時段最忙" : undefined}
         // 搭乘中流向不畫（8.6），卡底的緞帶圖例也不放
         legend={riding ? undefined : legend}
         // 板南線車站卡的「搭這條線」（8.6）：這站在搭乘路線上、還沒在搭
@@ -284,6 +294,7 @@ function Bottom({ data, legend, calm, ui }: { data?: Loaded; legend: LegendLink;
         onRide={() => startRide(card.id, calm)}
       />
     );
+  else if (data && card.kind === "crown") node = <CrownCard key={key} stations={data.stations} source={data.flows} />;
   else if (data && card.kind === "district")
     node = (
       <DistrictCard
@@ -394,6 +405,7 @@ export default function ScenePage() {
       press: {},
       stations: { els: new Map(), spots: [], beads: new Map(), beadVersion: 0 },
       commute: { rings: [], svg: null, label: null },
+      crown: { spot: null, marker: null },
     }),
     [labels, flowLabels],
   );
@@ -481,8 +493,11 @@ export default function ScenePage() {
     const bottom = () => dock.current?.querySelector<HTMLElement>(".scene-dock:not([hidden]), .card") ?? null;
     // 「回到全景」膠囊（3.24）在底座或小卡右上方：停駛提示與流向標籤再往上讓
     const pill = () => dock.current?.querySelector<HTMLElement>(".home-recenter") ?? null;
+    // 上方第二排的「這個時段最忙」名牌（8.2）：在 .scene-top 裡、絕對定位，量的時候一起算（流向標籤讓到它下面）
+    const plate = () => top.current?.querySelector<HTMLElement>(".crown-plate") ?? null;
     const measure = () => {
-      const t = top.current?.getBoundingClientRect();
+      const tops0 = [top.current, plate()].map((el) => el?.getBoundingClientRect()).filter((r): r is DOMRect => !!r && r.height > 0);
+      const t = tops0.length ? tops0.reduce((a, b) => (b.bottom > a.bottom ? b : a)) : undefined;
       const d = bottom()?.getBoundingClientRect();
       const tops = [pill()]
         .map((el) => el?.getBoundingClientRect())
@@ -497,13 +512,15 @@ export default function ScenePage() {
     };
     measure();
     const ro = new ResizeObserver(measure);
-    for (const el of [top.current, bottom(), pill()]) if (el) ro.observe(el);
+    for (const el of [top.current, bottom(), pill(), plate()]) if (el) ro.observe(el);
     // 底座在搜尋、通勤面板打開時收起、關掉時回來，膠囊出現、收起：下方換了元素或 hidden 就重量
     const mo = new MutationObserver(() => {
-      for (const el of [pill(), bottom()]) if (el) ro.observe(el);
+      for (const el of [pill(), bottom(), plate()]) if (el) ro.observe(el);
       measure();
     });
     if (dock.current) mo.observe(dock.current, { childList: true, subtree: true, attributeFilter: ["hidden"] });
+    // 名牌出現、收起（開卡、上車）也重量
+    if (top.current) mo.observe(top.current, { childList: true, subtree: true, attributeFilter: ["hidden"] });
     addEventListener("resize", measure);
     const d = dock.current;
     d?.addEventListener("transitionend", measure);
@@ -612,6 +629,7 @@ export default function ScenePage() {
       {data && <StationLabelLayer index={data.stations} link={overlays.stations} />}
       {data && <FlowLabelLayer els={flowLabels} />}
       {data && <CommuteLayer index={data.stations} link={overlays.commute} />}
+      {data && <CrownMarker link={overlays.crown} />}
       {/* 搭乘中不出時段名與停駛提示（行進中不給說明，8.6） */}
       {data && !riding && <PeriodToast source={data.flows} />}
       {data && !riding && <SleepHint />}
@@ -623,6 +641,8 @@ export default function ScenePage() {
       <div ref={top} className="scene-top">
         {/* 3.24 起上方不放按鈕（都收進底座的「⋯更多」）；只剩打開的連結有問題時的說明 */}
         {notice && <LinkNotice text={notice} onClose={() => setNotice(null)} />}
+        {/* 第二排：這個時段最忙（8.2，決定 2）；只在首頁（沒開卡、沒在搭乘），點了開前 3 名的卡 */}
+        {data && <CrownPlate index={data.stations} />}
       </div>
       {/* 搭乘中碰到卡片（停靠時的車站卡）＝暫停搭乘：讀卡時卡片不會因為出發而收起 */}
       <div ref={dock} onPointerDownCapture={riding ? pauseRide : undefined}>

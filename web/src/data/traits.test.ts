@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import basemapJson from "../../public/data/basemap.json";
 import {
   busiestStations,
+  CROWN_MIN_VOLUME,
+  CROWN_TOP,
+  crownRanking,
+  ratioText,
+  stationUsual,
   daySeries,
   METRIC_KEYS,
   percent,
@@ -219,5 +224,138 @@ describe("格式", () => {
     expect(times(7.669)).toBe("7.7");
     expect(times(1.271)).toBe("1.27");
     expect(percent(0.0491)).toBe("4.9%");
+  });
+});
+
+describe("crownRanking（這個時段最忙皇冠，8.2；2026-12-16 改成跟自己比）", () => {
+  /** 直接從 stations.json 手算（和 traits.ts 分開寫）：出站有紀錄、這小時進出 ≥ 1,000 的站，倍數＝進出 ÷ 營運小時的平均。 */
+  const byHand = (dayType: "weekday" | "holiday", h: number) => {
+    const v = (s: Station, k: number) => {
+      const e = s[dayType].entries[k];
+      const x = s[dayType].exits[k];
+      return e === null && x === null ? null : (e ?? 0) + (x ?? 0);
+    };
+    return real
+      .map((s, i) => {
+        const hours = ALL.map((k) => v(s, k)).filter((x): x is number => x !== null);
+        const usual = hours.reduce((a, b) => a + b, 0) / hours.length;
+        return { i, ok: s.exitsRecorded, now: v(s, h), usual };
+      })
+      .filter((r) => r.ok && r.now !== null && r.now >= 1000 && r.usual > 0)
+      .map((r) => ({ i: r.i, now: r.now!, ratio: r.now! / r.usual }))
+      .sort((a, b) => b.ratio - a.ratio || b.now - a.now || a.i - b.i);
+  };
+  const crownOf = (dayType: "weekday" | "holiday", h: number) => {
+    const b = crownRanking(real, dayType, h);
+    return b.status === "crown" ? real[b.rows[0].index].display : b.status;
+  };
+
+  it("任一小時、兩種日型：皇冠所在站＝倍數最高的站（不到 1 倍時沒有），前 3 名與手算一致", () => {
+    for (const dayType of ["weekday", "holiday"] as const)
+      for (let h = 0; h < 24; h++) {
+        const got = crownRanking(real, dayType, h);
+        const want = byHand(dayType, h);
+        const msg = `${dayType} ${h} 點`;
+        if (want.length && want[0].ratio >= 1) {
+          expect(got.status, msg).toBe("crown");
+          const top = want.filter((r) => r.ratio >= 1).slice(0, CROWN_TOP);
+          expect(got.rows.map((r) => r.index), msg).toEqual(top.map((r) => r.i));
+          got.rows.forEach((r, k) => expect(r.ratio, msg).toBeCloseTo(top[k].ratio, 10));
+        } else expect(got.rows, msg).toEqual([]);
+      }
+  });
+
+  it(`${month} 平日：皇冠跟著時段換站（0、6、23 點沒有一站比平常忙，1 點沒有一站達 1,000 人，2–5 點停駛）`, () => {
+    const want: Record<number, string> = {
+      0: "calm",
+      1: "few",
+      2: "closed",
+      3: "closed",
+      4: "closed",
+      6: "calm",
+      7: "文德",
+      8: "先嗇宮",
+      9: "西湖",
+      10: "台大醫院",
+      14: "台大醫院",
+      15: "忠孝復興",
+      16: "文德",
+      17: "新北投",
+      18: "南港軟體園區",
+      19: "西湖",
+      20: "中山",
+      21: "中山",
+      22: "國父紀念館",
+      23: "calm",
+    };
+    for (const [h, w] of Object.entries(want)) expect(crownOf("weekday", Number(h)), `平日 ${h} 點`).toBe(w);
+    expect(ratioText(crownRanking(real, "weekday", 8).rows[0].ratio)).toBe("4.1");
+    expect(ratioText(crownRanking(real, "weekday", 18).rows[0].ratio)).toBe("3.7");
+  });
+
+  it(`${month} 假日：動物園、中正紀念堂、大安森林公園、劍潭……；0、6、7、23 點沒有皇冠`, () => {
+    const want: Record<number, string> = {
+      0: "calm",
+      6: "calm",
+      7: "calm",
+      10: "動物園",
+      11: "動物園",
+      12: "中正紀念堂",
+      13: "中正紀念堂",
+      14: "大安森林公園",
+      16: "大安森林公園",
+      17: "動物園",
+      18: "劍潭",
+      21: "劍潭",
+      22: "昆陽",
+      23: "calm",
+    };
+    for (const [h, w] of Object.entries(want)) expect(crownOf("holiday", Number(h)), `假日 ${h} 點`).toBe(w);
+  });
+
+  it("名牌人數＝那站車站卡同一小時的進＋出；平常＝營運小時（不是 null）的平均", () => {
+    const [first] = crownRanking(real, "weekday", 8).rows;
+    const s = real[first.index];
+    expect(first.volume).toEqual(stationVolume(s, "weekday", 8));
+    const usual = stationUsual(s, "weekday")!;
+    const open = ALL.filter((h) => stationVolume(s, "weekday", h).value !== null);
+    expect(usual).toBeCloseTo(open.reduce((a, h) => a + stationVolume(s, "weekday", h).value!, 0) / open.length, 10);
+    expect(first.ratio).toBeCloseTo(first.volume.value! / usual, 10);
+  });
+
+  it("停止營運的小時：closed，沒有皇冠", () => {
+    expect(crownRanking(real, "weekday", 3)).toEqual({ status: "closed", rows: [] });
+    expect(crownRanking([station()], "weekday", 3)).toEqual({ status: "closed", rows: [] });
+  });
+
+  it(`門檻：這小時進出不到 ${CROWN_MIN_VOLUME} 人不排名（少於 10 人當然也不排）`, () => {
+    // 平常每小時 100、這小時 900：9 倍但不到門檻
+    const small = station({ id: "small", weekday: { entries: hours((h) => (closed(h) ? null : h === 8 ? 900 : 100)), exits: hours((h) => (closed(h) ? null : 0)) } });
+    expect(crownRanking([small], "weekday", 8)).toEqual({ status: "few", rows: [] });
+    const big = station({ id: "big", weekday: { entries: hours((h) => (closed(h) ? null : h === 8 ? 1000 : 500)), exits: hours((h) => (closed(h) ? null : 0)) } });
+    const b = crownRanking([small, big], "weekday", 8);
+    expect(b.status).toBe("crown");
+    expect(b.rows.map((r) => r.index)).toEqual([1]);
+    const tiny = station({ id: "tiny", weekday: { entries: hours(() => 6), exits: hours(() => 3) } });
+    expect(crownRanking([tiny], "weekday", 8).status).toBe("few");
+  });
+
+  it("倍數最高的不到 1 倍：calm，沒有皇冠；清單只列倍數 ≥ 1 的站", () => {
+    const flat = (now: number, other: number, id: string) =>
+      station({ id, weekday: { entries: hours((h) => (closed(h) ? null : h === 8 ? now : other)), exits: hours((h) => (closed(h) ? null : 0)) } });
+    expect(crownRanking([flat(1000, 2000, "a")], "weekday", 8)).toEqual({ status: "calm", rows: [] });
+    const b = crownRanking([flat(1000, 2000, "a"), flat(3000, 1000, "b")], "weekday", 8);
+    expect(b.status).toBe("crown");
+    expect(b.rows.map((r) => r.index)).toEqual([1]);
+  });
+
+  it("環狀線站（只有進站）不排；同倍數時進出多的在前，再相同照 stations.json 順序；最多 3 名", () => {
+    const loop = station({ id: "loop", exitsRecorded: false, weekday: { entries: hours((h) => (closed(h) ? null : h === 8 ? 9999 : 10)), exits: hours(() => null) } });
+    const peak = (k: number, id: string) =>
+      station({ id, weekday: { entries: hours((h) => (closed(h) ? null : h === 8 ? 2000 * k : 1000 * k)), exits: hours((h) => (closed(h) ? null : 0)) } });
+    expect(crownRanking([loop, peak(1, "p")], "weekday", 8).rows.map((r) => r.index)).toEqual([1]);
+    // 倍數都一樣（每站 8 點是平常的同一個倍數）：進出多的在前
+    const b = crownRanking([peak(1, "a"), peak(3, "b"), peak(2, "c"), peak(3, "d")], "weekday", 8);
+    expect(b.rows.map((r) => r.index)).toEqual([1, 3, 2]);
   });
 });

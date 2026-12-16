@@ -12,6 +12,7 @@
 // 搭乘模式（8.6）：點畫面只暫停搭乘（ScenePage），不選區站、不壓扁區；停靠開卡時鏡頭歸 RideCamera，這裡不飛。
 // 拉一條通勤線（3.25，原型 C）：瞄準時目標環（commuteFx.ts 的 CommuteLink.rings，挪開的也算那一站）最優先、再來是站，
 // 點到就發射、其他地方＝不找了；通勤卡開著時點別站直接改射。鏡頭：發射時帶到起訖中間，返回車站卡時飛回起站。
+// 這個時段最忙皇冠（8.2）：皇冠中心 22px 內（比站珠近時）＝打開「這個時段最忙」卡，排在流向標籤之後、站之前；鏡頭不動。
 import type { CameraControls } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
@@ -25,6 +26,7 @@ import {
   dismissPanels,
   getView,
   launchCommute,
+  openCrown,
   panelOpen,
   refuseAim,
   selectDistrict,
@@ -34,11 +36,12 @@ import {
   useView,
 } from "../state/view";
 import type { CommuteLink } from "./commuteFx";
+import type { CrownLink } from "./Crown";
 import type { LabelBoard } from "./DistrictLabels";
 import type { PressLink } from "./DistrictLift";
 import type { StationLink } from "./Stations";
 import { project } from "./projection";
-import { inRects, isPrimaryPress, nearestSpot, STATION_HIT_PX, tapResult, TAP_SLOP } from "./tap";
+import { crownWins, inRects, isPrimaryPress, nearestSpot, STATION_HIT_PX, tapResult, TAP_SLOP } from "./tap";
 
 export { nearestSpot, STATION_HIT_PX, TAP_SLOP };
 
@@ -49,6 +52,7 @@ export function SelectionInput({
   press,
   board,
   commute,
+  crown,
 }: {
   view: BaseView;
   index: StationIndex;
@@ -56,6 +60,7 @@ export function SelectionInput({
   press: PressLink;
   board: LabelBoard;
   commute: CommuteLink;
+  crown: CrownLink;
 }) {
   const gl = useThree((s) => s.gl);
   const get = useThree((s) => s.get);
@@ -118,7 +123,12 @@ export function SelectionInput({
       const x = e.clientX - r.left;
       const y = e.clientY - r.top;
       // 瞄準時（3.25）點哪裡都不選區，也不壓扁
-      const quiet = panelOpen() || !!getView().commute?.aim || inRects(board.rects, x, y) || nearestSpot(stations.spots, x, y) !== null;
+      const quiet =
+        panelOpen() ||
+        !!getView().commute?.aim ||
+        inRects(board.rects, x, y) ||
+        nearestSpot(stations.spots, x, y) !== null ||
+        crownWins(crown.spot, stations.spots, x, y);
       const id = quiet ? null : districtAt(e);
       down = { pointer: e.pointerId, x: e.clientX, y: e.clientY, id, move: 0 };
       if (id) press.press?.(id, true);
@@ -162,6 +172,8 @@ export function SelectionInput({
         route: commuteReady(c) ? { o: c.o, d: c.d } : null,
         ring: aiming ? nearestSpot(commute.rings, x, y) : null,
         canBeDest,
+        // 皇冠在瞄準、通勤卡時不畫（spot 是 null），這裡照樣只看畫面上的位置
+        crown: crownWins(crown.spot, stations.spots, x, y),
       });
       switch (result.kind) {
         case "launch":
@@ -179,6 +191,11 @@ export function SelectionInput({
           return;
         case "dismiss":
           dismissPanels();
+          return;
+        case "crown":
+          // 這個時段最忙（8.2）：開前 3 名的卡（取代開著的卡）；鏡頭不動
+          navigator.vibrate?.(6);
+          openCrown();
           return;
         case "station":
           navigator.vibrate?.(6);
@@ -217,7 +234,7 @@ export function SelectionInput({
       removeEventListener("pointerup", onUp);
       removeEventListener("pointercancel", onCancel);
     };
-  }, [gl, get, view, index, stations, press, board, commute]);
+  }, [gl, get, view, index, stations, press, board, commute, crown]);
   return null;
 }
 

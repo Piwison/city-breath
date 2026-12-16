@@ -3,7 +3,7 @@ title: '卡片不重疊：拉一條通勤線（原型 C）'
 type: 'feature'
 ticket: '25'
 created: '2026-12-05'
-status: built
+status: done
 baseline_revision: 'd70be74a403f3e8530b4a3486fd6d9fe75feb66c'
 route: 'full'
 route_source: 'auto'

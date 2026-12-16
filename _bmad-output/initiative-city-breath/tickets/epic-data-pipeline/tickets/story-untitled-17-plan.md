@@ -3,7 +3,7 @@ title: '逐日來源區與月檔一起隱藏；沒有數字的格寫「少於 10
 type: 'bugfix'
 ticket: '17'
 created: '2026-12-03'
-status: built
+status: done
 baseline_revision: '38cfa7ae2cc7a37c4206551ca90ec47536ca8de4'
 route: 'full'
 route_source: 'auto'

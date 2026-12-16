@@ -78,7 +78,7 @@ export function FlowLabelProjector({
   }, [top, names, els]);
 
   const P = useMemo(() => new Vector3(), []);
-  const last = useRef({ m: new Matrix4(), w: 0, h: 0, top: null as Arc[] | null, visible: false, safe: -1, sv: -1 });
+  const last = useRef({ m: new Matrix4(), w: 0, h: 0, top: null as Arc[] | null, visible: false, safe: -1, sv: -1, cv: -1 });
   // 標籤大小只在文字換了之後量一次（量的時候要先顯示），鏡頭移動時不再逼瀏覽器重排
   const dims = useRef<{ top: Arc[] | null; wh: [number, number][] }>({ top: null, wh: [] });
   useFrame(({ camera, size }) => {
@@ -89,8 +89,11 @@ export function FlowLabelProjector({
     // 選了區：站名先放，流向標籤讓路；站名換了位置就重算
     const stationFirst = getView().district !== null;
     const sv = stationFirst ? board.stationVersion : -1;
+    // 皇冠（8.2）：流向標籤避開它（蓋在皇冠上的標籤會擋住點皇冠，tap.ts 的 H1 規則）
+    const cv = board.crownVersion ?? 0;
     if (
       L.sv === sv &&
+      L.cv === cv &&
       L.top === top &&
       L.visible === visible &&
       L.safe === safeKey &&
@@ -106,6 +109,7 @@ export function FlowLabelProjector({
     L.visible = visible;
     L.safe = safeKey;
     L.sv = sv;
+    L.cv = cv;
     if (visible && dims.current.top !== top) {
       dims.current.top = top;
       dims.current.wh = els.current.map((el, k) => {
@@ -114,7 +118,8 @@ export function FlowLabelProjector({
         return [el.offsetWidth || 90, el.offsetHeight || 34];
       });
     }
-    const taken: [number, number, number, number][] = stationFirst ? [...board.stationRects] : [];
+    const ahead: [number, number, number, number][] = [...(stationFirst ? board.stationRects : []), ...(board.crownRect ? [board.crownRect] : [])];
+    const taken: [number, number, number, number][] = [...ahead];
     els.current.forEach((el, k) => {
       if (!el) return;
       const a = top[k];
@@ -143,7 +148,7 @@ export function FlowLabelProjector({
       taken.push(spot.rect);
       el.style.transform = `translate(${spot.x.toFixed(1)}px, ${spot.y.toFixed(1)}px) translate(-50%, -100%)`;
     });
-    board.rects = stationFirst ? taken.slice(board.stationRects.length) : taken;
+    board.rects = taken.slice(ahead.length);
     board.version++;
   });
   return null;

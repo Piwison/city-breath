@@ -24,6 +24,9 @@ export interface LabelBoard {
   /** 流向標籤可放的上下界（螢幕像素）：上方 HUD 的下緣、時間軸的上緣；ScenePage 量 */
   safeTop: number;
   safeBottom: number;
+  /** 這個時段最忙皇冠（8.2）在畫面上佔的矩形（不含上下浮）：流向標籤避開它；crownVersion 每次改寫加一 */
+  crownRect?: [number, number, number, number] | null;
+  crownVersion?: number;
 }
 
 /** Canvas 外的 DOM：每區一個標籤。 */
@@ -103,8 +106,12 @@ export function DistrictLabelProjector({
     lastStations.current = board?.stationVersion ?? 0;
     L.lift = lifts.frame;
     L.selected = selected;
-    // 流向標籤與站名先放，區名避開它們（原型 updateLabels）
-    const placed: [number, number, number, number][] = [...(board?.rects ?? []), ...(board?.stationRects ?? [])];
+    // 流向標籤與站名先放，區名避開它們（原型 updateLabels）；也避開皇冠（8.2，皇冠動了流向標籤會重排、version 跟著加一）
+    const placed: [number, number, number, number][] = [
+      ...(board?.rects ?? []),
+      ...(board?.stationRects ?? []),
+      ...(board?.crownRect ? [board.crownRect] : []),
+    ];
     for (const i of order) {
       const el = els.current[i];
       if (!el) continue;
