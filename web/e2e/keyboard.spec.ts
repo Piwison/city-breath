@@ -1,7 +1,7 @@
 // 只用鍵盤（6.5）：Tab、Enter、方向鍵、Esc。開得到也關得掉行政區卡、車站卡、通勤卡；按得到「搭板南線」「找你的站」
 // 「⋯更多」與搭乘的暫停／下一站／下車；每一步焦點都看得見。網頁載入後不用滑鼠、不打字。
 import { expect, test } from "@playwright/test";
-import { deck, expectFocusOn, expectFocusRing, focusedName, open, shot, tabTo } from "./helpers";
+import { deck, expectFocusOn, expectFocusRing, expectOneCard, focusedName, open, shot, tabTo } from "./helpers";
 
 test("行政區卡：Tab 到行政區選單、方向鍵換區、Enter 打開、Esc 關掉", async ({ page }) => {
   await open(page);
@@ -35,7 +35,7 @@ test("行政區卡：Tab 到行政區選單、方向鍵換區、Enter 打開、E
   await expectFocusRing(page);
 });
 
-test("找你的站 → 車站卡 → 通勤卡，Esc 一層一層關回首頁", async ({ page }) => {
+test("找你的站 → 車站卡 → 拉一條通勤線 → 其他站 → 通勤卡，Esc 一層一層關回首頁", async ({ page }) => {
   await open(page);
   await tabTo(page, /^找你的站$/);
   await expectFocusRing(page);
@@ -60,15 +60,29 @@ test("找你的站 → 車站卡 → 通勤卡，Esc 一層一層關回首頁", 
   await expectFocusRing(page);
   await shot(page, "keys-04-station-card");
 
-  // 從這站找通勤：焦點直接到迄站欄位
-  await tabTo(page, /^從這站找通勤$/);
+  // 3.25 拉一條通勤線：同一張卡縮成瞄準列，焦點接到卡片
+  await tabTo(page, /拉一條通勤線/);
   await expectFocusRing(page);
   await page.keyboard.press("Enter");
-  const panel = page.getByRole("dialog", { name: "每天有多少人跟你同路？" });
-  await expect(panel).toBeVisible();
-  await expectFocusOn(page, /^迄站：還沒選/);
+  const aim = page.locator('section.card[data-kind="aim"]');
+  await expect(aim).toBeVisible();
+  await expect(station).toHaveCount(0);
+  await expect(aim).toBeFocused();
+  await expectOneCard(page);
+  // Esc：瞄準列 → 車站卡
+  await page.keyboard.press("Escape");
+  await expect(station).toBeVisible();
+  await expect(station).toBeFocused();
+  await expectOneCard(page);
+  await tabTo(page, /拉一條通勤線/);
   await page.keyboard.press("Enter");
-  await expect(panel.getByRole("searchbox", { name: "選迄站" })).toBeFocused();
+  await expect(aim).toBeFocused();
+  // 其他站：同一張卡展開成搜尋，焦點在輸入框
+  await tabTo(page, /^其他站$/);
+  await expectFocusRing(page);
+  await page.keyboard.press("Enter");
+  await expect(aim.getByRole("searchbox", { name: "選迄站" })).toBeFocused();
+  await expectOneCard(page);
   // 清單：最近用過（起站）→ 第一條線的第一站 → 第二站；起站之外挑一站
   let dest = "";
   for (let i = 0; i < 6 && (dest === "" || dest === origin); i++) {
@@ -84,13 +98,24 @@ test("找你的站 → 車站卡 → 通勤卡，Esc 一層一層關回首頁", 
   await expect(commute.locator("h2")).toHaveText(`${origin} → 到${dest}`);
   await expect(commute).toBeFocused();
   await expectFocusRing(page);
+  await expectOneCard(page);
   await shot(page, "keys-05-commute-card");
 
-  // Esc：通勤卡 → 車站卡 → 首頁
+  // 分享面：Enter 翻過去、Esc 先回到通勤卡那一面（焦點回到分享鈕）
+  await tabTo(page, /^分享$/);
+  await page.keyboard.press("Enter");
+  await expect(commute).toHaveAttribute("data-face", "share");
+  await expectOneCard(page);
+  await page.keyboard.press("Escape");
+  await expect(commute).not.toHaveAttribute("data-face", "share");
+  await expectFocusOn(page, "分享");
+
+  // Esc 一層一層退：通勤卡 → 起站的車站卡 → 首頁
   await page.keyboard.press("Escape");
   await expect(commute).toHaveCount(0);
   await expect(station).toBeVisible();
   await expect(station).toBeFocused();
+  await expectOneCard(page);
   await page.keyboard.press("Escape");
   await expect(station).toHaveCount(0);
   await expect(deck(page)).toBeVisible();

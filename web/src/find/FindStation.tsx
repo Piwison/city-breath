@@ -20,6 +20,7 @@ import { BAD_LINK_FALLBACK, LinkNotice, NEEDS_3D, staleLink } from "../share/Lin
 import { clearViewQuery, parseQuery, planLink, showLatestMonth } from "../state/url";
 import {
   clearCommute,
+  commutePanel,
   commuteReady,
   openAbout,
   openCommute,
@@ -64,8 +65,8 @@ export function FindStation({
   onOpenChange: (open: boolean) => void;
 }) {
   const commuteOpen = useView((s) => s.commute !== null);
-  // 起訖選齊＝通勤卡（ScenePage 的 Bottom），通勤面板收起
-  const commuteCard = useView((s) => commuteReady(s.commute));
+  // 起訖選齊＝通勤卡（ScenePage 的 Bottom），通勤面板收起；從車站卡拉一條通勤線（3.25）是卡上的瞄準列，也不是這個面板
+  const panel = useView((s) => commutePanel(s.commute));
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   // 通勤面板打開（車站卡「從這站找通勤」）時收起搜尋
   useEffect(() => {
@@ -98,7 +99,7 @@ export function FindStation({
           />
         </Sheet>
       )}
-      {commuteOpen && !commuteCard && model && stations && month && <CommuteSheet model={model} stations={stations} month={month} />}
+      {panel && model && stations && month && <CommuteSheet model={model} stations={stations} month={month} />}
     </>
   );
 }

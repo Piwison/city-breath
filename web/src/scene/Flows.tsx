@@ -27,7 +27,7 @@ import {
   type StationIndex,
 } from "../data/views";
 import { sleepAt } from "../state/service";
-import { getView, time, useView } from "../state/view";
+import { commuteReady, getView, time, useView } from "../state/view";
 import type { LabelBoard } from "./DistrictLabels";
 import { anchorsOf, arcsOf, bez, bezTan, fract, ribbonGeometries, scaleTo, type Paint } from "./flowGeometry";
 import { FlowLabelProjector, type FlowLabelEls } from "./FlowLabels";
@@ -66,8 +66,9 @@ export function Flows({ view, source, stations, labels, board, scale, reduced }:
   const hour = useView((s) => s.hour);
   const still = useView((s) => s.still);
   const dayType = useView((s) => s.dayType);
-  // 搭乘模式（8.6）不畫流向與它的人數標籤：行進中不給資訊，停靠時的資訊在車站卡（先玩，再給資訊）
-  const visible = useView((s) => s.layers.flow && s.ride === null);
+  // 搭乘模式（8.6）不畫流向與它的人數標籤：行進中不給資訊，停靠時的資訊在車站卡（先玩，再給資訊）。
+  // 拉一條通勤線（3.25，原型 README 決定 7）：瞄準與通勤時站對站緞帶讓路，場景只留目標環與通勤弧線
+  const visible = useView((s) => s.layers.flow && s.ride === null && !(s.commute?.aim || commuteReady(s.commute)));
   const district = useView((s) => s.district);
   const station = useView((s) => s.station);
   const focus = useView((s) => s.focus);

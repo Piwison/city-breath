@@ -31,9 +31,15 @@
   --dur-enter: 220ms;    /* 浮出提示的進出（時段名，3.3） */
   --dur-sheet: 380ms;    /* 小卡兩段高度的切換（3.22）：放開手指後滑到摘要／完整 */
   --dur-boot: 520ms;     /* 品牌載入畫面淡出、接場景（6.2） */
+  /* 3.25 拉一條通勤線（原型 C）：鏡頭帶到起訖中間、弧線畫出、落點漣漪、目標環一呼一吸 */
+  --dur-camera: 720ms;
+  --dur-arc: 560ms;
+  --dur-ripple: 640ms;
+  --dur-pulse: 1600ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-pop: cubic-bezier(0.2, 1.6, 0.4, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); /* iOS sheet 的曲線（3.22） */
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);  /* 畫面上的移動（彗星頭沿弧線）：ease-in-out（3.25） */
 
   /* ── 捷運路線：臺北捷運路線資料服務（data.taipei）LineColor ── */
   --line-br: #b57a25;
@@ -142,5 +148,9 @@
     --dur-enter: 0ms;
     --dur-sheet: 0ms;
     --dur-boot: 0ms;
+    --dur-camera: 0ms;
+    --dur-arc: 0ms;
+    --dur-ripple: 0ms;
+    --dur-pulse: 0ms;
   }
 }

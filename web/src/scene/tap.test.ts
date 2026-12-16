@@ -139,3 +139,42 @@ describe("state/view.ts：M4 與 M1 的狀態", () => {
     closeAbout();
   });
 });
+
+// ── 3.25 拉一條通勤線（原型 C）：目標環優先於流向標籤與行政區；瞄準時點站＝發射、別處＝不找了；通勤卡開著時點別站＝改射 ──
+describe("tapResult：拉一條通勤線（3.25）", () => {
+  const aim = { o: "s0" };
+  const loop = (id: string) => id !== "sloop";
+
+  it("瞄準：點到目標環（挪開的也算那一站）＝發射，比流向標籤、站、行政區都優先", () => {
+    expect(tap({ aim, ring: "s3", onLabel: true, station: "s9", districtAt: () => "D1", canBeDest: loop })).toEqual({ kind: "launch", id: "s3" });
+  });
+
+  it("瞄準：點到其他站＝發射；環狀線站不發射（說明）；點起站本身、地塊、天空＝不找了（不選區）", () => {
+    expect(tap({ aim, station: "s5", canBeDest: loop })).toEqual({ kind: "launch", id: "s5" });
+    expect(tap({ aim, station: "sloop", canBeDest: loop })).toEqual({ kind: "refuse", id: "sloop" });
+    expect(tap({ aim, station: "s0" })).toEqual({ kind: "cancelAim" });
+    expect(tap({ aim, districtAt: () => "D1" })).toEqual({ kind: "cancelAim" });
+    expect(tap({ aim, onLabel: true })).toEqual({ kind: "cancelAim" });
+    expect(tap({ aim })).toEqual({ kind: "cancelAim" });
+  });
+
+  it("瞄準時照樣：拖曳、非主按鍵、搭乘中不算點；面板開著只收面板", () => {
+    expect(tap({ aim, ring: "s3", maxMove: TAP_SLOP + 1 })).toEqual({ kind: "none" });
+    expect(tap({ aim, ring: "s3", primary: false })).toEqual({ kind: "none" });
+    expect(tap({ aim, ring: "s3", riding: true })).toEqual({ kind: "none" });
+    expect(tap({ aim, ring: "s3", panelOpen: true })).toEqual({ kind: "dismiss" });
+  });
+
+  it("通勤卡開著：點別站＝直接改射；點起站、迄站不做事；環狀線站不改射；點區照舊開行政區卡、空白處關卡", () => {
+    const route = { o: "s0", d: "s1" };
+    const current = { district: null, station: "s0", commute: true };
+    expect(tap({ route, current, station: "s7", canBeDest: loop })).toEqual({ kind: "launch", id: "s7" });
+    expect(tap({ route, current, station: "s0" })).toEqual({ kind: "none" });
+    expect(tap({ route, current, station: "s1" })).toEqual({ kind: "none" });
+    expect(tap({ route, current, station: "sloop", canBeDest: loop })).toEqual({ kind: "none" });
+    expect(tap({ route, current, districtAt: () => "D2" })).toEqual({ kind: "district", id: "D2" });
+    expect(tap({ route, current })).toEqual({ kind: "close" });
+    // 流向標籤照舊不選（通勤時緞帶讓路，平常不會有標籤）
+    expect(tap({ route, current, station: "s7", onLabel: true })).toEqual({ kind: "none" });
+  });
+});

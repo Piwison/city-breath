@@ -234,6 +234,59 @@
 }
 .slabel i { width: 7px; height: 7px; border-radius: var(--radius-pill); flex: none; }
 .slabel[data-on="true"] { font-weight: 700; border-color: var(--hud-accent); }
+
+/* ── 3.25 拉一條通勤線（原型 C）：目標環、發射台、端點、漣漪（SVG）與弧頂標籤。位置由 Commute.tsx 每格寫；不擋點擊 ── */
+.commute-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.commute-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.commute-svg [data-off] { display: none; }
+.c-leader { stroke: var(--commute); stroke-width: 1.5; }
+.c-bead { fill: var(--commute); }
+.c-ring { fill: none; stroke: var(--commute); stroke-width: 2.5; }
+.c-core { fill: var(--commute); }
+.c-rank { fill: var(--hud-on); font-family: var(--font); font-size: var(--text-2xs); font-weight: 700; }
+/* 一呼一吸：往外擴散後淡出（--dur-pulse）；減少動態或靜態模式不畫（Commute.tsx），系統設定再保險一次 */
+.c-pulse {
+  fill: none;
+  stroke: var(--commute);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: c-breathe var(--dur-pulse) var(--ease-out) infinite;
+}
+@keyframes c-breathe {
+  from { transform: scale(0.7); opacity: 0.9; }
+  to { transform: scale(1.9); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c-pulse { display: none; }
+}
+.c-launch circle { fill: var(--hud-bg); stroke: var(--commute); stroke-width: 3; }
+.c-origin circle { fill: var(--hud-bg); stroke: var(--commute); stroke-width: 3; }
+.c-dest-dot { fill: var(--commute); stroke: var(--hud-bg); stroke-width: 2; transform-box: fill-box; transform-origin: center; }
+.c-ripple { fill: none; stroke: var(--commute); stroke-width: 2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+
+/* 弧頂標籤：像流向標籤，通勤色框，數字大一號；落地後淡入 */
+.clabel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  padding: 4px 10px 5px;
+  border-radius: var(--radius-sm);
+  background: var(--hud-bg);
+  border: 2px solid var(--commute);
+  box-shadow: 0 6px 16px var(--hud-shadow);
+  color: var(--hud-ink);
+  white-space: nowrap;
+  will-change: transform;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+@starting-style {
+  .clabel:not([hidden]) { opacity: 0; }
+}
+.clabel .route { display: flex; align-items: center; gap: 4px; font-size: var(--text-2xs); color: var(--hud-muted); }
+.clabel .route i { width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--commute); }
+.clabel b { font-size: var(--text-md); line-height: 1.15; }
 .scene-dock .play {
   flex: none;
   width: var(--tap);
