@@ -696,6 +696,9 @@
 .crown-rank .k { font-size: var(--text-2xs); color: var(--hud-muted); min-width: 1ch; }
 .crown-rank .crown-line { width: 8px; height: 8px; border-radius: var(--radius-pill); flex: none; }
 .crown-rank .go { margin-left: 4px; font-size: var(--text-2xs); color: var(--hud-accent); font-weight: 700; }
+.crown-rank .v b { font-size: var(--text-sm); font-weight: 700; color: var(--hud-ink); }
+/* 沒有皇冠的時段（2026-12-16）：皇冠圖示淡一點，說明照樣看得到 */
+.crown-plate[data-none] .crown-icon { opacity: 0.45; }
 .card[data-kind="crown"] .card-kicker { display: inline-flex; align-items: center; gap: 4px; }
 .card[data-kind="crown"] .card-kicker .crown-icon { width: 14px; height: 12px; }
 

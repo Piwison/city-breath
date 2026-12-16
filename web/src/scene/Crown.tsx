@@ -1,5 +1,6 @@
 // 這個時段最忙皇冠（8.2，決定 2：不用會被當成即時的字）：場景裡一頂皇冠浮在這個時段進出最多的站上，上方第二排一塊名牌。
-// 第一名只從 data/traits.ts 的 crownRanking 來（AD-26：stations.json 該日型、整點的進站＋出站，同車站卡；環狀線、少於 10 人不排）。
+// 第一名只從 data/traits.ts 的 crownRanking 來（AD-26）：2026-12-16 Piwi 改成「跟自己比最忙」——這小時的進出（＝車站卡同一小時的
+// 進站＋出站）是這站平常每小時的幾倍，至少 1,000 人才排；環狀線、少於 10 人不排；倍數最高的不到 1 倍時沒有皇冠。
 // 播放中只在整點換（訂閱整數 hour，不內插）。點名牌或點皇冠開「這個時段最忙」卡（前 3 名，card/CrownCard.tsx）。
 //
 // 繪製（AD-6、AD-11）：皇冠是一個合併幾何的 mesh（一個 draw call、不投影：陰影圖只在光動時重畫，會留下舊影子），
@@ -15,8 +16,7 @@ import gsap from "gsap";
 import { useEffect, useMemo, useRef } from "react";
 import { BackSide, ConeGeometry, CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, SphereGeometry, Vector3, type BufferGeometry } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { formatCount } from "../data/format";
-import { crownRanking, type StationVolume } from "../data/traits";
+import { CROWN_MIN_VOLUME, crownRanking, ratioText, type CrownBoard, type CrownRow } from "../data/traits";
 import { stationLabel, type BaseView, type StationIndex } from "../data/views";
 import { FOCUS, rescueFocus } from "../state/focus";
 import { openCrown, time, useView } from "../state/view";
@@ -46,20 +46,24 @@ export interface CrownLink {
   marker: HTMLDivElement | null;
 }
 
-export interface CrownTop {
+export interface CrownTop extends CrownRow {
   id: string;
-  index: number;
-  volume: StationVolume;
 }
 
-/** 這個時段的第一名（沒有＝停止營運或全部少於 10 人）。Canvas 內外各自訂閱，算法同一個純函式。 */
-export function useCrownTop(index: StationIndex): CrownTop | null {
+/** 這個時段的排名狀態（traits.ts crownRanking）。Canvas 內外各自訂閱，算法同一個純函式。 */
+export function useCrownBoard(index: StationIndex): CrownBoard {
   const hour = useView((s) => s.hour);
   const dayType = useView((s) => s.dayType);
+  return useMemo(() => crownRanking(index.stations, dayType, hour, 1), [index, dayType, hour]);
+}
+
+/** 這個時段戴皇冠的站（沒有＝停止營運、沒有一站夠多人、或沒有一站比自己平常忙）。 */
+export function useCrownTop(index: StationIndex): CrownTop | null {
+  const board = useCrownBoard(index);
   return useMemo(() => {
-    const [first] = crownRanking(index.stations, dayType, hour, 1);
-    return first ? { id: index.stations[first.index].id, index: first.index, volume: first.volume } : null;
-  }, [index, dayType, hour]);
+    const first = board.status === "crown" ? board.rows[0] : undefined;
+    return first ? { ...first, id: index.stations[first.index].id } : null;
+  }, [board, index]);
 }
 
 /** 皇冠的幾何：一圈底座＋五個尖角＋尖角上的小珠，合成一個 BufferGeometry；高 1、底部中心在原點。 */
@@ -347,51 +351,59 @@ export function CrownIcon() {
 }
 
 /**
- * 上方第二排的名牌（決定 2）：「這個時段最忙」、站名、整點的進出人數（＝車站卡同一小時的進＋出，標明「進出」）。
- * 只在首頁出（plateShown）；點了開「這個時段最忙」卡。按鈕高 --tap（44px）。人數經 format.ts。
+ * 上方第二排的名牌（決定 2）：「這個時段最忙」、站名、「平常的 4.1 倍」（2026-12-16：跟自己比，一眼看得出是和這站平常比）。
+ * 有營運但沒有皇冠時寫清楚為什麼（沒有一站比自己平常更忙／沒有一站進出達 1,000 人）。只在首頁出（plateShown）；
+ * 點了開「這個時段最忙」卡。按鈕高 --tap（44px）。倍數小數點後一位。
  */
 export function CrownPlate({ index }: { index: StationIndex }) {
+  const board = useCrownBoard(index);
   const top = useCrownTop(index);
-  const shown = useView((s) => plateShown(s, top !== null));
+  const shown = useView((s) => plateShown(s, board.status !== "closed"));
   const s = top ? index.stations[top.index] : null;
-  const count = top ? formatCount(top.volume.value) : "";
   const ref = useRef<HTMLButtonElement>(null);
   // 鍵盤（6.5 的做法）：從名牌打開的卡關掉、名牌回來時，焦點掉了就接回名牌（比底座優先）。
   // 名牌在卡片打開那一刻就藏起來了，卡框記不到「打開它的元素」，所以由名牌自己登記。
   const opened = useRef(false);
-  const visible = shown && !!s;
+  const visible = shown;
   useEffect(() => {
     if (!visible || !opened.current) return;
     opened.current = false;
     rescueFocus(FOCUS.opener, () => ref.current);
   }, [visible]);
+  const none = board.status === "few" ? `沒有一站進出達 ${CROWN_MIN_VOLUME.toLocaleString("zh-TW")} 人` : "沒有一站比自己平常更忙";
+  const label = s && top
+    ? `這個時段最忙：${s.display}，是平常每小時的 ${ratioText(top.ratio)} 倍。看前 3 名`
+    : board.status === "closed" ? undefined : `這個時段${none}。看說明`;
   return (
     <button
       ref={ref}
       type="button"
       className="hud crown-plate"
+      data-none={s ? undefined : ""}
       hidden={!visible}
-      aria-label={s ? `這個時段最忙：${s.display}，進出 ${count}。看前 3 名` : undefined}
+      aria-label={label}
       // 打開就停在這個整點（共用卡框掛上時暫停播放）
       onClick={() => {
         opened.current = true;
         openCrown();
       }}
     >
-      {s && top && (
+      <CrownIcon />
+      <span className="crown-plate-k">這個時段最忙</span>
+      {s && top ? (
         <>
-          <CrownIcon />
-          <span className="crown-plate-k">這個時段最忙</span>
           <span className="crown-plate-name" key={top.id}>
             <i style={{ background: `var(${index.token(top.index)})` }} aria-hidden="true" />
             {stationLabel(s.display)}
           </span>
-          <span className="crown-plate-v num">進出 {count}</span>
-          <span className="crown-plate-go" aria-hidden="true">
-            ›
-          </span>
+          <span className="crown-plate-v num">平常的 {ratioText(top.ratio)} 倍</span>
         </>
+      ) : (
+        <span className="crown-plate-v">{none}</span>
       )}
+      <span className="crown-plate-go" aria-hidden="true">
+        ›
+      </span>
     </button>
   );
 }

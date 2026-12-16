@@ -26,20 +26,21 @@ export function hopArc(p: number): number {
 
 /**
  * 場景裡畫不畫皇冠（也就是點不點得到）：車站圖層開著、沒在搭乘、沒在拉通勤線或看通勤卡（3.25 的目標環、弧線不被搶）。
- * 有沒有第一名（停止營運、全部少於 10 人時沒有）由呼叫端看 crownRanking。
+ * 有沒有第一名（停止營運、沒有一站夠多人、沒有一站比自己平常忙時沒有）由呼叫端看 crownRanking。
  */
 export function crownInScene(s: Pick<ViewState, "layers" | "ride" | "commute">): boolean {
   return s.layers.station && s.ride === null && s.commute === null;
 }
 
 /**
- * 上方第二排的名牌出不出：只在首頁（沒有卡、沒在搭乘、搜尋與關於沒開、沒有通勤面板）而且這個時段有第一名。
- * 卡片打開時名牌讓路（體驗原則 5：場景讓出位置），卡上就有答案。
+ * 上方第二排的名牌出不出：只在首頁（沒有卡、沒在搭乘、搜尋與關於沒開、沒有通勤面板）而且這個時段有營運。
+ * 有營運但沒有皇冠（沒有一站比自己平常忙、沒有一站夠多人）時名牌照樣出，寫清楚為什麼沒有皇冠（2026-12-16）；
+ * 停止營運時不出（停駛提示在下方）。卡片打開時名牌讓路（體驗原則 5：場景讓出位置），卡上就有答案。
  */
 export function plateShown(
   s: Pick<ViewState, "ride" | "searching" | "about" | "commute" | "district" | "station" | "crown">,
-  hasCrown: boolean,
+  operating: boolean,
 ): boolean {
-  if (!hasCrown || s.ride !== null || s.searching || s.about !== null) return false;
+  if (!operating || s.ride !== null || s.searching || s.about !== null) return false;
   return s.commute === null && s.district === null && s.station === null && !s.crown;
 }
