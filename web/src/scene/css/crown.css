@@ -1,13 +1,9 @@
 /* 這個時段最忙（Crown.tsx、card/CrownCard.tsx）。 */
 
-/* ── 8.2 這個時段最忙：上方第二排的名牌、場景裡皇冠的定位點（落地漣漪） ─────────────── */
-/* 名牌：第一排（打開的連結有問題時的說明）之下、置中；高 --tap；只在首頁出（Crown.tsx plateShown） */
+/* ── 8.2 這個時段最忙：最上面的名牌、場景裡皇冠的定位點（落地漣漪） ─────────────── */
+/* 名牌：最上面一排、置中（3.27；有連結說明時排在它下面，page.css 的 .scene-top）；高 --tap；只在首頁出（Crown.tsx plateShown） */
 .crown-plate {
-  position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 12px + var(--tap) + 8px);
-  left: 50%;
-  translate: -50% 0;
-  max-width: calc(100vw - 24px);
+  max-width: 100%;
   min-height: var(--tap);
   padding: 0 12px 0 10px;
   border-radius: var(--radius-pill);
@@ -75,7 +71,5 @@
 
 /* 手機橫放（高度不到 480px，3.26）：名牌靠左上角 */
 @media (orientation: landscape) and (max-height: 480px) {
-  .crown-plate { top: calc(env(safe-area-inset-top, 0px) + 12px); left: calc(env(safe-area-inset-left, 0px) + 12px); translate: none; }
-  /* 上方有連結說明時，名牌照樣讓到它下面 */
-  .scene-top:has(.scene-notice) .crown-plate { top: calc(env(safe-area-inset-top, 0px) + 12px + var(--tap) + 8px); }
+  .crown-plate { align-self: flex-start; margin-left: env(safe-area-inset-left, 0px); }
 }

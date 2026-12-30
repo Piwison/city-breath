@@ -31,6 +31,7 @@ import { useUnlock } from "../state/badges";
 import { useFoundBadges } from "../state/progress";
 import { time, useView } from "../state/view";
 import { readDuration } from "../styles/tokens";
+import { zoomOf } from "./CameraRig";
 import { crownHeight, crownInScene, CROWN_GAP } from "./crown";
 import { beadOf, useCrownTop } from "./Crown";
 import { sunAt } from "./daylight";
@@ -41,6 +42,16 @@ import { useTokenColor } from "./useTokenColor";
 /** 寶石在畫面上大約多高（px，比皇冠的 30px 小一點）、最小的世界高度（場景單位）。 */
 export const GEM_PX = 26;
 export const GEM_MIN = 0.5;
+/** 全景時寶石縮成幾成、光暈小多少（3.27）：八顆都擠在市中心，全景退一步，讓流向是主角；一放大就回到原本的大小。 */
+export const GEM_OVERVIEW = 0.76;
+const HALO_OVERVIEW = 0.8;
+/** 鏡頭離多遠（÷開場的距離）時是原本的大小、多遠時是全景的大小。 */
+const GEM_ZOOM: [number, number] = [0.55, 0.9];
+/** 全景的程度 0–1（0＝放大到細節、1＝全景）。zoom＝鏡頭距離 ÷ 開場的距離。 */
+export function overview(zoom: number): number {
+  const t = Math.min(1, Math.max(0, (zoom - GEM_ZOOM[0]) / (GEM_ZOOM[1] - GEM_ZOOM[0])));
+  return t * t * (3 - 2 * t);
+}
 /** 找到的寶石縮成幾倍（原型 0.7）。 */
 export const GEM_FOUND_SCALE = 0.7;
 /** 光暈是寶石高的幾倍、呼吸的幅度。 */
@@ -133,6 +144,7 @@ export function Gems({
   const still = useView((s) => s.still);
   const calm = reduced || still;
   const size = useThree((s) => s.size);
+  const controls = useThree((s) => s.controls) as { distance?: number } | null;
   const found = useFoundBadges(month);
   const unlock = useUnlock();
   const crownTop = useCrownTop(index);
@@ -233,6 +245,7 @@ export function Gems({
     const pulseMs = calm ? 0 : readDurationCached();
     const breath = pulseMs ? 0.5 + 0.5 * Math.sin((A.t * 1000 * Math.PI * 2) / pulseMs) : 0.5;
     const crownId = crownTop?.id ?? null;
+    const far = overview(zoomOf(controls, camera));
     const spots: GemLink["spots"] = [];
     const rects: [number, number, number, number][] = [];
     let key = "";
@@ -245,7 +258,7 @@ export function Gems({
         halos.setMatrixAt(k, tmp.M);
         return;
       }
-      const H0 = crownHeight(camera.position.distanceTo(bead), fov, size.height, GEM_PX, GEM_MIN);
+      const H0 = crownHeight(camera.position.distanceTo(bead), fov, size.height, GEM_PX * (1 + (GEM_OVERVIEW - 1) * far), GEM_MIN);
       const H = H0 * (1 - (1 - GEM_FOUND_SCALE) * g.found.v) * g.pop.v;
       // 皇冠也在這站：讓到皇冠上面（皇冠約 30px 高，CROWN_GAP 同皇冠的離站珠距離）
       const crownH = id === crownId ? crownHeight(camera.position.distanceTo(bead), fov, size.height) : 0;
@@ -261,7 +274,7 @@ export function Gems({
       gems.setMatrixAt(k, tmp.M);
       gems.setColorAt(k, tmp.C.copy(gemColor).lerp(foundColor, g.found.v));
       // 光暈：只有還沒找到的發光；面向鏡頭
-      const hs = H0 * HALO * (1 + HALO_BREATH * (breath - 0.5) * 2) * (1 - g.found.v);
+      const hs = H0 * HALO * (1 + (HALO_OVERVIEW - 1) * far) * (1 + HALO_BREATH * (breath - 0.5) * 2) * (1 - g.found.v);
       tmp.S.setScalar(Math.max(1e-4, hs));
       tmp.M.compose(tmp.P, camera.quaternion, tmp.S);
       halos.setMatrixAt(k, tmp.M);

@@ -96,7 +96,7 @@ function Layers({ data, reduced, overlays }: WorldProps) {
       <Confetti view={view} index={stations} stations={overlays.stations} link={overlays.gems} reduced={reduced} />
       <Clouds box={box} reduced={reduced} />
       <DistrictLabelProjector view={view} els={overlays.labels} visible={showLabels} board={overlays.board} />
-      <CameraRig reduced={reduced} box={box} link={overlays.camera} />
+      <CameraRig reduced={reduced} box={box} index={stations} link={overlays.camera} />
       <SelectionInput
         view={view}
         index={stations}
@@ -107,7 +107,7 @@ function Layers({ data, reduced, overlays }: WorldProps) {
         crown={overlays.crown}
         gems={overlays.gems}
       />
-      <SelectionCamera view={view} index={stations} reduced={reduced} />
+      <SelectionCamera view={view} index={stations} board={overlays.board} reduced={reduced} />
       <RideCamera path={ride} view={view} reduced={reduced} />
     </>
   );

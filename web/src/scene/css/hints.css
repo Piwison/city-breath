@@ -1,12 +1,12 @@
 /* 場景上浮出的提示：時段名（PeriodToast.tsx）、停駛時的睡覺提示（SleepHint.tsx）。 */
 
-/* 時段名浮出（3.3）與停駛時的睡覺提示（3.4）：上方第二排（這個時段最忙，8.2）之下；睡覺提示 3.21 移到時間軸正上方
+/* 時段名浮出（3.3）與停駛時的睡覺提示（3.4）：在最上面的名牌（這個時段最忙，8.2）之下；睡覺提示 3.21 移到時間軸正上方
    （決定 8，不蓋住月亮）。停駛時段名不浮出，所以兩個不會同時出現。收起時看不見、不接手指 */
 .period-toast,
 .sleep-hint {
   position: absolute;
-  /* 第一排（說明）、第二排（這個時段最忙，8.2：名牌高 --tap）之下 */
-  top: calc(env(safe-area-inset-top, 0px) + 12px + var(--tap) + 8px + var(--tap) + 8px);
+  /* --top-edge＝最上面那幾排（連結說明、名牌）的下緣，useSafeArea.ts 量好寫在 .scene-page 上 */
+  top: calc(var(--top-edge, 56px) + 8px);
   left: 50%;
   padding: 8px 14px;
   border-radius: var(--radius-pill);
@@ -55,7 +55,12 @@
   box-shadow: inset -4px 2px 0 0 var(--moon-disc);
 }
 
-/* 手機橫放（高度不到 480px，3.26）：名牌在左上角，時段名移到第一排 */
+/* 手機橫放（高度不到 480px，3.26）：名牌在左上角，時段名移到第一排（那一排放著連結說明時照舊在下面） */
 @media (orientation: landscape) and (max-height: 480px) {
-  .period-toast { top: calc(env(safe-area-inset-top, 0px) + 12px); }
+  .scene-page:not(:has(.scene-notice)) .period-toast { top: calc(env(safe-area-inset-top, 0px) + 12px); }
+}
+
+/* 寬的畫面開卡時（3.27，scene/dock.ts）：小卡靠右，停駛提示移到左邊剩下的範圍中間 */
+@media (min-width: 1000px) and (min-height: 560px), (orientation: landscape) and (max-height: 480px) and (min-width: 640px) {
+  .scene-page:has(.card) .sleep-hint { left: calc((100% - var(--dock-card) - 2 * var(--dock-gap)) / 2); }
 }

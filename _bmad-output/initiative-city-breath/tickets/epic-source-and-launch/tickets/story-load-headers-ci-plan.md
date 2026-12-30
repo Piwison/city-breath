@@ -3,7 +3,7 @@ title: '載入更快、網站更安全、檢查更快'
 type: 'chore'
 ticket: '7'
 created: '2026-12-31'
-status: 'built'
+status: done
 baseline_revision: '4a21e4095aef95918f19cb08cbf79b79180741d3'
 route: 'full'
 route_source: 'auto'

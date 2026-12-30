@@ -9,10 +9,13 @@
 import { CameraControls, CameraControlsImpl } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { Box3, Vector3 } from "three";
+import { Box3, Vector3, type PerspectiveCamera } from "three";
+import type { StationIndex } from "../data/views";
 import { getView, setAway, useView } from "../state/view";
+import { homeArgs, lookDistance } from "./framing";
 import { groundReach, onGround } from "./groundTarget";
 import type { PlinthBox } from "./Plinth";
+import { project } from "./projection";
 
 const { ACTION } = CameraControlsImpl;
 
@@ -26,17 +29,12 @@ export const RIDE_MIN_DISTANCE = 0.2;
 const MIN_DISTANCE = 18;
 const MAX_DISTANCE = 260;
 
-/** 開場鏡頭（原型 HOME）：直式手機拉遠一點、目標往南偏，讓整個盆地落在上下 HUD 之間。 */
-export function home(aspect: number): [number, number, number, number, number, number] {
-  const narrow = aspect < 0.8;
-  const d = narrow ? 208 : 140;
-  return [0, d * 0.64, d * 0.76, 0, 0, narrow ? 12 : 6];
-}
+/** 開場鏡頭離目標多遠（CameraRig 依畫面大小算好寫進來；雲與寶石每格讀，算目前放大了多少）。 */
+const homeAt = { distance: 180 };
 
-/** 開場鏡頭離目標多遠。 */
-export function homeDistance(aspect: number): number {
-  const [x, y, z, tx, ty, tz] = home(aspect);
-  return Math.hypot(x - tx, y - ty, z - tz);
+/** 鏡頭離多遠 ÷ 開場的距離：1＝全景，越小越近。 */
+export function zoomOf(controls: { distance?: number } | null, camera: { position: Vector3 }): number {
+  return (typeof controls?.distance === "number" ? controls.distance : camera.position.length()) / homeAt.distance;
 }
 
 /** Canvas 外的按鈕呼叫 Canvas 內的鏡頭（不是畫面狀態，不進 state/）。 */
@@ -44,30 +42,48 @@ export interface CameraLink {
   home?: () => void;
 }
 
-export function CameraRig({ reduced: reducedMotion, box, link }: { reduced: boolean; box: PlinthBox; link: CameraLink }) {
+export function CameraRig({
+  reduced: reducedMotion,
+  box,
+  index,
+  link,
+}: {
+  reduced: boolean;
+  box: PlinthBox;
+  /** 開場要框住的站 */
+  index: StationIndex;
+  link: CameraLink;
+}) {
   const ref = useRef<CameraControls>(null);
   const still = useView((s) => s.still);
   const riding = useView((s) => s.ride !== null);
   const reduced = reducedMotion || still;
-  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
-  const narrow = aspect < 0.8;
+  const size = useThree((s) => s.size);
+  const camera = useThree((s) => s.camera) as PerspectiveCamera;
+  // 開場鏡頭（3.27）：剛好看得見每一站與海平線。搭乘中 FOV 會放寬，所以記第一次的
+  const fov = useRef(camera.fov).current;
+  const points = useMemo(() => index.stations.map((s) => project(s.lon, s.lat)), [index]);
+  const home = useMemo(() => homeArgs(points, box.cz - box.d / 2, size, fov), [points, box, size, fov]);
 
+  // 開場、轉直橫、視窗大小變了：還停在全景（沒有動過鏡頭、沒選東西）就重新框好；動過就不打斷使用者的視角
+  const started = useRef(false);
   useEffect(() => {
-    if (getView().ride) return;
-    ref.current?.setLookAt(...home(aspect), false);
+    homeAt.distance = lookDistance(home);
+    if (getView().ride || (started.current && getView().away)) return;
+    started.current = true;
+    ref.current?.setLookAt(...home, false);
     setAway(false);
-    // 只在直式／橫式切換時回到開場鏡頭，一般縮放視窗不打斷使用者的視角
-  }, [narrow]);
+  }, [home]);
 
   useEffect(() => {
     link.home = () => {
-      ref.current?.setLookAt(...home(aspect), !reduced);
+      ref.current?.setLookAt(...home, !reduced);
       setAway(false);
     };
     return () => {
       link.home = undefined;
     };
-  }, [link, aspect, reduced]);
+  }, [link, home, reduced]);
 
   // 地圖式操作的設定；平移範圍＝底座。SCREEN_PAN（camera-controls 3 的名字）＝上下拖是貼著地面往前往後；
   // TRUCK 會把鏡頭看著的點抬到空中或壓到地下，之後放大就太遠或鑽進山裡（3.26）

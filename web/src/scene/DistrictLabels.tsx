@@ -24,6 +24,8 @@ export interface LabelBoard {
   /** 流向標籤可放的上下界（螢幕像素）：上方 HUD 的下緣、時間軸的上緣；useSafeArea.ts 量 */
   safeTop: number;
   safeBottom: number;
+  /** 右界：小卡靠右時（dock.ts）是它的左緣，其他時候沒有界 */
+  safeRight: number;
   /** 這個時段最忙皇冠（8.2）在畫面上佔的矩形（不含上下浮）：流向標籤避開它；crownVersion 每次改寫加一 */
   crownRect?: [number, number, number, number] | null;
   crownVersion?: number;
@@ -34,6 +36,15 @@ export interface LabelBoard {
   gemRects?: [number, number, number, number][];
   gemVersion?: number;
 }
+
+/** 標籤能放的範圍（labelPlace.ts）；key 變了就要重排。 */
+export const boardArea = (b: LabelBoard, size: { width: number; height: number }) => ({
+  width: Math.min(size.width, b.safeRight),
+  height: size.height,
+  top: b.safeTop,
+  bottom: b.safeBottom,
+});
+export const boardKey = (b: LabelBoard) => `${b.safeTop}|${b.safeBottom}|${b.safeRight}`;
 
 /** Canvas 外的 DOM：每區一個標籤。 */
 export function DistrictLabelLayer({ view, els, visible }: { view: BaseView; els: LabelEls; visible: boolean }) {

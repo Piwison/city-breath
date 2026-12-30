@@ -4,11 +4,14 @@ import { EDGE, type Rect, type SafeArea } from "./labelPlace";
 
 /**
  * 「放大了」：鏡頭看著的那一點，一個場景單位至少幾像素（ScaleProbe 量的 px）。
- * 手機全景約 6 px、桌機全景約 8 px；原型以鏡頭距離 110 為界，在 390×844 上約 11 px。
+ * 手機全景約 7 px；原型以鏡頭距離 110 為界，在 390×844 上約 11 px。
  */
 export const ZOOM_PX = 11;
 
-export const isZoomed = (pxPerUnit: number) => pxPerUnit >= ZOOM_PX;
+/** 大螢幕的全景本來就有 10–15 px（3.27 起開場照螢幕大小框滿），所以還要真的比開場近才算放大。zoom＝鏡頭距離 ÷ 開場的距離。 */
+export const ZOOM_IN = 0.8;
+
+export const isZoomed = (pxPerUnit: number, zoom: number) => pxPerUnit >= ZOOM_PX && zoom < ZOOM_IN;
 
 /** 放大但沒選區時，最多標幾個一般站名。 */
 export const GENERAL_LABELS = 10;

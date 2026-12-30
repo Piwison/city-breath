@@ -1,7 +1,7 @@
 // 3.26 介面修正（冒煙測試）：手機的返回鍵一層一層退、很窄與橫放的手機、整天長條用鍵盤與滑動換小時、分頁標題、
 // 最大的流向一定有標籤、地圖拖曳後鏡頭還貼著地面（看得到的結果：回到全景才收起膠囊）。截圖到 e2e/screenshots/ui-*。
 import { expect, test, type Page } from "@playwright/test";
-import { deck, expectOneCard, open, pressBack, shot, tabTo } from "./helpers";
+import { deck, DESKTOP, expectOneCard, open, pressBack, ringAt, shot, tabTo } from "./helpers";
 
 const station = (page: Page) => page.locator('section.card[data-kind="station"]');
 /** 底座裡超出玻璃邊緣的元素。 */
@@ -151,6 +151,91 @@ test("全景：每個有流向的整點，最大的那條都有標籤", async ({
     if (!shown) missing.push(h);
   }
   expect(missing).toEqual([]);
+});
+
+/** 瞄準列上五站的目標環（畫面 px，照名次）；沒畫出來的是 null。 */
+const rings = async (page: Page) => {
+  const ids = await page.locator("g[data-ring]:not([data-off])").evaluateAll((els) => els.map((e) => e.getAttribute("data-ring")!));
+  return Promise.all(ids.map((id) => ringAt(page, id)));
+};
+
+test("拉一條通勤線：最常去的五站都帶進畫面，目標環一個不少（3.27）", async ({ page }) => {
+  await open(page, "/?month=2026-09&day=weekday&hour=8&station=s551fce72", { home: false });
+  await expect(station(page).locator("h2")).toHaveText("市政府");
+  await station(page).getByRole("button", { name: /拉一條通勤線/ }).first().click();
+  await expect(page.locator('section.card[data-kind="aim"]')).toBeVisible();
+  await expect.poll(async () => (await rings(page)).filter(Boolean).length, { timeout: 60_000 }).toBe(5);
+  await shot(page, "ui-04-aim-five");
+
+  // 最北邊的淡水、瀏覽器工具列開著的高度、上方還有一行連結說明：五個環和起站都在說明下面
+  await page.setViewportSize({ width: 390, height: 664 });
+  await open(page, "/?month=2026-05&day=weekday&hour=8&station=se32cfbc8", { home: false });
+  const notice = page.locator(".scene-notice");
+  await expect(notice).toBeVisible();
+  await expect(station(page).locator("h2")).toHaveText("淡水");
+  await station(page).getByRole("button", { name: /拉一條通勤線/ }).first().click();
+  await expect.poll(async () => (await rings(page)).filter(Boolean).length, { timeout: 60_000 }).toBe(5);
+  await expect(page.locator(".c-launch:not([visibility])")).toHaveCount(1, { timeout: 60_000 });
+  const below = (await notice.boundingBox())!;
+  for (const at of await rings(page)) expect(at![1] - 13).toBeGreaterThan(below.y + below.height);
+  await shot(page, "ui-04-aim-notice");
+});
+
+test.describe("桌機", () => {
+  test.use({ ...DESKTOP, viewport: { width: 1440, height: 900 } });
+
+  test("寬螢幕：小卡靠右、整張展開，選到的站與五個目標環留在左邊（3.27）", async ({ page }) => {
+    await open(page, "/?month=2026-09&day=weekday&hour=8&station=s551fce72", { home: false });
+    const card = station(page);
+    await expect(card.locator("h2")).toHaveText("市政府");
+    const box = (await card.boundingBox())!;
+    expect(box.x).toBeGreaterThan(1000);
+    expect(box.y + box.height).toBeLessThanOrEqual(900 - 16);
+    await expect(card.getByRole("button", { name: /展開|收合/ })).toHaveCount(0);
+    // 選到的站在卡片左邊剩下的範圍中間
+    const name = page.locator('.slabel[data-on="true"]');
+    await expect(name).toBeVisible();
+    await expect
+      .poll(async () => {
+        const b = await name.boundingBox();
+        return b ? Math.abs(b.x + b.width / 2 - box.x / 2) : 9999;
+      }, { timeout: 60_000 })
+      .toBeLessThan(60);
+    const pill = (await page.getByRole("button", { name: "回到全景" }).boundingBox())!;
+    expect(pill.x + pill.width).toBeLessThan(box.x);
+    await shot(page, "ui-05-wide-station");
+
+    await card.getByRole("button", { name: /拉一條通勤線/ }).first().click();
+    const aim = page.locator('section.card[data-kind="aim"]');
+    await expect(aim).toBeVisible();
+    await expect.poll(async () => (await rings(page)).filter(Boolean).length, { timeout: 60_000 }).toBe(5);
+    // 五站與「其他站」不必橫向捲就看得到
+    const inside = await aim.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [...el.querySelectorAll(".aim-chip")].every((c) => c.getBoundingClientRect().right <= r.right && c.getBoundingClientRect().bottom <= r.bottom);
+    });
+    expect(inside).toBe(true);
+    await shot(page, "ui-06-wide-aim");
+    await aim.getByRole("button", { name: "關閉" }).click();
+    await expect(deck(page)).toBeVisible();
+  });
+});
+
+test("手機橫放開卡：小卡靠右、五個目標環都在左邊（3.27）", async ({ page }) => {
+  // 橫放的手機瀏覽器：工具列占掉一些，高度約 340
+  await page.setViewportSize({ width: 844, height: 340 });
+  await open(page, `/?month=2026-09&day=weekday&hour=8&station=sd3f4ec1f`, { home: false });
+  await expect(station(page).locator("h2")).toHaveText("頂溪");
+  const box = (await station(page).boundingBox())!;
+  expect(box.x).toBeGreaterThan(500);
+  expect(box.y + box.height).toBeLessThanOrEqual(340);
+  await station(page).getByRole("button", { name: /拉一條通勤線/ }).first().click();
+  const aim = page.locator('section.card[data-kind="aim"]');
+  await expect(aim).toBeVisible();
+  await expect
+    .poll(async () => (await rings(page)).filter((r) => r && r[0] < box.x && r[1] > 0 && r[1] < 340).length, { timeout: 60_000 })
+    .toBe(5);
+  await shot(page, "ui-07-landscape-aim");
 });
 
 test("卡片在摘要高度時，念到畫面外的內容（螢幕閱讀器會要求捲過去），整個畫面不會被推上去", async ({ page }) => {

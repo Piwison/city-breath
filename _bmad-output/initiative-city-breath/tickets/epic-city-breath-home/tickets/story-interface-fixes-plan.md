@@ -3,7 +3,7 @@ title: '介面修正：返回鍵、小螢幕、對比、鍵盤'
 type: 'feature'
 ticket: '26'
 created: '2026-12-31'
-status: 'built'
+status: done
 baseline_revision: '1080b11aa9e38b4f5bc026bee3b0e552e6ddf2b2'
 route: 'full'
 route_source: 'auto'

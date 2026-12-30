@@ -6,7 +6,7 @@ import { Matrix4, Vector3 } from "three";
 import { formatNumber } from "../data/format";
 import { sleepAt } from "../state/service";
 import { getView, time } from "../state/view";
-import type { LabelBoard } from "./DistrictLabels";
+import { boardArea, boardKey, type LabelBoard } from "./DistrictLabels";
 import { bez, type Arc } from "./flowGeometry";
 import { placeLabel } from "./labelPlace";
 
@@ -78,14 +78,14 @@ export function FlowLabelProjector({
   }, [top, names, els]);
 
   const P = useMemo(() => new Vector3(), []);
-  const last = useRef({ m: new Matrix4(), w: 0, h: 0, top: null as Arc[] | null, visible: false, safe: -1, sv: -1, cv: -1 });
+  const last = useRef({ m: new Matrix4(), w: 0, h: 0, top: null as Arc[] | null, visible: false, safe: "", sv: -1, cv: -1 });
   // 標籤大小只在文字換了之後量一次（量的時候要先顯示），鏡頭移動時不再逼瀏覽器重排
   const dims = useRef<{ top: Arc[] | null; wh: [number, number][] }>({ top: null, wh: [] });
   useFrame(({ camera, size }) => {
     // 停駛前淡出到一半就收起標籤（3.4），人數不留在快消失的緞帶上
     const visible = layerOn && sleepAt(time.t, getView().dayType, reduced) < 0.5;
     const L = last.current;
-    const safeKey = board.safeTop * 10000 + board.safeBottom;
+    const safeKey = boardKey(board);
     // 選了區：站名先放，流向標籤讓路；站名換了位置就重算
     const stationFirst = getView().district !== null;
     const sv = stationFirst ? board.stationVersion : -1;
@@ -145,7 +145,7 @@ export function FlowLabelProjector({
               (-P.y * 0.5 + 0.5) * size.height,
               w,
               h,
-              { width: size.width, height: size.height, top: board.safeTop, bottom: board.safeBottom },
+              boardArea(board, size),
               taken,
             );
       el.hidden = spot === null;

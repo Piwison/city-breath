@@ -141,13 +141,8 @@
 
 /* 打開的連結不合法或是舊月份：上方一行說明，點 × 才收（不計時消失，決定 23） */
 .scene-notice {
-  position: absolute;
-  /* 3.24 起上方第一排沒有按鈕：說明直接放在最上面 */
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
-  left: 12px;
-  right: 12px;
+  width: 100%;
   max-width: 520px;
-  margin: 0 auto;
   padding: 8px 4px 8px 14px;
   display: flex;
   align-items: center;
@@ -156,8 +151,8 @@
   line-height: 1.5;
   pointer-events: auto;
 }
-/* 不支援 3D 的替代頁：放在頁面裡，不浮在上方（6.5） */
-.scene-notice[data-inline] { position: static; margin: 0; max-width: none; }
+/* 不支援 3D 的替代頁：放在頁面裡，和頁面一樣寬（6.5） */
+.scene-notice[data-inline] { max-width: none; }
 .scene-notice p { flex: 1; }
 .scene-notice button {
   flex: none;

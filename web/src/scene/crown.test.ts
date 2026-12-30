@@ -17,7 +17,7 @@ describe("皇冠畫不畫（點不點得到）", () => {
   });
 });
 
-describe("名牌出不出（上方第二排）", () => {
+describe("名牌出不出", () => {
   it("只在首頁、而且這個時段有第一名", () => {
     expect(plateShown(home, true)).toBe(true);
     expect(plateShown(home, false)).toBe(false);

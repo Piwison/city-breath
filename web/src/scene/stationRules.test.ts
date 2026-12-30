@@ -16,8 +16,11 @@ const cand = (id: string, x: number, y: number, tier: 0 | 1 | 2, rank = 0, front
 
 describe("isZoomed／stationPickable", () => {
   it("全景（手機約 6 px／單位）沒放大，ZOOM_PX 以上算放大", () => {
-    expect(isZoomed(6)).toBe(false);
-    expect(isZoomed(ZOOM_PX)).toBe(true);
+    expect(isZoomed(6, 1)).toBe(false);
+    expect(isZoomed(ZOOM_PX, 0.65)).toBe(true);
+    // 大螢幕的全景（約 13 px／單位）：沒有拉近就還是全景，不畫站柱、不標站名（決定 3）
+    expect(isZoomed(13, 1)).toBe(false);
+    expect(isZoomed(18, 0.7)).toBe(true);
   });
   const base = { layer: true, zoomed: false, district: null, station: null, stationDistrict: "A" };
   it("全城沒放大點不到站（點的是區）", () => {
