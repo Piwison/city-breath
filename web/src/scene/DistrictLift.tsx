@@ -1,14 +1,15 @@
 // 選區時整區彈起、其他區微沉；按下時地塊微微壓扁、放開彈回（diorama-game-juice「回饋的強度」輕、中）。
 // 只改 Terrain 的 `district-<id>` group（區裡的薄片、台地、河川、綠地一起動），不改 Terrain.tsx。
 // 一次性動作用 gsap（AD-11）；減少動態或靜態模式時直接切換、不壓扁（AD-8）。
-// 陰影圖平常只在光動了才重畫（Daylight），區在動的那幾格這裡要求重畫。
+// 陰影圖平常只在光動了才重畫，區在動的那幾格這裡要求重畫（shadow.ts）。
 import { useFrame, useThree } from "@react-three/fiber";
-import gsap from "gsap";
+import { gsap } from "gsap/gsap-core";
 import { useEffect, useMemo } from "react";
 import type { Object3D } from "three";
 import type { BaseView } from "../data/views";
 import { useView } from "../state/view";
 import { lifts, liftTarget, PRESS_SCALE } from "./lift";
+import { markShadow } from "./shadow";
 
 /** 按壓的進出（原型 tapFeedback／release）：Canvas 外的點擊判斷呼叫。 */
 export interface PressLink {
@@ -20,7 +21,6 @@ export function DistrictLift({ view, reduced, link }: { view: BaseView; reduced:
   const still = useView((s) => s.still);
   const calm = reduced || still;
   const scene = useThree((s) => s.scene);
-  const gl = useThree((s) => s.gl);
   // gsap 推的代理物件：每區一個，overwrite 讓新的目標接手（從目前的值開始，可中途打斷）
   const proxies = useMemo(() => new Map(view.districts.map((d) => [d.id, { lift: 0, press: 1 }])), [view]);
   const groups = useMemo(() => new Map<string, Object3D>(), [view]);
@@ -79,7 +79,7 @@ export function DistrictLift({ view, reduced, link }: { view: BaseView; reduced:
     }
     if (moved) {
       lifts.frame++;
-      gl.shadowMap.needsUpdate = true;
+      markShadow();
     }
   });
   return null;

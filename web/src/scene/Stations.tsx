@@ -10,8 +10,8 @@
 // 減少動態時直接出現；站珠與廣場一直都在。選了區時這區的站名先放、流向標籤讓路（決定 5），名牌依全日人數挑。
 // 搭乘模式（8.6）：鏡頭貼著軌道走，站柱一律收起（不擋鏡頭、行進中不給資訊）、不標站名、點不到站；站珠與廣場照常。
 // 8.7 細軌（2026-11-23 Piwi 選定）：搭乘中廣場縮成貼地的薄月台，站珠縮小、放在薄月台上（不高過視線），離鏡頭近時淡出。
-import { useFrame, useThree } from "@react-three/fiber";
-import gsap from "gsap";
+import { useFrame } from "@react-three/fiber";
+import { gsap } from "gsap/gsap-core";
 import { useEffect, useMemo, useRef } from "react";
 import { Color, CylinderGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, SphereGeometry, Vector3 } from "three";
 import { pillarAt, stationFrames, type BaseView, type PillarState, type StationFrame, type StationIndex } from "../data/views";
@@ -24,6 +24,7 @@ import type { LegendLink } from "./FlowLegend";
 import { lifts, liftOf } from "./lift";
 import { levelHeight, project, terrainLevelAt } from "./projection";
 import { useTier, type Tier } from "./quality";
+import { markShadow } from "./shadow";
 import { chooseStationLabels, isZoomed, labelTier, pillarShown, PILLAR_GROW_RATE, stationPickable, type LabelCandidate } from "./stationRules";
 import { TILE_TOP } from "./Terrain";
 import { useTokenColor, useTokenColors } from "./useTokenColor";
@@ -173,7 +174,6 @@ export function Stations({
   reduced: boolean;
 }) {
   const tier = useTier();
-  const gl = useThree((s) => s.gl);
   const allFrames = useFrames(index);
   const visible = useView((s) => s.layers.station);
   const district = useView((s) => s.district);
@@ -240,10 +240,10 @@ export function Stations({
   }, [station, calm, pop]);
   useEffect(() => () => void gsap.killTweensOf(pop), [pop]);
 
-  // 圖層開關、換等級：陰影圖不會自己重畫（Daylight 只在光移動時重畫），補一次
+  // 圖層開關、換等級：陰影圖不會自己重畫，補一次
   useEffect(() => {
-    gl.shadowMap.needsUpdate = true;
-  }, [gl, visible, meshes]);
+    markShadow();
+  }, [visible, meshes]);
 
   const st = useRef({
     shown: new Float32Array(0),
@@ -364,7 +364,7 @@ export function Stations({
         m.count = n;
         m.instanceMatrix.needsUpdate = true;
       }
-      if (structural) gl.shadowMap.needsUpdate = true;
+      if (structural) markShadow();
     }
 
     // 站珠顏色：路線色；停止營運往 --station 褪（熄燈），選中的站往站燈色推。變了才上傳

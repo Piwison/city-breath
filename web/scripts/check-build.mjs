@@ -80,7 +80,7 @@ for (const m of html.matchAll(/<script[^>]+src="\/(assets\/[^"]+\.js)"/g)) {
   expect(!!scene, "index.html 沒有預先抓場景分包（modulepreload ScenePage-*.js）");
 
   // 第一次打開要下載的東西（gzip 後）：HTML、首包與場景分包的 JS、CSS、五個資料檔。改版後超過就要找原因，不是把數字調高
-  const BUDGET_KB = 700;
+  const BUDGET_KB = 650;
   const assets = (await readdir(join(dist, "assets"))).filter((f) => /\.(js|css)$/.test(f) && !/^PerfPanel-/.test(f));
   const js = await Promise.all(assets.map((f) => readFile(join(dist, "assets", f))));
   if (versions.size === 1) expect(js.some((b) => b.includes([...versions][0])), "JS 裡的資料版本和 index.html 的不同");

@@ -10,7 +10,7 @@
 // 這個時段最忙皇冠（8.2）：場景裡的皇冠跟著第一名跳，上方第二排的名牌（只在首頁）；點名牌或皇冠開前 3 名的卡，點一列換成車站卡。
 // 城市徽章（8.3）：8 個得主站上方發光的寶石；點寶石或從任何地方選到得主站就解鎖（彩紙、車站卡橫幅、寶石變青綠）；
 // 收集冊從「⋯更多」的「城市徽章」或橫幅打開（首頁不加新按鈕，體驗原則 10）。音效開關在「⋯更多」的圖層。
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NeutralToneMapping } from "three";
 import { About, type AboutBasemap } from "../about/About";
@@ -65,7 +65,7 @@ import { Confetti } from "./Confetti";
 import { Crown, CrownMarker, CrownPlate, type CrownLink } from "./Crown";
 import { GemMarkers, Gems, type GemLink } from "./Gems";
 import { playSfx } from "./sfx";
-import { Daylight, type FrameLight } from "./Daylight";
+import { Daylight, ShadowGate, type FrameLight } from "./Daylight";
 import { DistrictKeys } from "./DistrictKeys";
 import { DistrictLabelLayer, DistrictLabelProjector, type LabelBoard, type LabelEls } from "./DistrictLabels";
 import { DistrictLift, type PressLink } from "./DistrictLift";
@@ -76,8 +76,10 @@ import { HomeDeck, RecenterButton, RideEnd, RideShare } from "./HomeDeck";
 import { PeriodToast } from "./PeriodToast";
 import { Plinth, plinthBox, type PlinthBox } from "./Plinth";
 import { Rails } from "./Rails";
+import { QualityGovernor } from "./quality";
 import { RideCamera } from "./RideCamera";
 import { buildRidePath, type RidePath } from "./ridePath";
+import { SceneCanvas } from "./SceneCanvas";
 import { SceneBoundary, SceneFallback } from "./SceneFallback";
 import { SelectionCamera, SelectionInput } from "./Selection";
 import { Sky } from "./Sky";
@@ -638,14 +640,12 @@ export default function ScenePage() {
     <main ref={main} className="scene-page">
       <SceneBoundary>
         {data && (
-          <Canvas
+          <SceneCanvas
             className="scene-canvas"
-            dpr={[1, 2]}
             shadows="percentage"
             gl={GL}
             camera={CAMERA}
-            aria-label={`臺北盆地的微縮模型：地形、海、河川、綠地、捷運路線、示意的建築與樹、示意的列車（間隔依官方班距）與飄過的雲、依這小時進出人數升降的車站柱（放大或點一區才出現），以及 ${data.month} 各行政區之間人數最多的流向；點一個行政區看這區的人去哪、誰來這裡，放大後可點車站`}
-            role="img"
+            label={`臺北盆地的微縮模型：地形、海、河川、綠地、捷運路線、示意的建築與樹、示意的列車（間隔依官方班距）與飄過的雲、依這小時進出人數升降的車站柱（放大或點一區才出現），以及 ${data.month} 各行政區之間人數最多的流向；點一個行政區看這區的人去哪、誰來這裡，放大後可點車站`}
             onPointerDown={() => {
               setPlaying(false);
               // 碰到場景＝更多清單翻回（3.24）
@@ -667,13 +667,16 @@ export default function ScenePage() {
             />
             {/* 選區時建築與樹跟著區一起彈起（DistrictLift 寫 lifts.ref）；搭乘時軌道兩側走廊裡的沉下去（8.6） */}
             <Blocks view={data.view} month={data.month} reduced={reduced} lift={lifts.ref} corridor={data.ride} />
+            <QualityGovernor />
+            {/* 影子最後決定：上面的圖層這一格都更新完了 */}
+            <ShadowGate />
             <FirstFrame />
             {perf && (
               <Suspense fallback={null}>
                 <PerfProbe />
               </Suspense>
             )}
-          </Canvas>
+          </SceneCanvas>
         )}
       </SceneBoundary>
       {data && <DistrictLabelLayer view={data.view} els={labels} visible={showLabels && !riding} />}

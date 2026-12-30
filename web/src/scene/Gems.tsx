@@ -11,7 +11,7 @@
 // 手感（diorama-game-juice）：慢慢轉、上下浮、光暈一呼一吸（--dur-pulse）；解鎖那一刻彈一下、從金色換成青綠（--dur-ripple）。
 // 減少動態或靜態模式（calm）：不轉、不浮、光暈不呼吸，解鎖時直接換色（沒有彈跳；彩紙在 Confetti.tsx，calm 時不噴）。
 import { useFrame, useThree } from "@react-three/fiber";
-import gsap from "gsap";
+import { gsap } from "gsap/gsap-core";
 import { useEffect, useMemo, useRef } from "react";
 import {
   Color,

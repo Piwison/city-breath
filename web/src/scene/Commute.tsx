@@ -14,7 +14,7 @@
 // 彗星頭一個 mesh、光點一個 InstancedMesh；環、端點、漣漪與標籤是畫布外的 SVG／DOM（每格只在鏡頭、站珠或內容變了才重寫位置，
 // 不做 raycast）。顏色只從 token 讀（useTokenColor、CSS var，AD-8）；站的位置來自 Stations 的站珠（經 project()，AD-12）。
 import { useFrame } from "@react-three/fiber";
-import gsap from "gsap";
+import { gsap } from "gsap/gsap-core";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   BufferGeometry,

@@ -2,7 +2,7 @@
 // 各站的站珠從台北車站往外，依距離延遲彈一下、亮一下（原型 2026–2031：1 → 1.8 → 1，elastic）。
 // 這是畫面動畫，不是畫面狀態（AD-16）：Trains 觸發（triggerWave），Stations 每格讀 waveAt()。
 // 減少動態或靜態模式不觸發：站珠照 3.1 直接亮（停駛結束時站燈本來就會亮）。
-import gsap from "gsap";
+import { gsap } from "gsap/gsap-core";
 
 /** 每離圓心一個場景單位晚多久（秒）；全城約 1.5 秒內傳完（原型 0.03）。 */
 export const WAVE_DELAY = 0.03;

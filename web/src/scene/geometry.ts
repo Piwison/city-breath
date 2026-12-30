@@ -2,6 +2,7 @@
 // 頂面／側面兩種顏色烘進頂點色，同一區的薄片與六層台地合成一個 mesh，省 draw call（AD-6）。
 import { BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, Path, Shape, ShapeGeometry, Vector2 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { inside, prepare } from "./polygon";
 import { project } from "./projection";
 
 export type Ring = number[][];
@@ -81,6 +82,45 @@ export function flat(shapes: Shape[], y: number): BufferGeometry | null {
   g.rotateX(-Math.PI / 2);
   g.translate(0, y, 0);
   g.deleteAttribute("uv");
+  return g;
+}
+
+/**
+ * 貼著台地的面（河川，6.8）：平地上的部分在 y；中心落在第 k 層台地裡的三角形抬到那層頂面。
+ * 沒有這一步時，山區的河會埋在台地下面，從遠處看斷成幾截（新店溪上游約一成在 40 公尺以上）。
+ * levels、heights：由低到高的台地與各層比基座高多少（和 Terrain 的 terraces 相同）。
+ */
+export function drape(mp: MultiPolygon, y: number, levels: MultiPolygon[], heights: number[]): BufferGeometry | null {
+  const g = flat(shapesOf(mp), y);
+  const lands = levels.map((l) => prepare(l as [number, number][][][]));
+  if (!g || !lands.some((l) => l.length)) return g;
+  const pos = g.getAttribute("position").array;
+  const index = Array.from(g.index!.array);
+  const extra: number[] = [];
+  const count = pos.length / 3;
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3];
+    const x = (pos[a] + pos[b] + pos[c]) / 3;
+    const z = (pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3;
+    let k = lands.length - 1;
+    while (k >= 0 && !inside(x, z, lands[k])) k--;
+    if (k < 0) continue;
+    // 和平地的三角形共用的頂點要另外複製一份，才不會把平地那邊拉斜
+    [a, b, c].forEach((v, i) => {
+      index[t + i] = count + extra.length / 3;
+      extra.push(pos[v], y + heights[k], pos[v + 2]);
+    });
+  }
+  if (!extra.length) return g;
+  const n = count + extra.length / 3;
+  const all = new Float32Array(n * 3);
+  all.set(pos);
+  all.set(extra, pos.length);
+  const normal = new Float32Array(n * 3);
+  for (let i = 1; i < normal.length; i += 3) normal[i] = 1;
+  g.setAttribute("position", new BufferAttribute(all, 3));
+  g.setAttribute("normal", new BufferAttribute(normal, 3));
+  g.setIndex(index);
   return g;
 }
 

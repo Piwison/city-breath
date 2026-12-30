@@ -1,11 +1,11 @@
 // 地面：行政區薄片＋六層台地（每區合成一個頂點色 mesh）、河川、綠地；21 區以外的台地、海與河。
 // 每區保持自己的 group，之後選區時整區（含河川、綠地）一起彈起（diorama-game-juice「沙盤」）。
-// 高度：薄片固定厚度 TILE_TOP；台地頂面＝基座＋elevation(門檻公尺)（AD-12）。
+// 高度：薄片固定厚度 TILE_TOP；台地頂面＝基座＋elevation(門檻公尺)（AD-12）；河貼著它經過的那層台地。
 import { useEffect, useMemo } from "react";
 import type { BufferGeometry, Color } from "three";
 import type { BaseDistrictView, BaseView } from "../data/views";
 import { useView } from "../state/view";
-import { flat, merge, shapesOf, slab, type MultiPolygon } from "./geometry";
+import { drape, flat, merge, shapesOf, slab, type MultiPolygon } from "./geometry";
 import { elevation, project } from "./projection";
 import { useTokenColor, useTokenColors } from "./useTokenColor";
 
@@ -55,7 +55,7 @@ function District({ d, heights, palette }: { d: BaseDistrictView; heights: numbe
       palette.tileSide,
     );
     const land = merge([tile, ...terraces(d.terrain, heights, TILE_TOP, palette.terrain, palette.terrainSide)]);
-    return [land, flat(shapesOf(d.water), TILE_TOP + 0.004), flat(shapesOf(d.green), TILE_TOP + 0.008)];
+    return [land, drape(d.water, TILE_TOP + 0.004, d.terrain, heights), flat(shapesOf(d.green), TILE_TOP + 0.008)];
   }, [d, heights, palette]);
   useDispose(geos);
   const [land, water, green] = geos;
@@ -97,7 +97,7 @@ function Outside({ view, heights, palette }: { view: BaseView; heights: number[]
     () => [
       merge(terraces(view.outsideTerrain, heights, 0, palette.terrain, palette.terrainSide)),
       flat(shapesOf(view.sea), 0.03),
-      flat(shapesOf(view.outsideWater), 0.03),
+      drape(view.outsideWater, 0.03, view.outsideTerrain, heights),
     ],
     [view, heights, palette],
   );

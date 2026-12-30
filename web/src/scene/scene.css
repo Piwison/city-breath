@@ -8,10 +8,12 @@
 }
 
 .scene-canvas {
-  position: absolute !important;
+  position: absolute;
   inset: 0;
+  overflow: hidden;
   touch-action: none;
 }
+.scene-canvas canvas { display: block; }
 
 .scene-status {
   position: absolute;

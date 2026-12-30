@@ -4,6 +4,7 @@
 // 經緯度只經 project()／unproject()，山上的基座只經 levelHeight()（AD-12）；建築高度由人數決定，不乘地形倍數。
 import { buildingHeight, type BlockClear, type BlockStation } from "../data/blocks";
 import type { MultiPolygonCoords } from "../data/types";
+import { inside, prepare, type Prepared } from "./polygon";
 import { levelHeight, project, terrainLevelAt, unproject, type LevelGrid } from "./projection";
 
 /** 方格邊長（場景單位，約 445 公尺）。 */
@@ -33,6 +34,8 @@ export interface LayoutDistrict {
 export interface LayoutInput {
   /** 順序＝場景行政區索引（aDistrict）；21 區以外的索引是 districts.length */
   districts: LayoutDistrict[];
+  /** 21 區以外的河與水庫：山上的樹要避開 */
+  outsideWater?: MultiPolygonCoords;
   grid: LevelGrid;
   levels: readonly number[];
   stations: readonly BlockStation[];
@@ -111,74 +114,13 @@ export function patchNoise(gx: number, gz: number, period: number = FOREST.perio
   return x0 + (x1 - x0) * s(fv);
 }
 
-/** 預先投影的多邊形（含洞）與外框，給點在多邊形內的測試用。 */
-interface Prepared {
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-  /** 第一個是外框，其餘是洞；每個環 [x0, z0, x1, z1, …] */
-  rings: Float64Array[];
-}
-
-function prepare(mp: MultiPolygonCoords, shrink?: { cx: number; cz: number; k: number }): Prepared[] {
-  return mp
-    .filter((poly) => poly.length && poly[0].length >= 4)
-    .map((poly) => {
-      let minX = Infinity;
-      let maxX = -Infinity;
-      let minZ = Infinity;
-      let maxZ = -Infinity;
-      const rings = poly.map((ring) => {
-        const out = new Float64Array(ring.length * 2);
-        ring.forEach(([lon, lat], i) => {
-          let [x, z] = project(lon, lat);
-          if (shrink) {
-            x = shrink.cx + (x - shrink.cx) * shrink.k;
-            z = shrink.cz + (z - shrink.cz) * shrink.k;
-          }
-          out[i * 2] = x;
-          out[i * 2 + 1] = z;
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (z < minZ) minZ = z;
-          if (z > maxZ) maxZ = z;
-        });
-        return out;
-      });
-      return { minX, maxX, minZ, maxZ, rings };
-    });
-}
-
-function inRing(x: number, z: number, r: Float64Array): boolean {
-  let c = false;
-  const n = r.length / 2;
-  for (let i = 0, j = n - 1; i < n; j = i++) {
-    const xi = r[i * 2];
-    const zi = r[i * 2 + 1];
-    const xj = r[j * 2];
-    const zj = r[j * 2 + 1];
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
-  }
-  return c;
-}
-
-function inside(x: number, z: number, polys: Prepared[]): boolean {
-  for (const p of polys) {
-    if (x < p.minX || x > p.maxX || z < p.minZ || z > p.maxZ) continue;
-    if (!inRing(x, z, p.rings[0])) continue;
-    let hole = false;
-    for (let k = 1; k < p.rings.length && !hole; k++) hole = inRing(x, z, p.rings[k]);
-    if (!hole) return true;
-  }
-  return false;
-}
-
 /** 佈局要用的預先計算（投影後的多邊形、車站、地標）。 */
 export interface LayoutContext {
   input: LayoutInput;
   land: Prepared[][];
   water: Prepared[][];
+  /** 21 區以外的河與水庫 */
+  outsideWater: Prepared[];
   green: Prepared[][];
   /** 每區的外框（預篩） */
   boxes: { minX: number; maxX: number; minZ: number; maxZ: number }[];
@@ -213,6 +155,7 @@ export function layoutContext(input: LayoutInput): LayoutContext {
     input,
     land,
     water: input.districts.map((d) => prepare(d.water)),
+    outsideWater: prepare(input.outsideWater ?? []),
     green: input.districts.map((d) => prepare(d.green)),
     boxes,
     st,
@@ -268,19 +211,13 @@ export function cellAt(gx: number, gz: number, ctx: LayoutContext): Cell {
   const k = districtAt(x, z, ctx);
   const outsideIndex = input.districts.length;
 
-  const tree = (base: number, size: number, jitter: number, district: number, why: "mountain" | "park" | "sparse"): Cell => ({
-    kind: "tree",
-    why,
-    tree: {
-      x: x + (r(11) - 0.5) * jitter,
-      z: z + (r(12) - 0.5) * jitter,
-      y: base,
-      s: size,
-      sy: 0.8 + r(14) * 0.4,
-      rot: r(15) * Math.PI * 2,
-      district,
-    },
-  });
+  const tree = (base: number, size: number, jitter: number, district: number, why: "mountain" | "park" | "sparse"): Cell => {
+    const tx = x + (r(11) - 0.5) * jitter;
+    const tz = z + (r(12) - 0.5) * jitter;
+    // 樹不站在水裡：山區的河與水庫也看得到了（6.8，geometry.ts 的 drape）
+    if (inside(tx, tz, district === outsideIndex ? ctx.outsideWater : ctx.water[district])) return { kind: "empty", why: "water" };
+    return { kind: "tree", why, tree: { x: tx, z: tz, y: base, s: size, sy: 0.8 + r(14) * 0.4, rot: r(15) * Math.PI * 2, district } };
+  };
   const forest = () => (patchNoise(gx, gz) > FOREST.cut ? FOREST.inside : FOREST.outside) * density;
 
   if (k < 0) {
