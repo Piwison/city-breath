@@ -3,7 +3,7 @@ title: '城市徽章'
 type: 'feature'
 ticket: '3'
 created: '2026-12-16'
-status: 'built'
+status: done
 baseline_revision: '1d8aac06e6a706c465ed55d3e8ff5b3281ddac69'
 route: 'full'
 route_source: 'auto'
