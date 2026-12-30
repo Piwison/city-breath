@@ -6,7 +6,7 @@
 // 到端點站停住並暫停，再按繼續或下一站就反向。減少動態（或靜態模式）時不連續移動：停靠時間到了直接切到下一站。
 // 停靠點在站往回 STOP_BACK（沿前進方向），站珠在鏡頭前方看得到。
 import type { LineId } from "../data/types";
-import { getView, rideMotion as m, writeRide, type Ride } from "./view";
+import { getView, NO_CARD, rideMotion as m, writeRide, type Ride } from "./view";
 
 /** 等速前進的速度（場景單位／秒；一格街廓約 1 秒）。 */
 export const CRUISE = 1.1;
@@ -32,13 +32,9 @@ export interface RideRoute {
 
 let route: RideRoute | null = null;
 
-/** 場景資料載入後登記可搭的路線（ScenePage）；null＝沒有。 */
+/** 場景資料載入後登記可搭的路線（scene/useSharedLink.ts）；null＝沒有。 */
 export function setRideRoute(r: RideRoute | null) {
   route = r;
-}
-
-export function rideRoute(): RideRoute | null {
-  return route;
 }
 
 /** 這條線、這一站能不能搭（網址還原、車站卡的「搭這條線」）。 */
@@ -201,15 +197,7 @@ export function startRide(from?: string, calm = false) {
   m.t = 0;
   m.L = 0;
   m.rejoin = calm ? 2 : 1;
-  writeRide({
-    ride: { line: route.line, station: route.stops[i].id, docked: true, playing: true },
-    station: null,
-    district: null,
-    focus: null,
-    commute: null,
-    sheet: "peek",
-    playing: false,
-  });
+  writeRide({ ...NO_CARD, ride: { line: route.line, station: route.stops[i].id, docked: true, playing: true }, sheet: "peek", playing: false });
 }
 
 /** 打開搭乘的分享連結（url.ts planLink 已確認線與站）：停在那一站、暫停、車站卡開著；鏡頭直接到位。 */
@@ -223,15 +211,7 @@ export function restoreRide(line: string, station: string) {
   m.hold = 0;
   m.step = false;
   m.rejoin = 2;
-  writeRide({
-    ride: { line: route.line, station, docked: true, playing: false },
-    station,
-    district: null,
-    focus: null,
-    commute: null,
-    sheet: "peek",
-    playing: false,
-  });
+  writeRide({ ...NO_CARD, ride: { line: route.line, station, docked: true, playing: false }, station, sheet: "peek", playing: false });
 }
 
 /** 暫停（碰到場景或卡片、按暫停）。 */
@@ -239,7 +219,6 @@ export function pauseRide() {
   const ride = getView().ride;
   if (ride?.playing) writeRide({ ride: { ...ride, playing: false } });
 }
-
 
 /** 暫停／繼續。繼續時鏡頭先接回軌道（使用者暫停時可能移動過）；停靠中按繼續就直接出發。 */
 export function toggleRide(calm = false) {

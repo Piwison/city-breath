@@ -1,0 +1,61 @@
+/* 場景上浮出的提示：時段名（PeriodToast.tsx）、停駛時的睡覺提示（SleepHint.tsx）。 */
+
+/* 時段名浮出（3.3）與停駛時的睡覺提示（3.4）：上方第二排（這個時段最忙，8.2）之下；睡覺提示 3.21 移到時間軸正上方
+   （決定 8，不蓋住月亮）。停駛時段名不浮出，所以兩個不會同時出現。收起時看不見、不接手指 */
+.period-toast,
+.sleep-hint {
+  position: absolute;
+  /* 第一排（說明）、第二排（這個時段最忙，8.2：名牌高 --tap）之下 */
+  top: calc(env(safe-area-inset-top, 0px) + 12px + var(--tap) + 8px + var(--tap) + 8px);
+  left: 50%;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px var(--hud-shadow);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -8px);
+  transition: opacity var(--dur-enter) var(--ease-out), transform var(--dur-enter) var(--ease-out),
+    visibility var(--dur-enter) step-end;
+}
+.period-toast[data-open="true"],
+.sleep-hint[data-open="true"] {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+  transition: opacity var(--dur-enter) var(--ease-out), transform var(--dur-enter) var(--ease-out),
+    visibility var(--dur-enter) step-start;
+}
+.period-toast b { font-weight: 700; }
+.period-toast small { font-size: var(--text-xs); color: var(--hud-muted); }
+/* 睡覺提示：比時段名安靜（不浮出又收起，整段停駛都在），一彎月亮＋字，不搶畫面。
+   位置：時間軸（或小卡）正上方 8px（決定 8），有主按鈕「找你的站」時在主按鈕正上方（4.1）；--hint-bottom＝畫面底到
+   兩者上緣的距離，useSafeArea.ts 量好寫在 .scene-page 上；
+   出現時由下往上浮 8px（減少動態時 --dur-enter 歸零＝直接出現） */
+.sleep-hint {
+  top: auto;
+  bottom: calc(var(--hint-bottom, var(--dock-top, 170px)) + 8px);
+  align-items: center;
+  gap: 6px;
+  transform: translate(-50%, 8px);
+}
+.sleep-hint b { font-weight: 600; }
+.sleep-hint small { font-size: var(--text-xs); color: var(--hud-muted); }
+.sleep-hint .moon {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: var(--radius-pill);
+  box-shadow: inset -4px 2px 0 0 var(--moon-disc);
+}
+
+/* 手機橫放（高度不到 480px，3.26）：名牌在左上角，時段名移到第一排 */
+@media (orientation: landscape) and (max-height: 480px) {
+  .period-toast { top: calc(env(safe-area-inset-top, 0px) + 12px); }
+}

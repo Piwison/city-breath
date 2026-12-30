@@ -15,7 +15,6 @@ import {
   setRange,
   setCommute,
   setSheet,
-  startCommute,
 } from "./view";
 
 describe("選取（3.6）", () => {
@@ -65,10 +64,10 @@ describe("選取（3.6）", () => {
 
   it("從這站找通勤（3.12）：寫起站；每按一次都是新的值（入口再打開）；收起清掉", () => {
     selectStation("s1");
-    startCommute("s1");
+    openCommute("s1");
     const a = getView().commute;
     expect(a).toEqual({ o: "s1", d: null, h: getView().hour });
-    startCommute("s1");
+    openCommute("s1");
     expect(getView().commute).not.toBe(a);
     expect(getView().station).toBe("s1");
     clearCommute();
@@ -137,13 +136,13 @@ describe("通勤卡（4.2）", () => {
     closeCard();
     expect(getView().commute).toBeNull();
     selectStation("a");
-    startCommute("a");
+    openCommute("a");
     setCommute({ d: "b" });
     selectStation("a"); // 同一站：不算選了別站
     expect(getView().commute).not.toBeNull();
     selectStation("c");
     expect(getView().commute).toBeNull();
-    startCommute("c");
+    openCommute("c");
     selectDistrict("63000030");
     expect(getView().commute).toBeNull();
   });

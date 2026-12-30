@@ -6,7 +6,7 @@
 // 按「關於」：清單翻回、底座收起，從下方浮起關於面板（about/About.tsx；開不開在 state/view.ts 的 about）。
 // 「回到全景」是貼在底座（或小卡）右上方的膠囊，只在鏡頭被移動過（state/view.ts 的 away）或選了區、站、流向時出現。
 // 搭乘結束（到終點或按下車）的分享鈕也在這裡：開 3.15 的分享面板，只有複製連結（ride＋station，打開回到那一站、暫停中）。
-// 更多清單開不開是首頁的暫時 UI 狀態（ScenePage 持有，同 4.1 搜尋面板），不進網址、不保存；其餘畫面狀態都在 state/。
+// 更多清單開不開是首頁的暫時 UI 狀態（state/view.ts 的 menu，同搜尋面板），不進網址、不保存。
 // 動畫只有淡入（@starting-style＋--dur-enter），減少動態時時長歸零＝直接切換，不滑不彈。
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { monthLabel } from "../card/DistrictCard";

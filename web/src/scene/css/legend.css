@@ -1,0 +1,37 @@
+/* 圖例（FlowLegend.tsx）：首頁更多清單、車站卡與行政區卡底共用。 */
+
+/* 圖例：線寬＝每小時人次（高度由 FlowLegend 依鏡頭換算）、一顆光點＝N 人 */
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-height: 16px;
+  font-size: var(--text-2xs);
+  line-height: 1;
+  color: var(--hud-muted);
+}
+.legend .item { display: inline-flex; align-items: center; gap: 4px; }
+.legend .lrow { display: flex; flex-basis: 100%; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+/* 顏色跟著畫面上的緞帶（3.26，FlowLegend 寫 --legend-flow）：全城橘、選站藍、選區藍與橘紅各半；光點是緞帶上的亮點 */
+.legend .bar { display: inline-block; width: 26px; border-radius: 2px; background: var(--legend-flow, var(--flow-neutral)); }
+.legend .dotk { width: 5px; height: 5px; margin: 0 3px; border-radius: var(--radius-pill); background: var(--particle-hi); box-shadow: 0 0 0 3px var(--legend-dot, var(--flow-neutral)); }
+/* 柱高（決定 4）：細柱＋站珠的小圖示，和場景裡的車站同一個樣子 */
+.legend .pillark {
+  width: 7px;
+  height: 12px;
+  background: linear-gradient(90deg, transparent 0 36%, var(--hud-muted) 36% 64%, transparent 64%) bottom / 100% 9px no-repeat,
+    radial-gradient(circle at 50% 3px, var(--hud-ink) 0 2.6px, transparent 3px);
+}
+.legend .sep { width: 1px; height: 10px; background: var(--hud-line); }
+/* 顏色代表什麼（3.3／走查 F5）：色塊＋「橘＝全城流向」，3.6 加去哪、誰來 */
+.legend .key { color: var(--hud-ink); font-weight: 700; }
+.legend .sw { width: 10px; height: 10px; border-radius: 3px; }
+/* 靜態模式的光帶三級：亮帶描緞帶色的邊，和場景裡「緞帶上的亮帶」同一個樣子 */
+.legend .bandk {
+  display: inline-block;
+  width: 22px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--legend-dot, var(--flow-neutral)) 30%, var(--particle-hi));
+  box-shadow: 0 0 0 1.5px var(--legend-dot, var(--flow-neutral));
+}

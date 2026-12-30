@@ -493,11 +493,6 @@ export const FLOW_KEYS: Record<FlowMode, { token: string; label: string }[]> = {
   station: [{ token: "--flow-out", label: "藍＝從這站去哪" }],
 };
 
-/** 緞帶、光點、標籤的顏色 token：去哪藍、誰來橘紅、全城橘（DESIGN.md 色票）。 */
-export function flowToken(kind?: FlowKind): string {
-  return kind === "out" ? "--flow-out" : kind === "in" ? "--flow-in" : "--flow-neutral";
-}
-
 // ── 車站（3.6 站珠、3.1 車站柱）：站的檢視模型（AD-19 的 StationFrame） ──
 
 /** 一個要畫的站：站在 stations.json 的索引、位置、路線色 token 與這一小時的進出人數。 */

@@ -21,7 +21,7 @@ export interface LabelBoard {
   /** 已放的站名（3.1 Stations 在流向標籤之後、區名之前放）；stationVersion 每次改寫加一 */
   stationRects: [number, number, number, number][];
   stationVersion: number;
-  /** 流向標籤可放的上下界（螢幕像素）：上方 HUD 的下緣、時間軸的上緣；ScenePage 量 */
+  /** 流向標籤可放的上下界（螢幕像素）：上方 HUD 的下緣、時間軸的上緣；useSafeArea.ts 量 */
   safeTop: number;
   safeBottom: number;
   /** 這個時段最忙皇冠（8.2）在畫面上佔的矩形（不含上下浮）：流向標籤避開它；crownVersion 每次改寫加一 */

@@ -1,6 +1,6 @@
 // 網址是畫面狀態的序列化，只在這裡讀寫（AD-16）。
 // 4.3 放了分享卡用的寫出函式；3.5 開場讀回 hour 與 day；3.3 把 hour、dayType 寫回網址（syncUrl）。
-// 3.15 加月份、行政區、站（打開連結回到同一張卡），以及 parseQuery（哪些鍵不合法，ScenePage 退回全景並說明）。
+// 3.15 加月份、行政區、站（打開連結回到同一張卡），以及 parseQuery（哪些鍵不合法，scene/useSharedLink.ts 退回全景並說明）。
 // 4.2 加通勤（from、to、at：起站、迄站的站 ID 與出發時段；通勤卡開著時才寫，打開連結回到同一張通勤卡）。
 // 8.6 加搭乘（ride＝路線 ID，配 station＝停在或剛離開的站；只在暫停或到站時寫，打開連結回到同一站、暫停中）。
 // 擴充（7.4 的日期）：在 UrlState、KEYS、parseQuery、toQuery 加鍵，
@@ -76,7 +76,6 @@ const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 /** 路線 ID（AD-21）；這一版只有板南線能搭，能不能搭由呼叫端用資料再查（planLink 的 canRide）。 */
 const LINE = /^(BR|R|R-3|G|G-3|O|BL|Y)$/;
 
-/** 讀網址 query 並記下不合法的鍵（AD-16：網址只在這裡讀寫）。不丟錯。 */
 /** 目前網址列的 query（網址只由這個檔讀寫，AD-16）。 */
 const currentSearch = () => (typeof location === "undefined" ? "" : location.search);
 
@@ -123,7 +122,7 @@ export function perfDebug(search: string = typeof location === "undefined" ? "" 
   return new URLSearchParams(search).get("debug") === "perf";
 }
 
-/** 打開連結後要做的事（ScenePage 在資料載入後依這個還原或退回全景）。 */
+/** 打開連結後要做的事（scene/useSharedLink.ts 在資料載入後依這個還原或退回全景）。 */
 export type LinkPlan =
   | { kind: "none" }
   | { kind: "fallback"; invalid: ViewKey[] }
@@ -235,7 +234,7 @@ export function shareLink(v: ViewState = getView(), base: string = siteBase()): 
 }
 
 /**
- * 打開的連結不合法時（ScenePage 退回全景）：把這裡管的畫面鍵（含通勤）從網址拿掉，不認得的鍵留著。
+ * 打開的連結不合法時（useSharedLink.ts 退回全景）：把這裡管的畫面鍵（含通勤）從網址拿掉，不認得的鍵留著。
  * write 可替換（測試用）。
  */
 export function clearViewQuery(

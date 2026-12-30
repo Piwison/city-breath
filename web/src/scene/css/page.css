@@ -1,0 +1,42 @@
+/* 整個畫面的底：場景的畫布、載入中的一行字、上方 HUD 的範圍。 */
+
+.scene-page {
+  position: fixed;
+  inset: 0;
+  /* clip：摘要高度的卡片有一半在畫面外，hidden 擋不住瀏覽器自己把它捲進來（螢幕閱讀器念到、程式捲動），整個畫面會被推上去 */
+  overflow: hidden;
+  overflow: clip;
+  background: var(--page-bg);
+}
+
+.scene-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+.scene-canvas canvas { display: block; }
+
+.scene-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--hud-muted);
+  pointer-events: none;
+}
+.scene-status[role="alert"] { color: var(--hud-ink); }
+
+/* 上方 HUD 第一排的範圍（流向標籤的安全區從它的下緣開始）；只有按鈕與面板接手指，其餘讓給場景 */
+.scene-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(env(safe-area-inset-top, 0px) + 12px + var(--tap));
+  pointer-events: none;
+}
+.scene-top .hud { pointer-events: auto; }

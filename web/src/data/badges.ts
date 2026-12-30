@@ -152,8 +152,6 @@ export const BADGES: readonly BadgeDef[] = [
   },
 ];
 
-export const BADGE_IDS: readonly BadgeId[] = BADGES.map((b) => b.id);
-
 /** 一個徽章的得主。 */
 export interface BadgeWinner {
   id: BadgeId;

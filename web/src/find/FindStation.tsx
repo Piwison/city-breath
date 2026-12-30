@@ -4,7 +4,7 @@
 // 選了站、開了卡才暫停，和點地圖一樣）。也可以不搜尋、直接點地圖。
 // 搜尋面板的開關是首頁的暫時 UI 狀態（state/view.ts 的 searching，ScenePage 經 open／onOpenChange 傳進來；不進網址、不保存）；
 // 通勤面板由 state/view.ts 的 commute 決定開不開：
-// 起訖還沒選齊是這裡的通勤面板，選齊了（commuteReady）換成通勤卡（4.2；首頁由 ScenePage 的 Bottom 開，替代頁在這裡開）。
+// 起訖還沒選齊是這裡的通勤面板，選齊了（commuteReady）換成通勤卡（4.2；首頁由 scene/Bottom.tsx 開，替代頁在這裡開）。
 // 打開搜尋送 commute_input_started（AD-20，不帶 props；StationSearch.tsx 的 startSearch）。
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -65,7 +65,7 @@ export function FindStation({
   onOpenChange: (open: boolean) => void;
 }) {
   const commuteOpen = useView((s) => s.commute !== null);
-  // 起訖選齊＝通勤卡（ScenePage 的 Bottom），通勤面板收起；從車站卡拉一條通勤線（3.25）是卡上的瞄準列，也不是這個面板
+  // 起訖選齊＝通勤卡（scene/Bottom.tsx），通勤面板收起；從車站卡拉一條通勤線（3.25）是卡上的瞄準列，也不是這個面板
   const panel = useView((s) => commutePanel(s.commute));
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   // 通勤面板打開（車站卡「從這站找通勤」）時收起搜尋

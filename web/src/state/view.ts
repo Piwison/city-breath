@@ -257,15 +257,30 @@ export function setAway(away: boolean) {
   if (away !== state.away) set({ away });
 }
 
+// ── 畫面上只有一張卡（3.25，Piwi 2026-12-02）：規則只有這一份 ──
+
+/** 決定開哪一張卡的欄位（cards.ts cardOf 讀的），加上跟著卡走的聚焦與鏡頭請求。沒有卡＝全部是這個樣子（上車也從這裡開始，ride.ts）。 */
+export const NO_CARD = { district: null, station: null, focus: null, commute: null, crown: false, badges: false, gemPeek: null } satisfies Partial<ViewState>;
+
+/**
+ * 開卡、換卡、關卡都走這裡：沒寫到的一律收起，所以新的卡不必逐一列出要關掉誰，也不會漏關。
+ * 要留著的（底下那一層、返回要回到的清單）由呼叫端明寫。sheet：換成摘要高度時才寫。
+ */
+function showCard(card: Partial<Pick<ViewState, keyof typeof NO_CARD | "sheet">>) {
+  const next = { ...NO_CARD, ...card };
+  // 換了起訖或收起通勤：下一次看到結果再算一次（AD-20）
+  if (next.commute !== state.commute) shownCommute = null;
+  set(next);
+}
+
 // ── 選取（3.6）：行政區、站、聚焦的流向。小卡由選取決定開哪一張；暫停交給共用卡框（cardOpened）。 ──
 
 /** 選一區（null＝回到全城）：換區時清掉選站與聚焦；整天／這一小時的選擇保留。 */
 export function selectDistrict(district: string | null) {
   if (district === state.district && state.station === null && state.focus === null) return;
   const opened = district !== null && district !== state.district;
-  // 在地圖上點了別的區：通勤卡（蓋在最上面）收起，露出那張行政區卡；「這個時段最忙」卡也收（8.2）
-  const shortcuts = { crown: false, badges: false, gemPeek: null };
-  set(opened ? { district, station: null, focus: null, ...shortcuts, ...noCommute() } : { district, station: null, focus: null, ...shortcuts });
+  // 回到同一區（從車站卡返回）時通勤維持原樣
+  showCard({ district, commute: opened ? null : state.commute });
   // 計數（AD-20）：打開一張行政區卡；不帶是哪一區
   if (opened) track("district_opened");
 }
@@ -279,17 +294,16 @@ export function selectStation(station: string | null, district?: string) {
   const move = district !== undefined && state.district !== null && district !== state.district;
   if (station === state.station && state.focus === null && !move) return;
   const opened = station !== null && station !== state.station;
-  const where = move ? { district } : {};
-  // 在地圖或搜尋選了一站＝不是從「這個時段最忙」或收集冊點的：收起那張卡（8.2、8.3）；返回（null）時留著，回到清單
-  const crown: Partial<ViewState> = station === null ? {} : { crown: false, badges: false, gemPeek: null };
-  set(opened ? { station, focus: null, ...where, ...crown, ...noCommute() } : { station, focus: null, ...where, ...crown });
+  // 在地圖或搜尋選了一站＝不是從「這個時段最忙」或收集冊點的：那張卡收起（8.2、8.3）；返回（null）時留著，回到清單
+  const list = station === null ? { crown: state.crown, badges: state.badges, gemPeek: state.gemPeek } : {};
+  showCard({ station, district: move ? district : state.district, commute: opened ? null : state.commute, ...list });
   // 計數（AD-20）：打開一張車站卡；不帶是哪一站
   if (opened) track("station_opened");
 }
 
 /** 打開分享連結時還原選取（3.15）：行政區與站一起寫（從行政區卡進的車站卡，回上一層到那一區）。 */
 export function restoreSelection(district: string | null, station: string | null) {
-  set({ district, station, focus: null, crown: false, badges: false, gemPeek: null });
+  showCard({ district, station, commute: state.commute });
   // 從分享連結打開的卡也算打開（AD-20）：連結還原出車站卡就是車站卡，否則有區就是行政區卡
   if (station !== null) track("station_opened");
   else if (district !== null) track("district_opened");
@@ -307,7 +321,7 @@ export function setFocus(focus: string | null) {
 /** 關掉小卡：回到全城、不選站不聚焦、收起通勤；播放維持暫停（走查 F1）。 */
 export function closeCard() {
   if (state.district !== null || state.station !== null || state.focus !== null || state.sheet !== "peek" || state.commute !== null || state.crown || state.badges)
-    set({ district: null, station: null, focus: null, sheet: "peek", crown: false, badges: false, gemPeek: null, ...noCommute() });
+    showCard({ sheet: "peek" });
 }
 
 // ── 這個時段最忙（8.2）：上方名牌或場景裡的皇冠 → 前 3 名的卡 → 點一列換成那站的車站卡（同一個位置，3.25 一張卡） ──
@@ -315,13 +329,13 @@ export function closeCard() {
 /** 打開「這個時段最忙」卡：取代開著的卡（行政區、車站、通勤都收），摘要高度；打開就暫停（共用卡框）。 */
 export function openCrown() {
   if (state.crown && state.station === null && state.district === null && state.commute === null) return;
-  set({ crown: true, badges: false, gemPeek: null, district: null, station: null, focus: null, sheet: "peek", ...noCommute() });
+  showCard({ crown: true, sheet: "peek" });
 }
 
 /** 在「這個時段最忙」卡點一列：換成那站的車站卡，卡上「‹ 這個時段最忙」回到清單（selectStation(null)）。 */
 export function pickCrownStation(id: string) {
   if (!state.crown || state.station === id) return;
-  set({ station: id, focus: null, ...noCommute() });
+  showCard({ crown: true, station: id });
   // 使用者點了一站（AD-20），同在地圖上選站
   track("station_opened");
 }
@@ -331,13 +345,13 @@ export function pickCrownStation(id: string) {
 /** 打開收集冊：取代開著的卡（行政區、車站、通勤、皇冠都收），摘要高度；打開就暫停（共用卡框）。 */
 export function openBadges() {
   if (state.badges && state.station === null && state.district === null && state.commute === null && !state.crown) return;
-  set({ badges: true, crown: false, gemPeek: null, district: null, station: null, focus: null, sheet: "peek", ...noCommute() });
+  showCard({ badges: true, sheet: "peek" });
 }
 
 /** 在收集冊點找到的那一列：換成那站的車站卡，卡上「‹ 城市徽章」回到收集冊（selectStation(null)）。 */
 export function pickBadgeStation(id: string) {
   if (!state.badges || state.station === id) return;
-  set({ station: id, focus: null, gemPeek: null, ...noCommute() });
+  showCard({ badges: true, station: id });
   // 使用者點了一站（AD-20），同在地圖上選站
   track("station_opened");
 }
@@ -377,11 +391,6 @@ export function restoreCommute(c: { o: string; d: string; h: number }) {
 /** 起訖都選好、不同站＝通勤卡（4.2）；否則是通勤面板（還在選）或沒開。 */
 export function commuteReady(c: Commute | null): c is { o: string; d: string; h: number } {
   return c !== null && c.o !== null && c.d !== null && c.o !== c.d;
-}
-
-/** 從某站找通勤（3.12 車站卡）：起站＝這站，打開通勤面板。3.25 起首頁的車站卡改用 openAim（拉一條通勤線）。 */
-export function startCommute(o: string) {
-  openCommute(o);
 }
 
 // ── 拉一條通勤線（3.25，原型 C）：車站卡 → 瞄準列 → 發射 → 通勤卡，同一個位置換面，畫面上只有一張卡 ──
@@ -479,7 +488,7 @@ export function commuteResultShown(o: string, d: string) {
  * 搭乘模式寫畫面狀態（只給 state/ride.ts 用）：搭乘、停靠時的站、收起其他選取與卡片、播放。
  * 停靠開的車站卡不經 selectStation()：不是使用者點的，不送 station_opened（AD-20，避免灌水「每位訪客開幾站」）。
  */
-export function writeRide(patch: Partial<Pick<ViewState, "ride" | "station" | "district" | "focus" | "commute" | "sheet" | "playing">>) {
+export function writeRide(patch: Partial<Pick<ViewState, keyof typeof NO_CARD | "ride" | "sheet" | "playing">>) {
   if (patch.commute === null) shownCommute = null;
   // 上車（或還原搭乘的連結）：「這個時段最忙」卡與收集冊收起（8.2、8.3；搭乘中不畫皇冠與寶石）
   set(patch.ride ? { ...patch, crown: false, badges: false, gemPeek: null } : patch);

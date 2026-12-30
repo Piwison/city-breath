@@ -69,8 +69,3 @@ export function playSfx(kind: Kind, on: boolean): void {
     // 忽略：聲音出不來不影響畫面
   }
 }
-
-/** 測試用：目前有沒有建過 AudioContext。 */
-export function sfxReady(): boolean {
-  return ctx !== null;
-}

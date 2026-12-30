@@ -85,7 +85,7 @@ export function inRects(rects: readonly (readonly [number, number, number, numbe
 }
 
 export interface TapInput {
-  /** 搭乘中（點畫面只暫停搭乘，由 ScenePage 處理） */
+  /** 搭乘中（點畫面只暫停搭乘，由 World.tsx 處理） */
   riding: boolean;
   /** 主按鍵（isPrimaryPress） */
   primary: boolean;
