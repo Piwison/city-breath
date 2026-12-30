@@ -27,6 +27,7 @@ import { Plinth } from "./Plinth";
 import { QualityGovernor } from "./quality";
 import { Rails } from "./Rails";
 import { RideCamera } from "./RideCamera";
+import { sceneTracks } from "./ridePath";
 import { SceneCanvas } from "./SceneCanvas";
 import { SelectionCamera, SelectionInput } from "./Selection";
 import { Sky } from "./Sky";
@@ -54,6 +55,8 @@ function Layers({ data, reduced, overlays }: WorldProps) {
   const shadowMapSize = useThree((s) => (Math.min(s.size.width, s.size.height) < 600 ? 1024 : 2048));
   const farEdge = useMemo<[number, number, number]>(() => [box.cx, 0, box.cz - box.d / 2], [box]);
   const ids = useMemo(() => view.districts.map((d) => d.id), [view]);
+  // 軌道修順；能搭的線和鏡頭走同一條（8.8）
+  const tracks = useMemo(() => sceneTracks(view.tracks, ride), [view, ride]);
   // 城市徽章的得主（8.3，data/badges.ts，同一份 stations 只算一次）
   const winners = useMemo(() => cityBadges(stations.stations), [stations]);
   return (
@@ -64,9 +67,9 @@ function Layers({ data, reduced, overlays }: WorldProps) {
       <Terrain view={view} />
       {/* 選區的抬起與按壓（改 Terrain 的 district-<id> group），軌道、區名、站珠讀同一份高度 */}
       <DistrictLift view={view} reduced={reduced} link={overlays.press} />
-      <Rails tracks={view.tracks} ids={ids} reduced={reduced} />
+      <Rails tracks={tracks} ids={ids} reduced={reduced} />
       {/* 列車（3.14，示意）：在車站之前掛，第一班車的波紋在同一格交給站珠 */}
-      <Trains tracks={view.tracks} headway={headway} ids={ids} reduced={reduced} />
+      <Trains tracks={tracks} headway={headway} ids={ids} reduced={reduced} />
       {/* 先量縮放倍數（緞帶、光點、圖例同一格用），再畫流向；流向標籤先放，區名再避開它們 */}
       <ScaleProbe link={overlays.legend} />
       <Flows

@@ -61,10 +61,10 @@ const HEIGHT_RATE = 9;
 const labelW = (text: string) => text.length * 11 + 20;
 const LABEL_H = 18;
 
-/** 幾何的細緻度：lite 少一半以上的面（quality.ts）。 */
+/** 幾何的細緻度：lite 少一半以上的面（quality.ts）。月台的邊數 8.8 加多：搭乘時就在腳下，10 邊看得出是多邊形。 */
 const DETAIL: Record<Tier, { plaza: number; column: number; bead: [number, number] }> = {
-  full: { plaza: 20, column: 10, bead: [14, 10] },
-  lite: { plaza: 10, column: 6, bead: [8, 6] },
+  full: { plaza: 32, column: 10, bead: [14, 10] },
+  lite: { plaza: 18, column: 6, bead: [8, 6] },
 };
 
 /** Canvas 內外共用：站名 DOM、可點的站目前的螢幕位置（點擊判斷用）。 */
