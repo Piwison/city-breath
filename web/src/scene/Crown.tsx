@@ -12,7 +12,7 @@
 // （elastic，--dur-ripple）並在皇冠處放一圈漣漪；平常慢慢轉、上下浮。沒有第一名（停止營運）時縮小消失，回來時彈出。
 // 減少動態或靜態模式（calm）：不跳、不轉、不浮、沒有漣漪，直接換位置、直接出現與消失。
 import { useFrame, useThree } from "@react-three/fiber";
-import gsap from "gsap";
+import { gsap } from "gsap/gsap-core";
 import { useEffect, useMemo, useRef } from "react";
 import { BackSide, ConeGeometry, CylinderGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, SphereGeometry, Vector3, type BufferGeometry } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";

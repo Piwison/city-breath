@@ -11,9 +11,9 @@ export const CLOUD_MARGIN = 14;
 export const CLOUD_Y = 21;
 /** 雲的最大不透明度（原型 0.85）。 */
 export const CLOUD_OPACITY = 0.85;
-/** 鏡頭距離在這兩個值之間時淡出（原型 smooth(95, 150, distance)；手機開場約 208）。 */
-export const FADE_NEAR = 95;
-export const FADE_FAR = 150;
+/** 鏡頭拉近到開場距離的這兩個比例之間時淡出。用比例（6.8）：寬螢幕的開場比手機近，用固定距離時一打開雲就是半透明的。 */
+export const FADE_NEAR = 0.48;
+export const FADE_FAR = 0.76;
 
 export interface Cloud {
   x: number;
@@ -61,9 +61,9 @@ export function driftX(x: number, dx: number, box: PlinthBox): number {
   return west + ((((x + dx - west) % span) + span) % span);
 }
 
-/** 時刻 h、鏡頭距離 distance 時雲的不透明度：白天（含曙暮光的一部分）才有、放大看細節時淡出。 */
-export function cloudFade(h: number, distance: number): number {
+/** 時刻 h 時雲的不透明度：白天（含曙暮光的一部分）才有、放大看細節時淡出。zoom＝鏡頭距離 ÷ 開場的距離。 */
+export function cloudFade(h: number, zoom: number): number {
   const s = sunAt(h);
   const lit = Math.max(s.day, s.twilight * 0.62);
-  return CLOUD_OPACITY * smooth(0.05, 0.6, lit) * smooth(FADE_NEAR, FADE_FAR, distance);
+  return CLOUD_OPACITY * smooth(0.05, 0.6, lit) * smooth(FADE_NEAR, FADE_FAR, zoom);
 }

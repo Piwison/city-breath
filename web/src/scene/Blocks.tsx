@@ -4,7 +4,7 @@
 // 窗戶照原型用世界座標畫（樓層大小一致），入夜由 daylight.ts 的 windowsAt() 亮起、深夜漸少；材質顏色只走 token（AD-8）。
 // 搭乘模式（8.6）：路徑兩側走廊裡的建築與樹（corridorMask，aRide＝1）在搭乘時沉進薄片（uRide 0→1，約半秒；減少動態直接切換），
 // 鏡頭沿軌道走時不穿過積木；下車後長回來。佈局本身不變。
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import {
   BoxGeometry,
@@ -29,7 +29,8 @@ import { getView, time, useView } from "../state/view";
 import { corridorMask, FLOOR_H, layoutBlocks, type BlockLayout } from "./blockLayout";
 import { windowsAt } from "./daylight";
 import { plinthBox } from "./Plinth";
-import { QualityGovernor, useTier, type Tier } from "./quality";
+import { useTier, type Tier } from "./quality";
+import { markShadow } from "./shadow";
 import { TILE_TOP } from "./Terrain";
 import { useTokenColors } from "./useTokenColor";
 
@@ -335,7 +336,6 @@ export function Blocks({
   const visible = useView((s) => s.layers.building);
   const still = useView((s) => s.still);
   const riding = useView((s) => s.ride !== null);
-  const gl = useThree((s) => s.gl);
   const src = useBlockSource(month, view);
   const colors = useTokenColors(TOKENS);
   const n = view.districts.length + 1;
@@ -356,6 +356,7 @@ export function Blocks({
     const t0 = performance.now();
     const out = layoutBlocks({
       districts: view.districts.map((d) => ({ centroid: d.centroid, polygon: d.polygon, water: d.water, green: d.green })),
+      outsideWater: view.outsideWater,
       grid: view.grid,
       levels: view.levels,
       stations: src.stations,
@@ -413,10 +414,10 @@ export function Blocks({
     }
   }, [built, layout, corridor]);
 
-  // 圖層開關：陰影圖不會自己重畫（Daylight 只在光移動時重畫），開關時補一次
+  // 圖層開關：陰影圖不會自己重畫，開關時補一次
   useEffect(() => {
-    gl.shadowMap.needsUpdate = true;
-  }, [gl, visible, built]);
+    markShadow();
+  }, [visible, built]);
 
   const shown = useRef<Float32Array | null>(null);
   const target = useMemo(() => [] as number[], []);
@@ -458,13 +459,8 @@ export function Blocks({
     built.walls.emissiveIntensity = w.glow;
     U.uLit.value = w.lit;
     // 換時段、日型或抬起時高度在變：陰影跟著重畫（待機波太小不算，光沒動時不耗 GPU）
-    if (moving && visible) gl.shadowMap.needsUpdate = true;
+    if (moving && visible) markShadow();
   });
 
-  return (
-    <>
-      <QualityGovernor />
-      {built && <primitive object={built.group} visible={visible} />}
-    </>
-  );
+  return built && <primitive object={built.group} visible={visible} />;
 }

@@ -17,6 +17,7 @@ import {
   type LayoutInput,
 } from "./blockLayout";
 import { plinthBox } from "./Plinth";
+import { inside, prepare } from "./polygon";
 import { levelHeight, project, terrainLevelAt, unproject } from "./projection";
 import { TILE_TOP } from "./Terrain";
 
@@ -141,6 +142,7 @@ describe("2026-09 實際資料", () => {
   const src = blockSource(stations, basemap, view.districts.map((d) => d.id));
   const input: LayoutInput = {
     districts: view.districts.map((d) => ({ centroid: d.centroid, polygon: d.polygon, water: d.water, green: d.green })),
+    outsideWater: view.outsideWater,
     grid: view.grid,
     levels: view.levels,
     stations: src.stations,
@@ -178,6 +180,12 @@ describe("2026-09 實際資料", () => {
     expect(water).toBeGreaterThan(50);
     // 每棟建築所在的格子重算一次仍是建築（不是河、山、廣場）
     for (const b of layout.buildings) expect(cellAt(Math.floor(b.x / CELL), Math.floor(b.z / CELL), ctx).kind).toBe("building");
+  });
+  it("水裡沒有樹：市區的河、山裡的河與水庫（翡翠水庫在 21 區以外）", () => {
+    const wet = [...view.districts.flatMap((d) => prepare(d.water)), ...prepare(view.outsideWater)];
+    expect(layout.trees.filter((t) => inside(t.x, t.z, wet))).toEqual([]);
+    const without = layoutBlocks({ ...input, outsideWater: undefined }).trees.filter((t) => inside(t.x, t.z, wet));
+    expect(without.length).toBeGreaterThan(0); // 沒有這條規則時真的會種進水裡
   });
   it("市中心（台北車站周圍 5 單位）的建築比全城平均高", () => {
     const [tx, tz] = project(121.5172, 25.0478);

@@ -12,7 +12,7 @@
 // 換情境（選區、換日型、聚焦一條）時緞帶從起點畫出去（gsap 推 uReveal，shader 依每個頂點在緞帶上的位置裁掉，
 // 原型的 drawRange 動畫在合併幾何上的作法）；整點更新不重畫。靜態模式或減少動態時直接出現、箭紋不捲動。
 import { useFrame } from "@react-three/fiber";
-import gsap from "gsap";
+import { gsap } from "gsap/gsap-core";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { CapsuleGeometry, Color, DoubleSide, DynamicDrawUsage, InstancedMesh, Mesh, MeshBasicMaterial, Object3D, Vector3 } from "three";
 import { stationVolume } from "../data/traits";
@@ -214,7 +214,8 @@ export function Flows({ view, source, stations, labels, board, scale, reduced }:
   useEffect(() => () => void gsap.killTweensOf(reveal), [reveal]);
 
   const dots = useMemo(() => {
-    const geo = new CapsuleGeometry(0.14, 0.42, 3, 8);
+    // 畫面上只有幾個像素大（6.8）：每顆 30 個三角形就夠（原本 112，平日 8 點 871 顆占低階畫質全場景四成）
+    const geo = new CapsuleGeometry(0.14, 0.42, 1, 5);
     geo.rotateX(Math.PI / 2);
     const m = new InstancedMesh(geo, new MeshBasicMaterial(), DOT_CAP);
     m.instanceMatrix.setUsage(DynamicDrawUsage);

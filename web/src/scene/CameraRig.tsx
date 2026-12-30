@@ -29,6 +29,12 @@ export function home(aspect: number): [number, number, number, number, number, n
   return [0, d * 0.64, d * 0.76, 0, 0, narrow ? 12 : 6];
 }
 
+/** 開場鏡頭離目標多遠。 */
+export function homeDistance(aspect: number): number {
+  const [x, y, z, tx, ty, tz] = home(aspect);
+  return Math.hypot(x - tx, y - ty, z - tz);
+}
+
 /** Canvas 外的按鈕呼叫 Canvas 內的鏡頭（不是畫面狀態，不進 state/）。 */
 export interface CameraLink {
   home?: () => void;

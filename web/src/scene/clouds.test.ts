@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { CLOUD_MARGIN, CLOUD_OPACITY, cloudFade, cloudLayout, driftX, FADE_FAR, FADE_NEAR } from "./clouds";
 
 const box = { cx: 0, cz: 0, w: 80, d: 110 };
-const HOME = 208;
+/** 開場的距離 */
+const HOME = 1;
 
 describe("cloudFade", () => {
   it("白天全景：最濃", () => {
@@ -14,7 +15,7 @@ describe("cloudFade", () => {
   });
   it("放大看細節時淡出", () => {
     expect(cloudFade(12, FADE_NEAR)).toBe(0);
-    expect(cloudFade(12, 60)).toBe(0);
+    expect(cloudFade(12, 0.3)).toBe(0);
     const mid = cloudFade(12, (FADE_NEAR + FADE_FAR) / 2);
     expect(mid).toBeGreaterThan(0);
     expect(mid).toBeLessThan(CLOUD_OPACITY);
