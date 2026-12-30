@@ -4,7 +4,7 @@
 // 每一步截圖到 e2e/screenshots/。
 // 3.25（Piwi 2026-12-02，原型 C）：每一步都檢查畫面上最多一張卡（expectOneCard）。
 import { expect, test } from "@playwright/test";
-import { commuteLabel, deck, expectOneCard, open, ringAt, shot } from "./helpers";
+import { commuteLabel, deck, expectOneCard, expectParam, open, ringAt, shot } from "./helpers";
 
 // 頂溪、台北車站（2026-09 的站 ID，AD-2）
 const DINGXI = "sd3f4ec1f";
@@ -172,7 +172,7 @@ test("拉一條通勤線：場景裡點台北車站的目標環 → 弧線與標
   await expect(commute.locator("h2")).toHaveText(/頂溪 → 到?台北車站/);
   await expect.poll(() => commuteLabel(page), { message: "弧頂標籤" }).toBe("頂溪 → 台北車站 296 人");
   await expect(page.locator("g[data-ring]")).toHaveCount(0);
-  expect(new URL(page.url()).searchParams.get("to")).toBe(TAIPEI);
+  await expectParam(page, "to", TAIPEI);
   await expectOneCard(page);
   await shot(page, "aim-02-launched");
 
@@ -180,7 +180,7 @@ test("拉一條通勤線：場景裡點台北車站的目標環 → 弧線與標
   await commute.getByRole("button", { name: /9 點/ }).first().click();
   await expect.poll(() => commuteLabel(page)).toBe("頂溪 → 台北車站 194 人");
   await expect(commute.locator(".card-answer")).toHaveText("平日 9 點，約 194 人和你一樣從頂溪到台北車站");
-  expect(new URL(page.url()).searchParams.get("at")).toBe("9");
+  await expectParam(page, "at", "9");
   await expectOneCard(page);
 
   // ‹ 頂溪：回到車站卡，弧線與標籤收起

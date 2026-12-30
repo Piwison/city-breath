@@ -32,6 +32,11 @@ export async function expectOneCard(page: Page): Promise<void> {
   if (cards === 1) expect(dialogs, "卡上不再蓋面板").toBe(0);
 }
 
+/** 網址晚一點才寫（state/url.ts 的 URL_WRITE_MS），所以等它變成那個值，不能只看一次：機器慢時卡片先出來、網址還沒寫。 */
+export async function expectParam(page: Page, key: string, value: string): Promise<void> {
+  await expect.poll(() => new URL(page.url()).searchParams.get(key), { message: `網址的 ${key}` }).toBe(value);
+}
+
 /**
  * 摘要高度時卡片有一半在畫面外，手指點不到：和使用者一樣先按把手展開。
  * （畫面本身不會捲，3.26；之前測試是靠瀏覽器偷偷把整個畫面往上捲才點得到的。）

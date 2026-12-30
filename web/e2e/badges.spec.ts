@@ -2,7 +2,7 @@
 // 從找你的站與通勤選到得主站也解鎖、重新整理後進度還在、封鎖 localStorage 時照常解鎖、鍵盤、減少動態（沒有彩紙、寶石不動）。
 // 每一步檢查畫面上最多一張卡（3.25）。截圖到 e2e/screenshots/badges-*。
 import { expect, test, type Page } from "@playwright/test";
-import { deck, expand, expectFocusOn, expectOneCard, open, shot, tabTo } from "./helpers";
+import { deck, expand, expectFocusOn, expectOneCard, expectParam, open, shot, tabTo } from "./helpers";
 
 // 2026-09 的得主站 ID（AD-2；badges.test.ts 對過 stations.json）
 const HEART = "s560caae9"; // 城市心臟・台北車站
@@ -41,7 +41,7 @@ test("首頁 8 顆發光的寶石；點寶石周圍 44px 內選到那一站（�
   await expect(card.locator(".badge-banner")).toContainText("解鎖徽章：尖峰衝刺");
   await expect(card.locator(".badge-banner")).toContainText(/平日最忙的 \d+ 點，進出是平常每小時的 [\d.]+ 倍，全線最集中。/);
   await expect(card.locator(".badge-banner")).toContainText("找到 1／8 個・看收集冊 ›");
-  expect(new URL(page.url()).searchParams.get("station")).toBe(SPIKE);
+  await expectParam(page, "station", SPIKE);
   await expect.poll(() => confetti(page), { message: "解鎖時噴彩紙" }).toBe(true);
   await expect.poll(async () => (await gem(page, SPIKE))?.found, { message: "寶石變成找到的樣子" }).toBe(true);
   await expectOneCard(page);
