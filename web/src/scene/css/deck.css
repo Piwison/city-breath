@@ -1,0 +1,230 @@
+/* 首頁底座（HomeDeck.tsx、TimeBar.tsx）與「回到全景」。 */
+
+/* 下方：首頁底座（3.24，原型 C「一個底座」）。上半是時間軸（3.5、3.3；刻度、速度、靜態模式 3.24 起拿掉或收進更多），
+   分隔線，下排是三條路。scene-dock 這個 class 留著：useSafeArea.ts 量它的上緣當流向標籤與停駛提示的底線 */
+.scene-dock {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 8px 10px 10px;
+  display: grid;
+  gap: 6px;
+  box-shadow: 0 8px 26px var(--hud-shadow);
+}
+.timebar { display: grid; gap: 6px; }
+.scene-dock .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.scene-dock .when { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.scene-dock .sub {
+  font-size: var(--text-xs);
+  color: var(--hud-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.scene-dock .seg { flex: none; display: flex; padding: 2px; border-radius: var(--radius-sm); background: var(--hud-chip); }
+.scene-dock .seg button {
+  min-height: var(--tap-min);
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: var(--text-xs);
+  color: var(--hud-muted);
+  transition: background-color var(--dur-quick) var(--ease-out), color var(--dur-quick) var(--ease-out);
+}
+.scene-dock .seg button[aria-pressed="true"] { background: var(--hud-bg); color: var(--hud-ink); font-weight: 700; }
+
+.scene-dock .play {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--hud-accent);
+  color: var(--hud-on);
+  display: grid;
+  place-items: center;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.scene-dock .play:active { transform: scale(0.96); }
+.scene-dock .play svg { width: 16px; height: 16px; }
+.scene-dock .clock { flex: none; display: flex; align-items: center; gap: 8px; font-size: var(--text-lg); font-weight: 700; line-height: 1; min-width: 5.2em; }
+.scene-dock .orb { width: 14px; height: 14px; border-radius: var(--radius-pill); flex: none; }
+.scene-dock .orb.sun { background: var(--sun-disc); box-shadow: 0 0 0 3px var(--sun-glow); }
+.scene-dock .orb.moon { background: transparent; box-shadow: inset -4px 2px 0 0 var(--moon-disc); }
+.scene-dock button {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.scene-dock .scrub-wrap { position: relative; min-width: 0; height: 22px; }
+/* 拖曳條：看得到的是 10px 的細天色條（.scrub-wrap::before，底色由 TimeBar 寫進 --scrub-bg；原型 C），
+   點得到的是整個 --tap-min 高的 input（決定 25：次要點擊目標至少 36px），上下各伸出去、不改版面 */
+.scene-dock .scrub-wrap::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  height: 10px;
+  box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hud-line);
+  background: var(--scrub-bg);
+  pointer-events: none;
+}
+.scene-dock .scrub {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: var(--tap-min);
+  margin: calc((22px - var(--tap-min)) / 2) 0;
+  border: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+.scene-dock .scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background: var(--hud-bg);
+  border: 2px solid var(--hud-ink);
+  box-shadow: 0 1px 4px var(--hud-shadow);
+}
+.scene-dock .scrub::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background: var(--hud-bg);
+  border: 2px solid var(--hud-ink);
+}
+/* 停止營運（資料整格 null 的小時）：斜紋疊在拖曳條上，位置和圓鈕中心對齊（TimeBar at()） */
+.scene-dock .scrub-closed {
+  position: absolute;
+  z-index: 1;
+  top: 7px;
+  height: 8px;
+  pointer-events: none;
+  background: repeating-linear-gradient(135deg, var(--scrub-closed) 0 2px, transparent 2px 5px);
+}
+
+/* ── 首頁三條路（3.24，原型 C「一個底座」） ───────────────────────── */
+
+/* 底座的上半（時間軸或更多清單）：翻面時淡入（減少動態時 --dur-enter 是 0＝直接切換，不滑不彈） */
+.deck-face { min-width: 0; transition: opacity var(--dur-enter) var(--ease-out); }
+@starting-style {
+  .deck-face { opacity: 0; }
+}
+.deck-divider { height: 1px; margin: 2px -10px; background: var(--hud-line); }
+
+/* 下排：找你的站（次）｜搭板南線（主，最大、置中）｜⋯更多。大小就是主次（體驗原則 10） */
+.deck-paths { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
+.deck-paths button {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-quick) var(--ease-out),
+    color var(--dur-quick) var(--ease-out), opacity var(--dur-quick) var(--ease-out);
+}
+.deck-paths button:active:not(:disabled) { transform: scale(0.96); }
+.deck-paths button:disabled { opacity: 0.6; cursor: progress; }
+.deck-side {
+  min-width: calc(var(--tap) + 20px);
+  min-height: calc(var(--tap) + 8px);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--hud-chip);
+  color: var(--hud-ink);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.deck-side svg { width: 18px; height: 18px; }
+.deck-more[aria-expanded="true"] { background: var(--hud-ink); color: var(--hud-bg); }
+.deck-ride {
+  min-height: calc(var(--tap) + 12px);
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--hud-accent);
+  color: var(--hud-on);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: var(--text-md);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.deck-ride svg { width: 22px; height: 22px; }
+/* 很窄的手機（320px 級，3.26）：三顆按鈕縮一點，不超出玻璃 */
+@media (max-width: 345px) {
+  .deck-paths { gap: 6px; }
+  .deck-side { min-width: 60px; padding: 0 8px; }
+  .deck-ride { padding: 0 10px; gap: 8px; }
+  .scene-dock .seg button { padding: 0 9px; }
+}
+
+/* 回到全景：只在鏡頭動過或選了東西時，貼在底座（或小卡）上緣的右上方；--dock-top 由 useSafeArea.ts 量 */
+.home-recenter {
+  position: absolute;
+  right: max(12px, calc((100% - 640px) / 2));
+  bottom: calc(var(--dock-top, 190px) + 8px);
+  min-height: var(--tap);
+  padding: 0 14px 0 12px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px var(--hud-shadow);
+  touch-action: manipulation;
+  transition: transform var(--dur-press) var(--ease-out), opacity var(--dur-enter) var(--ease-out),
+    bottom var(--dur-sheet) var(--ease-drawer);
+}
+.home-recenter svg { width: 16px; height: 16px; }
+.home-recenter:active { transform: scale(0.96); }
+@starting-style {
+  .home-recenter { opacity: 0; }
+}
+
+/* 減少動態：按壓不縮放（時長 token 已歸零，出現與換面都是直接切換） */
+@media (prefers-reduced-motion: reduce) {
+  .deck-paths button:active:not(:disabled),
+  .home-recenter:active { transform: none; }
+}
+
+/* 填滿主色的按鈕：焦點框改用文字色，才和按鈕本身分得開（6.5） */
+.deck-ride:focus-visible { outline-color: var(--hud-ink); }
+
+/* 手機橫放（高度不到 480px，3.26）：底座排成一列，城市留在中間；HUD 合計不超過畫面高度的 35% */
+@media (orientation: landscape) and (max-height: 480px) {
+  .home-deck {
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+    right: calc(env(safe-area-inset-right, 0px) + 12px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    max-width: 860px;
+    padding: 6px 10px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 14px;
+  }
+  .deck-divider { display: none; }
+}

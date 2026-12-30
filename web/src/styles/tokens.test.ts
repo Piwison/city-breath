@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import tokensCss from "./tokens.css?raw";
 import designMd from "../../../DESIGN.md?raw";
-import { canvasColor, cssTokenReader, mixRgba, parseColor, tokenRgb, type TokenReader } from "./tokens";
+import { canvasColor, cssTokenReader, mixRgba, parseColor, tokenRgba, type TokenReader } from "./tokens";
 
 const reader = (vars: Record<string, string>): TokenReader => (name) => vars[name] ?? "";
 
@@ -34,12 +34,12 @@ describe("parseColor", () => {
   });
 });
 
-describe("tokenRgb 與 mixRgba", () => {
+describe("tokenRgba 與 mixRgba", () => {
   it("token 不存在時丟錯", () => {
-    expect(() => tokenRgb("--nope", reader({}))).toThrow("--nope");
+    expect(() => tokenRgba("--nope", reader({}))).toThrow("--nope");
   });
   it("讀 tokens.css 的全天 token", () => {
-    expect(tokenRgb("--flow-in", reader(Object.fromEntries(root)))).toEqual(parseColor(root.get("--flow-in")!)!.slice(0, 3));
+    expect(tokenRgba("--flow-in", reader(Object.fromEntries(root)))).toEqual(parseColor(root.get("--flow-in")!));
   });
   it("在線性 sRGB 內插：線性 0.5 → sRGB 188", () => {
     expect(mixRgba([0, 0, 0, 1], [255, 255, 255, 1], 0.5)).toEqual([188, 188, 188, 1]);

@@ -2,7 +2,7 @@
 // 出發時段選單列出 0–23 點，資料裡停駛的時段（meta.json serviceHours 沒有的小時，和時間軸一樣只看資料、不寫死）
 // 標「停止營運」不能選。起訖預設留空，已選了一站就帶入當起站（view.ts openCommute）。起訖都選好就直接算，不另按送出。
 // 起訖與時段在 state/view.ts 的 commute（AD-16）；面板只管「正在挑起站還是迄站」這種暫時的 UI 狀態。
-// 起訖都選好（commuteReady）就換成通勤卡（4.2，card/CommuteCard.tsx）：首頁由 ScenePage 的 Bottom 開、這個面板收起；
+// 起訖都選好（commuteReady）就換成通勤卡（4.2，card/CommuteCard.tsx）：首頁由 scene/Bottom.tsx 開、這個面板收起；
 // 替代頁在面板下面開。時段只有一份（畫面的時刻）：選單經 clock 換時段，view.ts 的 writeTime 同步 commute.h。
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SearchModel } from "../data/stationSearch";

@@ -1,7 +1,7 @@
 // 從 tokens.css 讀顏色（AD-8）。程式裡不寫色碼，一律經這裡讀 token。
 // 日夜相位的關鍵時刻與依時刻內插只在 web/src/scene/daylight.ts（tokenAt、phaseAt）；這裡只放讀色與
 // 線性 sRGB 內插（mixRgba，與 Three.js 色彩管理下的 Color.lerp 一致）。
-// 場景的 useTokenColor('--token')（scene/useTokenColor.ts）用 tokenRgb() 取值，再以 setRGB(…, SRGBColorSpace) 轉成 THREE.Color。
+// 場景的 useTokenColor('--token')（scene/useTokenColor.ts）用 tokenRgba() 取值，再以 setRGB(…, SRGBColorSpace) 轉成 THREE.Color。
 
 /** sRGB 0–255 三色與 alpha 0–1。 */
 export type Rgba = [number, number, number, number];
@@ -72,10 +72,6 @@ export function tokenRgba(name: string, read: TokenReader = readCssToken): Rgba 
   return c;
 }
 
-export function tokenRgb(name: string, read: TokenReader = readCssToken): Rgb {
-  const [r, g, b] = tokenRgba(name, read);
-  return [r, g, b];
-}
 
 const toLinear = (c: number) => {
   const v = c / 255;

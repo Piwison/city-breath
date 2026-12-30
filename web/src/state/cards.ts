@@ -1,5 +1,5 @@
 // 卡片的關係（3.25，Piwi 2026-12-02：任何時刻畫面上只有一張卡；2026-12-05 選原型 C「拉一條線」）。
-// 畫面狀態（state/view.ts）→ 下方該開哪一張卡：純函式，ScenePage 的 Bottom 照這個開，測試也拿這個檢查「只有一張」。
+// 畫面狀態（state/view.ts）→ 下方該開哪一張卡：純函式，scene/Bottom.tsx 照這個開，測試也拿這個檢查「只有一張」。
 // 換面都在同一個位置：車站卡 ⇄ 瞄準列（卡片縮成一條）⇄ 其他站搜尋（同一張卡展開）→ 通勤卡（‹ 起站 回到車站卡）。
 // 8.2：這個時段最忙（前 3 名）→ 點一列換成那站的車站卡（‹ 這個時段最忙 回來）。8.3 的收集冊同一種（‹ 城市徽章 回來）。
 // 分享是那張卡翻到分享面（card/CardFrame.tsx），不另開一層；找你的站、通勤面板（沒有起站時）、關於是面板，不是卡。
@@ -53,10 +53,4 @@ export function cardKey(c: CardOf): string | null {
     case "commute":
       return `commute:${c.o}>${c.d}`;
   }
-}
-
-/** 這張卡的高度：瞄準列只露出一條、其他站搜尋展開到完整；其他照畫面狀態的兩段高度（3.22）。 */
-export function cardDetent(c: CardOf, sheet: ViewState["sheet"]): "bar" | "peek" | "full" {
-  if (c.kind === "aim") return c.stage === "bar" ? "bar" : "full";
-  return sheet;
 }

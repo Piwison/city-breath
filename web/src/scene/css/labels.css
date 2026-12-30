@@ -1,0 +1,68 @@
+/* 貼在場景上的字：區名、前三大流向的人數、站名。位置由 DistrictLabels、FlowLabels、Stations 每格寫。 */
+
+/* 區名：貼在台地上的字，用 HUD 底色描邊，日夜都讀得到 */
+.scene-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.dlabel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--hud-ink);
+  text-shadow: 0 0 3px var(--hud-bg), 0 0 6px var(--hud-bg);
+  opacity: 0.85;
+  will-change: transform;
+}
+
+/* 前三大流向的人數標籤（弧頂） */
+.flabel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-line);
+  box-shadow: 0 3px 10px var(--hud-shadow);
+  color: var(--hud-ink);
+  font-size: var(--text-2xs);
+  line-height: 1.35;
+  white-space: nowrap;
+  will-change: transform;
+}
+.flabel .route::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 2px;
+  background: var(--flow-neutral);
+}
+.flabel b { font-size: var(--text-xs); }
+/* 選區模式（3.6）：色塊跟著去哪（藍）／誰來（橘紅）換 */
+.flabel[data-kind="out"] .route::before { background: var(--flow-out); }
+.flabel[data-kind="in"] .route::before { background: var(--flow-in); }
+
+/* 站名（3.6、3.1）：站珠上方，路線色點＋短名；選中的站加粗 */
+.slabel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 5px;
+  border-radius: var(--radius-pill);
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-line);
+  color: var(--hud-ink);
+  font-size: var(--text-2xs);
+  line-height: 1.3;
+  white-space: nowrap;
+  will-change: transform;
+}
+.slabel i { width: 7px; height: 7px; border-radius: var(--radius-pill); flex: none; }
+.slabel[data-on="true"] { font-weight: 700; border-color: var(--hud-accent); }

@@ -1,0 +1,38 @@
+/* 用鍵盤選行政區（DistrictKeys.tsx）。 */
+
+/* 用鍵盤選行政區：Tab 到它才出現（點按的人看不到，不在首頁加東西）；上方置中，和連結說明同一個位置 */
+.district-keys {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 3;
+}
+.district-keys:not(:focus-within) {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.district-keys-btn {
+  min-height: var(--tap);
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  justify-items: center;
+  column-gap: 10px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+@starting-style {
+  .district-keys:focus-within .district-keys-btn { opacity: 0; }
+}
+.district-keys-btn:focus-visible { outline-width: 3px; }
+.district-keys-name { font-size: var(--text-md); }
+.district-keys-arrow { color: var(--hud-muted); font-size: var(--text-md); }
+.district-keys-btn small { grid-column: 1 / -1; font-size: var(--text-2xs); font-weight: 400; color: var(--hud-muted); }

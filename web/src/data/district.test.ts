@@ -11,7 +11,6 @@ import {
   FLOW_KEYS,
   flowKey,
   flowSource,
-  flowToken,
   stationFrames,
   stationIndex,
   stationLabel,
@@ -178,10 +177,7 @@ describe("FLOW_KEYS 選區模式與顏色 token", () => {
     const read = cssTokenReader(tokensCss);
     for (const k of FLOW_KEYS.district) expect(parseColor(read(k.token)), k.token).not.toBeNull();
   });
-  it("flowToken：去哪 --flow-out、誰來 --flow-in、全城 --flow-neutral", () => {
-    expect(flowToken("out")).toBe("--flow-out");
-    expect(flowToken("in")).toBe("--flow-in");
-    expect(flowToken()).toBe("--flow-neutral");
+  it("flowKey：起區>迄區", () => {
     expect(flowKey({ from: "A", to: "B" })).toBe("A>B");
   });
 });

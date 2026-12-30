@@ -1,0 +1,79 @@
+/* 搭乘（RideControls.tsx、HomeDeck.tsx 的下車小卡）。 */
+
+/* ── 搭乘模式（8.6） ───────────────────────────────────────── */
+
+/* 搭乘中的三顆控制：行進中在畫面下方；停靠開卡時在卡片上緣之上（--dock-top 由 useSafeArea.ts 量） */
+.ride-controls {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+  translate: -50% 0;
+  display: flex;
+  gap: 8px;
+  transition: bottom var(--dur-sheet) var(--ease-drawer);
+}
+.ride-controls[data-card] { bottom: calc(var(--dock-top, 34dvh) + 10px); }
+.ride-btn {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 16px 0 12px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px var(--hud-shadow);
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-phase) var(--ease-out),
+    color var(--dur-phase) var(--ease-out);
+}
+.ride-btn svg { width: 16px; height: 16px; }
+.ride-btn:active { transform: scale(0.96); }
+
+/* 下車後的小卡：在哪一站下車、分享（只有複製連結）、回到首頁 */
+.ride-end {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  box-shadow: 0 8px 26px var(--hud-shadow);
+  transition: opacity var(--dur-enter) var(--ease-out), translate var(--dur-enter) var(--ease-out);
+}
+@starting-style {
+  .ride-end { opacity: 0; translate: 0 12px; }
+}
+.ride-end h2 { font-size: var(--text-md); font-weight: 700; }
+.ride-end p { font-size: var(--text-xs); color: var(--hud-muted); }
+.ride-end-btns { display: flex; gap: 8px; }
+.ride-end-btns button {
+  flex: 1;
+  min-height: var(--tap);
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  touch-action: manipulation;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.ride-end-btns button:active { transform: scale(0.96); }
+.ride-end-btns svg { width: 16px; height: 16px; }
+.ride-end-share { border: 0; background: var(--hud-accent); color: var(--hud-on); }
+.ride-end-home { border: 1px solid var(--hud-line); background: var(--hud-chip); color: var(--hud-ink); }
+
+/* 減少動態：按壓不縮放（時長 token 已歸零，出現與換面都是直接切換） */
+@media (prefers-reduced-motion: reduce) {
+  .ride-end-btns button:active,
+  .ride-btn:active { transform: none; }
+}
+
+.ride-end-share:focus-visible { outline-color: var(--hud-ink); }

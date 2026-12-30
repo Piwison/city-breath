@@ -44,10 +44,6 @@ export function closedRangesOf(dayType: DayType): [number, number][] {
   return (ranges[dayType] ??= closedRanges((h) => s.isOpen(dayType, h)));
 }
 
-export function closedAt(dayType: DayType, hour: number): boolean {
-  return service ? !service.isOpen(dayType, hour) : false;
-}
-
 /** 第一班車約幾點（整點）；停駛中才有意義，推不出回傳 null。 */
 export function firstTrainAt(dayType: DayType, hour: number): number | null {
   return service ? firstTrainHour(service.headway, dayType, hour) : null;

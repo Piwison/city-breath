@@ -1,7 +1,7 @@
 // 3.25 卡片不重疊（Piwi 2026-12-02；原型 C「拉一條線」2026-12-05）：
 // 1. 任何畫面狀態都只對到一張卡（cardOf）；2. 拉線的每一步都在同一個位置換面；3. 通勤卡的網址還原（AD-16），返回回到起站的車站卡。
 import { afterEach, describe, expect, it } from "vitest";
-import { cardDetent, cardKey, cardOf, type CardOf } from "./cards";
+import { cardKey, cardOf, type CardOf } from "./cards";
 import { planLink, parseQuery, shareLink, urlStateOf, writeQuery } from "./url";
 import {
   cancelAim,
@@ -64,7 +64,6 @@ describe("cardOf：任何畫面狀態只有一張卡", () => {
                 const c = cardOf({ district, station, commute, ride, crown, badges });
                 expect(kinds).toContain(c.kind);
                 expect(cardKey(c) === null).toBe(c.kind === "none");
-                expect(["bar", "peek", "full"]).toContain(cardDetent(c, "peek"));
                 n++;
               }
     expect(n).toBe(districts.length * stations.length * commutes.length * rides.length * 4);
@@ -81,12 +80,6 @@ describe("cardOf：任何畫面狀態只有一張卡", () => {
     expect(v({ district: "D" })).toEqual({ kind: "district", id: "D" });
     expect(v({ district: "D", ride: { line: "BL", station: "sa", docked: false, playing: true } })).toEqual({ kind: "none" });
     expect(v({})).toEqual({ kind: "none" });
-  });
-
-  it("瞄準列只露出一條、其他站搜尋展開到完整；其他照兩段高度", () => {
-    expect(cardDetent({ kind: "aim", o: "sa", stage: "bar" }, "full")).toBe("bar");
-    expect(cardDetent({ kind: "aim", o: "sa", stage: "search" }, "peek")).toBe("full");
-    expect(cardDetent({ kind: "station", id: "sa" }, "full")).toBe("full");
   });
 });
 
@@ -183,7 +176,7 @@ describe("通勤卡的網址還原（AD-16）", () => {
     expect(urlStateOf(getView()).commute).toBeUndefined();
     closeCard();
 
-    // 打開那個連結（ScenePage 的還原順序）
+    // 打開那個連結（scene/useSharedLink.ts 的還原順序）
     const plan = planLink(parseQuery(url.search), data);
     expect(plan).toMatchObject({ kind: "restore", station: "sa", commute: { o: "sa", d: "sb" } });
     if (plan.kind !== "restore" || !plan.commute) throw new Error("沒有還原通勤");

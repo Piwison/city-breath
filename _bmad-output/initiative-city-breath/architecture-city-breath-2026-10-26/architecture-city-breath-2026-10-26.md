@@ -150,7 +150,7 @@ flowchart LR
 ### AD-16 — 畫面狀態只有一份，網址是它的序列化
 - **Binds:** R1、R2、R3、R4、R5、R13
 - **Prevents:** 時間軸、行政區、站、活動日、通勤卡各存一份狀態，彼此不同步；分享連結各自拼
-- **Rule:** `web/src/state/` 是唯一的畫面狀態：`month`、`dayType`、`hour`（整數）、`district`、`station`、`date`、`commute{o,d,h}`、`ride{line, station}`（搭乘模式 8.6：搭哪條線、停在或剛過哪一站），元件與場景只透過它的 action 修改。播放用的連續時間 `t` 與搭乘中兩站之間的連續位置存在同一個 store 的非 React 欄位，由一個 clock 推進；場景在 `useFrame` 讀 `t`，React 只訂閱 `hour`。網址只用 query string，讀寫只在 `state/url.ts`；分享卡印的網址由同一個函式產生；搭乘中只在暫停或到站時寫網址。瀏覽紀錄只由 `state/back.ts` 加減（3.26）：畫面疊幾層就有幾筆，不改網址；「退一層」是同一份狀態上的純函式，手機的返回、「‹」與 Esc 一致。唯一跨工作階段保存的狀態見 AD-22，其他畫面狀態（圖層開關、音效、目前選的站與行政區）不保存。
+- **Rule:** `web/src/state/` 是唯一的畫面狀態：`month`、`dayType`、`hour`（整數）、`district`、`station`、`date`、`commute{o,d,h}`、`ride{line, station}`（搭乘模式 8.6：搭哪條線、停在或剛過哪一站），元件與場景只透過它的 action 修改。畫面上只有一張卡（3.25）的規則寫在兩個地方、各管一件事：開卡、換卡、關卡都走 `state/view.ts` 的 `showCard`，沒寫到的一律收起，要留著的才明寫（6.9）；哪一個狀態畫哪一張卡只看 `state/cards.ts` 的 `cardOf`。播放用的連續時間 `t` 與搭乘中兩站之間的連續位置存在同一個 store 的非 React 欄位，由一個 clock 推進；場景在 `useFrame` 讀 `t`，React 只訂閱 `hour`。標籤位置、點擊判斷用的螢幕座標與安全區是每格都在變的畫面結果、不是狀態，放在 `scene/overlays.ts` 的共用物件，不經 React。網址只用 query string，讀寫只在 `state/url.ts`；分享卡印的網址由同一個函式產生；搭乘中只在暫停或到站時寫網址。瀏覽紀錄只由 `state/back.ts` 加減（3.26）：畫面疊幾層就有幾筆，不改網址；「退一層」是同一份狀態上的純函式，手機的返回、「‹」與 Esc 一致。唯一跨工作階段保存的狀態見 AD-22，其他畫面狀態（圖層開關、音效、目前選的站與行政區）不保存。
 
 ### AD-17 — 分享圖由資料重畫，不截場景
 - **Binds:** R2、R5、R17 的分享（通勤卡、行政區卡、活動卡）
@@ -253,10 +253,14 @@ city-breath/
   web/                 # Vite + React 靜態網站
     public/data/       # 管線輸出（進 git，網站直接讀）：months.json、basemap.json、{month}/
     src/data/          # 契約型別、載入、views.ts 檢視模型、traits.ts、badges.ts、純運算（可測）
-    src/state/         # 畫面狀態、url.ts、progress.ts（AD-22）
-    src/scene/         # Three.js 場景、projection.ts、daylight.ts、sfx.ts、圖層
+    src/state/         # 畫面狀態 view.ts、cards.ts（哪一張卡）、url.ts、back.ts（返回鍵）、clock.ts、ride.ts、progress.ts（AD-22）
+    src/scene/         # 首頁：ScenePage.tsx 只負責組合（開頭有檔案分工），World.tsx 是畫布；projection.ts、daylight.ts、每一層；css/ 一個元件一個檔
+    src/card/          # 共用卡框與每一種卡
+    src/find/、src/about/、src/error/   # 搜尋與通勤面板、關於、錯誤畫面
     src/share/         # 分享圖重畫
     src/track.ts       # 計數
+    e2e/               # 瀏覽器冒煙測試（Playwright），截圖是 CI 產物
+  DESIGN.md            # 畫面的現行規則；歷次決定在 design/decisions.md
   docs/data-contract.md
   vercel.json
 ```
