@@ -165,3 +165,24 @@ test("卡片在摘要高度時，念到畫面外的內容（螢幕閱讀器會�
   expect(await page.locator(".scene-page").evaluate((el) => el.scrollTop)).toBe(0);
   expect(await top()).toBe(before);
 });
+
+test("手機瀏覽器的工具列開著（390×664）：更多清單裡展開的說明捲到看得見的地方", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await open(page, "/?month=2026-09&day=weekday&hour=8");
+  await deck(page).getByRole("button", { name: "更多" }).click();
+  const list = deck(page).getByRole("list", { name: "更多" });
+  for (const name of ["怎麼看這張圖", "圖層"]) {
+    await list.getByRole("button", { name }).click();
+    // 展開的內容至少露出 100px（改之前只露出不到 20px，看起來像沒反應）
+    await expect
+      .poll(() =>
+        list.evaluate((ul) => {
+          const box = ul.getBoundingClientRect();
+          const body = ul.querySelector(".mbody")?.getBoundingClientRect();
+          return body ? Math.min(body.bottom, box.bottom) - Math.max(body.top, box.top) : 0;
+        }),
+      )
+      .toBeGreaterThan(100);
+  }
+  await shot(page, "ui-04-menu-expanded");
+});
