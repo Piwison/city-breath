@@ -32,6 +32,11 @@ export async function expectOneCard(page: Page): Promise<void> {
   if (cards === 1) expect(dialogs, "卡上不再蓋面板").toBe(0);
 }
 
+/** 網址晚一點才寫（state/url.ts 的 URL_WRITE_MS），所以等它變成那個值，不能只看一次：機器慢時卡片先出來、網址還沒寫。 */
+export async function expectParam(page: Page, key: string, value: string): Promise<void> {
+  await expect.poll(() => new URL(page.url()).searchParams.get(key), { message: `網址的 ${key}` }).toBe(value);
+}
+
 /**
  * 打開首頁（或帶查詢字串的分享連結）並等到可以操作：品牌載入畫面收起、場景畫出第一格。
  * home＝也等首頁底座的三條路都能按（打開的是卡片連結時不等底座）。
