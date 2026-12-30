@@ -9,9 +9,9 @@ import { stationTraits, stationVolume } from "../data/traits";
 import type { BasemapFile, DistrictFlowsFile, DistrictsFile, OdShard, StationsFile, StationTypesFile } from "../data/types";
 import type { OdState } from "../data/useOdShard";
 import { flowSource, stationDestinations, stationIndex } from "../data/views";
-import { seek } from "../state/clock";
+import { pickHour, seek } from "../state/clock";
 import { closeCard, getView, selectStation, setDayType, setPlaying } from "../state/view";
-import { barRatios, pickHour, StationCardView } from "./StationCard";
+import { StationCardView } from "./StationCard";
 
 const basemap = basemapJson as unknown as BasemapFile;
 const month = basemap.stationsMonth;
@@ -64,10 +64,6 @@ describe("車站卡", () => {
     expect(getView()).toMatchObject({ hour: 17, playing: false });
   });
 
-  it("長條高度：當天最大為 1；有人但很少時留一點；停止營運是 null（和 0 分得出來）", () => {
-    expect(barRatios([null, 0, 50, 200])).toEqual([null, 0.04, 0.25, 1]);
-  });
-
   it(`蘆洲平日 8 點：時段、個性、進出、前 5 目的地與去哪幾區，數字和 stations.json、od 分片一致`, async () => {
     const id = idOf("蘆洲");
     const i = index.byId.get(id)!;
@@ -88,9 +84,8 @@ describe("車站卡", () => {
     // 3.25：拉一條通勤線（路線名旁與卡底）
     expect(html).toContain("拉一條通勤線 ›");
     expect(html).toContain("從這站拉一條通勤線");
-    // 24 格長條，8 點是目前的那一格
-    expect(html.match(/aria-label="\d+ 點 /g)).toHaveLength(24);
-    expect(html).toMatch(/aria-label="8 點 [\d,]+ 人" aria-current="true"/);
+    // 整天長條是一根滑桿（DayBars），停在 8 點、念得到人數
+    expect(html).toMatch(/role="slider"[^>]*aria-valuenow="8" aria-valuetext="8 點 [\d,]+ 人"/);
   });
 
   it("3.22 第一行的一句答案：頂溪平日 8 點最常去的站＝前 5 目的地的第一名", async () => {

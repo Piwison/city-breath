@@ -115,9 +115,12 @@
   /* ── HUD 白天：亮玻璃 ── */
   --hud-bg: rgba(255, 252, 246, 0.86);
   --hud-ink: #1b2033;
-  --hud-muted: #586079;
+  --hud-muted: #505871;
   --hud-line: rgba(27, 32, 51, 0.12);
   --hud-accent: #1f6fb8;
+  /* 當文字用的藍與金（3.26）：主色與寶石的金在玻璃上當小字不夠深；按鈕底色與圖示照用上面的原色 */
+  --hud-link: #17569b;
+  --gem-text: #754f00;
   --hud-chip: rgba(27, 32, 51, 0.07);
   --hud-on: #ffffff;
   --hud-shadow: rgba(0, 0, 0, 0.18);
@@ -133,6 +136,8 @@
   --hud-muted: #a3acd0;
   --hud-line: rgba(255, 255, 255, 0.14);
   --hud-accent: #7fb6ff;
+  --hud-link: #7fb6ff;
+  --gem-text: #ffc83d;
   --hud-chip: rgba(255, 255, 255, 0.08);
   --hud-on: #0e1226;
   --hud-shadow: rgba(0, 0, 0, 0.4);

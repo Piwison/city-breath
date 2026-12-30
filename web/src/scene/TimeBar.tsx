@@ -8,7 +8,7 @@ import { closedRanges, periodName } from "../data/periods";
 import type { DayType } from "../data/types";
 import type { FlowSource } from "../data/views";
 import { seek, togglePlay } from "../state/clock";
-import { setDayType, setPlaying, time, useView } from "../state/view";
+import { getView, setDayType, setPlaying, time, useView } from "../state/view";
 import { canvasColor, mixRgba } from "../styles/tokens";
 import { sunAt, tokenAt } from "./daylight";
 
@@ -76,7 +76,8 @@ export function TimeBar({ month, source }: { month?: string; source?: FlowSource
         scrub.current?.setAttribute("aria-valuetext", off ? `${text} 停止營運` : text);
         orb.current.className = `orb ${sunAt(t).isDay ? "sun" : "moon"}`;
       }
-      if (scrub.current && document.activeElement !== scrub.current) scrub.current.value = t.toFixed(2);
+      // 用鍵盤或手指調時間時（一定是暫停中）不搶它的值；播放中圓鈕一定跟著走，就算焦點還在上面
+      if (scrub.current && (getView().playing || document.activeElement !== scrub.current)) scrub.current.value = t.toFixed(2);
     };
     tick();
     return () => cancelAnimationFrame(raf);

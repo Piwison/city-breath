@@ -39,8 +39,8 @@ export function Sheet({
     // 鍵盤（6.5）：打開它的按鈕跟著不見（例：更多清單翻回），裡面又沒有輸入框搶焦點時，焦點接到面板本身
     rescueFocus(FOCUS.panel, () => ref.current);
     const onKey = (e: KeyboardEvent) => {
-      // 分享面板（dialog）開著時 Esc 歸它
-      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open]")) return;
+      // 分享面板（dialog）開著時 Esc 歸它；正在選字（注音、倉頡）時 Esc 是取消選字，不關面板
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || document.querySelector("dialog[open]")) return;
       e.preventDefault();
       onClose();
     };

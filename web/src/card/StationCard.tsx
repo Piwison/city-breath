@@ -1,5 +1,5 @@
 // 車站卡（3.12；原型 renderStationCard 移植，3.6 的最小版小卡擴充）：共用卡框（打開就暫停、標明時段與日型、卡內時間列），
-// 這一站的個性（traits.ts：全線名次前 20 的兩個特質，AD-26）、這一小時的進站／出站／進出、整天 24 格長條（點了停播放並跳到那個時段）、
+// 這一站的個性（traits.ts：全線名次前 20 的兩個特質，AD-26）、這一小時的進站／出站／進出、整天 24 格長條（DayBars.tsx：選了停播放並跳到那個時段）、
 // 這一小時從這站出發最常去的前 5 站（od 分片，選了站才載，AD-6）與這 5 站在哪幾區。
 // 3.25（原型 C「拉一條線」）：路線名旁「拉一條通勤線 ›」（摘要高度就看得到）與卡底「從這站拉一條通勤線」：卡片縮成瞄準列
 // （state/view.ts openAim）；前 5 目的地點一列＝直接從這站拉一條線到那一站（README 決定 2，取代原本的聚焦緞帶＋看這一站）。
@@ -26,21 +26,13 @@ import { pickHour } from "../state/clock";
 import { closeCard, commuteTo, openAim, selectStation, useView } from "../state/view";
 import { FlowLegend, type LegendLink } from "../scene/FlowLegend";
 import { CardFrame } from "./CardFrame";
+import { DayBars } from "./DayBars";
 import { ShareAction } from "../share/SharePanel";
 import { monthLabel } from "./DistrictCard";
 import { SourceLine } from "./SourceLine";
 
 // 人數一律經 data/format.ts：少於 10 人不寫數字（3.22）；數字欄的單位寫在標籤上
 const fmt = (v: number | null) => formatNumber(v, "—");
-
-/** 點整天長條的某一格：停止播放、跳到那個時段（卡、緞帶、柱高跟著換）。在 clock.ts，通勤卡的早晚一小時也用。 */
-export { pickHour };
-
-/** 長條的高度比例：當天最大值為 1；有人但很少時留一點看得到的高度；停止營運為 null。 */
-export function barRatios(series: readonly (number | null)[]): (number | null)[] {
-  const max = Math.max(1, ...series.map((v) => v ?? 0));
-  return series.map((v) => (v === null ? null : Math.max(0.04, v / max)));
-}
 
 /** 通勤的圖示：兩站一條線（拉一條通勤線、瞄準列）。 */
 export function CommuteIcon() {
@@ -105,7 +97,6 @@ export function StationCardView({
   const operating = source.operating(dayType, hour) && v.value !== null;
   const personality = stationTraits(stations.stations, i);
   const series = daySeries(s, dayType);
-  const bars = barRatios(series);
   const day = dayType === "weekday" ? "平日" : "假日";
   const districtName = districtNames.get(s.district);
   const yearlyFile = yearly.status === "ok" ? yearly.file : null;
@@ -207,21 +198,14 @@ export function StationCardView({
       {badgeNote}
 
       <div className="card-spark-wrap">
-        <h3 className="card-sec">{day}整天每小時{v.entriesOnly ? "進站" : "進出"}・點一下跳到那個時段</h3>
-        <div className="card-spark" role="group" aria-label={`${day}整天每小時${v.entriesOnly ? "進站" : "進出"}人數，點一下跳到那個時段`}>
-          {bars.map((r, h) => (
-            <button
-              key={h}
-              type="button"
-              aria-label={`${h} 點 ${formatCount(series[h], CLOSED)}`}
-              aria-current={h === hour ? "true" : undefined}
-              data-off={r === null ? "" : undefined}
-              onClick={() => pickHour(h)}
-            >
-              <i style={{ transform: `scaleY(${r ?? 0})` }} />
-            </button>
-          ))}
-        </div>
+        <h3 className="card-sec">{day}整天每小時{v.entriesOnly ? "進站" : "進出"}・點或左右滑，跳到那個時段</h3>
+        <DayBars
+          series={series}
+          hour={hour}
+          label={`${day}整天每小時${v.entriesOnly ? "進站" : "進出"}人數，選一個時段`}
+          valueText={(h) => `${h} 點 ${formatCount(series[h], CLOSED)}`}
+          onPick={pickHour}
+        />
         <div className="card-spark-axis" aria-hidden="true">
           <span>0</span>
           <span>6</span>

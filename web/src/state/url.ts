@@ -307,8 +307,14 @@ export function syncUrl(
     key = k;
     if (timer === undefined) timer = setTimeout(flush, URL_WRITE_MS);
   });
+  // 按了返回（3.26，back.ts）：瀏覽器回到的那筆紀錄是開卡之前的網址，照畫面再寫一次
+  const again = () => {
+    if (keyOf() !== null && timer === undefined) timer = setTimeout(flush, URL_WRITE_MS);
+  };
+  globalThis.addEventListener?.("popstate", again);
   return () => {
     unsub();
+    globalThis.removeEventListener?.("popstate", again);
     if (timer !== undefined) clearTimeout(timer);
   };
 }

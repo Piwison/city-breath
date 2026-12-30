@@ -150,7 +150,7 @@ flowchart LR
 ### AD-16 — 畫面狀態只有一份，網址是它的序列化
 - **Binds:** R1、R2、R3、R4、R5、R13
 - **Prevents:** 時間軸、行政區、站、活動日、通勤卡各存一份狀態，彼此不同步；分享連結各自拼
-- **Rule:** `web/src/state/` 是唯一的畫面狀態：`month`、`dayType`、`hour`（整數）、`district`、`station`、`date`、`commute{o,d,h}`、`ride{line, station}`（搭乘模式 8.6：搭哪條線、停在或剛過哪一站），元件與場景只透過它的 action 修改。播放用的連續時間 `t` 與搭乘中兩站之間的連續位置存在同一個 store 的非 React 欄位，由一個 clock 推進；場景在 `useFrame` 讀 `t`，React 只訂閱 `hour`。網址只用 query string，讀寫只在 `state/url.ts`；分享卡印的網址由同一個函式產生；搭乘中只在暫停或到站時寫網址。唯一跨工作階段保存的狀態見 AD-22，其他畫面狀態（圖層開關、音效、目前選的站與行政區）不保存。
+- **Rule:** `web/src/state/` 是唯一的畫面狀態：`month`、`dayType`、`hour`（整數）、`district`、`station`、`date`、`commute{o,d,h}`、`ride{line, station}`（搭乘模式 8.6：搭哪條線、停在或剛過哪一站），元件與場景只透過它的 action 修改。播放用的連續時間 `t` 與搭乘中兩站之間的連續位置存在同一個 store 的非 React 欄位，由一個 clock 推進；場景在 `useFrame` 讀 `t`，React 只訂閱 `hour`。網址只用 query string，讀寫只在 `state/url.ts`；分享卡印的網址由同一個函式產生；搭乘中只在暫停或到站時寫網址。瀏覽紀錄只由 `state/back.ts` 加減（3.26）：畫面疊幾層就有幾筆，不改網址；「退一層」是同一份狀態上的純函式，手機的返回、「‹」與 Esc 一致。唯一跨工作階段保存的狀態見 AD-22，其他畫面狀態（圖層開關、音效、目前選的站與行政區）不保存。
 
 ### AD-17 — 分享圖由資料重畫，不截場景
 - **Binds:** R2、R5、R17 的分享（通勤卡、行政區卡、活動卡）

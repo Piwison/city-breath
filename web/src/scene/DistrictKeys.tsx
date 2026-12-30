@@ -61,7 +61,7 @@ export function DistrictKeys({ districts }: { districts: BaseView["districts"] }
         </span>
         <small aria-hidden="true">←→ 換區・Enter 打開</small>
       </button>
-      <p className="district-keys-sr" aria-live="polite">
+      <p className="sr-only" aria-live="polite">
         {name}
       </p>
     </div>

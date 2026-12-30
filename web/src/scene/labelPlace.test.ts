@@ -29,6 +29,15 @@ describe("placeLabel（前三大人數標籤避開 HUD 與畫面邊緣）", () =
     const second = placeLabel(210, 405, W, H, area, [first.rect])!;
     expect(Math.abs(second.y - first.y)).toBeGreaterThanOrEqual(H);
   });
+  it("正上方那一欄都被佔住：往左右挪半個標籤寬，還是找得到位置（3.26）", () => {
+    const column = placeLabel(200, 400, W, H, area, [])!.rect;
+    // 皇冠與寶石把正上方五格都擋住
+    const wall: [number, number, number, number][] = [-2, -1, 0, 1, 2].map((k) => [170, column[1] + k * (H + 4), 60, H]);
+    const p = placeLabel(200, 400, W, H, area, wall)!;
+    expect(p).not.toBeNull();
+    expect(p.x).toBe(260);
+    for (const [x, , w] of wall) expect(Math.abs(x - p.x)).toBeGreaterThanOrEqual((w + W) / 2);
+  });
   it("弧頂在畫面外不標", () => {
     expect(placeLabel(-5, 400, W, H, area, [])).toBeNull();
     expect(placeLabel(200, 900, W, H, area, [])).toBeNull();

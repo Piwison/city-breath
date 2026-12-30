@@ -166,6 +166,29 @@ describe("HUD 文字對比（產品計畫 v2 決定 24、25）", () => {
     // 對照：舊的 #2a7fd0 不到 4.5
     expect(contrast(parseColor("#2a7fd0")!, over(bg, parseColor(root.get("--sky-top-day")!)!))).toBeLessThan(4.5);
   });
+  it("小字的顏色（說明、連結、金色標題）：玻璃與淡底膠囊上、底下的場景最亮到最暗，都 4.5:1 以上（3.26）", () => {
+    // 玻璃底下實際看到的場景：白天的天、中午的山、傍晚的山、清晨暗的底座；夜晚：暗的場景、亮的窗與水
+    const under = { day: ["#d9eeff", "#6e8c50", "#3c4623", "#19140f"], night: ["#0a0c14", "#9696a0"] };
+    for (const [phase, scenes] of Object.entries(under)) {
+      const read = cssTokenReader(tokensCss, phase as "day" | "night");
+      const color = (n: string) => parseColor(read(n))!;
+      for (const scene of scenes) {
+        const glass = over(color("--hud-bg"), parseColor(scene)!);
+        const chip = over(color("--hud-chip"), glass);
+        for (const text of ["--hud-ink", "--hud-muted", "--hud-link", "--gem-text"])
+          for (const [where, bg] of Object.entries({ glass, chip }))
+            expect(contrast(color(text), bg), `${phase} ${text} 在 ${where}，場景 ${scene}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+  it("主色 --hud-accent 不當文字色（用 --hud-link）", () => {
+    const css = import.meta.glob("../**/*.css", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    const uses = Object.values(css).flatMap((text) =>
+      [...text.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{[^{}]*[\s;{]color:\s*var\(--hud-accent\)/g)].map((m) => m[1].trim()),
+    );
+    // 分享鈕只有圖示、沒有字
+    expect(uses).toEqual([".card-share"]);
+  });
   it("點擊目標：主要 44px、次要 36px", () => {
     expect(root.get("--tap")).toBe("44px");
     expect(root.get("--tap-min")).toBe("36px");

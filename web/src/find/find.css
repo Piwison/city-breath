@@ -60,7 +60,8 @@
   border: 1px solid var(--hud-line);
   background: var(--hud-chip);
 }
-.find-input:focus-within { outline: 2px solid var(--hud-accent); outline-offset: 1px; }
+/* 焦點框畫在裡面：外面是會捲動的容器，畫在外面左右會被切掉（3.26） */
+.find-input:focus-within { outline: 2px solid var(--hud-accent); outline-offset: -2px; }
 .find-input svg { flex: none; width: 16px; height: 16px; color: var(--hud-muted); }
 .find-input input {
   flex: 1;
@@ -137,7 +138,7 @@
   padding: 0 4px;
   border: 0;
   background: transparent;
-  color: var(--hud-accent);
+  color: var(--hud-link);
   font-size: var(--text-sm);
   font-weight: 700;
   text-align: left;
