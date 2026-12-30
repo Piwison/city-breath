@@ -5,6 +5,8 @@
 // 其他地方（地塊、標籤、天空、起站本身）＝不找了、回到車站卡（不選區）。通勤卡開著時點別站＝直接改射那一站。
 // 8.2：場景裡的皇冠（22px 內）在流向標籤之後、站之前：打開「這個時段最忙」卡。皇冠浮在第一名的站珠上方，
 // 手指同時在皇冠與站珠的半徑裡時看哪個比較近（crownWins）。瞄準、通勤卡、搭乘中不畫皇冠，也點不到。
+// 8.3：城市徽章的寶石（22px 內）和皇冠同一層：寶石、皇冠、站珠誰離手指近就是誰（gemAt）。點寶石＝選那一站（解鎖看選到的站），
+// 所以寶石優先於後面的行政區；流向標籤避開寶石（LabelBoard.gemRects）。瞄準、通勤卡、搭乘中不畫寶石，也點不到。
 
 /** 移動超過幾像素就不算點（整段按住期間的最大位移，不只比按下與放開兩點）。 */
 export const TAP_SLOP = 6;
@@ -41,6 +43,33 @@ export function crownWins(
   const dc = Math.hypot(crown.x - x, crown.y - y);
   if (dc > r) return false;
   return spots.every((s) => Math.hypot(s.x - x, s.y - y) > dc || Math.hypot(s.x - x, s.y - y) > r);
+}
+
+/**
+ * 這一下點的是哪一顆寶石（8.3）：22px 內最近的寶石，而且比皇冠（在半徑內時）與最近的可點站珠都近；站珠就是同一站時寶石照樣贏
+ * （結果一樣是選那一站）。沒有回傳 null。
+ */
+export function gemAt(
+  gems: readonly { id: string; x: number; y: number }[],
+  crown: { x: number; y: number } | null,
+  spots: readonly { id: string; x: number; y: number }[],
+  x: number,
+  y: number,
+  r: number = STATION_HIT_PX,
+): string | null {
+  let best: string | null = null;
+  let bd = r;
+  for (const g of gems) {
+    const d = Math.hypot(g.x - x, g.y - y);
+    if (d <= bd) {
+      bd = d;
+      best = g.id;
+    }
+  }
+  if (!best) return null;
+  if (crown && Math.hypot(crown.x - x, crown.y - y) < bd) return null;
+  for (const s of spots) if (s.id !== best && Math.hypot(s.x - x, s.y - y) < bd) return null;
+  return best;
 }
 
 /** 這一下是不是主按鍵：滑鼠左鍵（不按 Ctrl／⌘，那是旋轉）、觸控或觸控筆的第一根手指。 */
@@ -86,6 +115,10 @@ export interface TapInput {
   canBeDest?: (id: string) => boolean;
   /** 點在場景裡的皇冠上（crownWins；8.2） */
   crown?: boolean;
+  /** 點在城市徽章的寶石上（gemAt；8.3）：那一站的 ID */
+  gem?: string | null;
+  /** 寶石那一站所在的區（M4：選了區之後點到別區的寶石，行政區跟著換） */
+  gemDistrict?: string | null;
 }
 
 export type TapResult =
@@ -108,6 +141,12 @@ export type TapResult =
   /** 點了場景裡的皇冠（8.2）：打開「這個時段最忙」卡 */
   | { kind: "crown" };
 
+/** 選站；選了區之後點到別區的站，行政區跟著換成那站的區（M4）。 */
+function pickStation(id: string, stationDistrict: string | null, district: string | null): TapResult {
+  const move = district !== null && stationDistrict !== null && stationDistrict !== district;
+  return move ? { kind: "station", id, district: stationDistrict! } : { kind: "station", id };
+}
+
 export function tapResult(t: TapInput): TapResult {
   if (t.riding || !t.primary || !t.onCanvas || t.maxMove > TAP_SLOP) return { kind: "none" };
   if (t.panelOpen) return { kind: "dismiss" };
@@ -123,15 +162,13 @@ export function tapResult(t: TapInput): TapResult {
   // 皇冠（8.2）：瞄準、通勤卡時不畫（呼叫端不會給 true），這裡再擋一次，不和 3.25 的發射搶
   if (t.crown && !t.route) return { kind: "crown" };
   // 通勤卡開著：點起訖以外的站＝直接改射那一站（環狀線站不能當迄站：不做事）
+  // 寶石（8.3）：選那一站（和點站珠一樣，解鎖看選到的站）；瞄準、通勤卡時不畫（呼叫端不會給），這裡再擋一次
+  if (t.gem && !t.route) return pickStation(t.gem, t.gemDistrict ?? null, t.current.district);
   if (t.route && t.station) {
     if (t.station === t.route.o || t.station === t.route.d) return { kind: "none" };
     return canBeDest(t.station) ? { kind: "launch", id: t.station } : { kind: "none" };
   }
-  if (t.station) {
-    const { district } = t.current;
-    const move = district !== null && t.stationDistrict !== null && t.stationDistrict !== district;
-    return move ? { kind: "station", id: t.station, district: t.stationDistrict! } : { kind: "station", id: t.station };
-  }
+  if (t.station) return pickStation(t.station, t.stationDistrict, t.current.district);
   const id = t.districtAt();
   if (id) {
     if (id !== t.current.district) return { kind: "district", id };

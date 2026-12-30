@@ -38,9 +38,10 @@ export function crownInScene(s: Pick<ViewState, "layers" | "ride" | "commute">):
  * 停止營運時不出（停駛提示在下方）。卡片打開時名牌讓路（體驗原則 5：場景讓出位置），卡上就有答案。
  */
 export function plateShown(
-  s: Pick<ViewState, "ride" | "searching" | "about" | "commute" | "district" | "station" | "crown">,
+  s: Pick<ViewState, "ride" | "searching" | "about" | "commute" | "district" | "station" | "crown"> & { badges?: boolean },
   operating: boolean,
 ): boolean {
   if (!operating || s.ride !== null || s.searching || s.about !== null) return false;
-  return s.commute === null && s.district === null && s.station === null && !s.crown;
+  // 8.3 的收集冊也是一張卡：開著時名牌讓路
+  return s.commute === null && s.district === null && s.station === null && !s.crown && !s.badges;
 }

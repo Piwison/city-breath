@@ -102,7 +102,7 @@ function outlineMaterial(): MeshBasicMaterial {
 }
 
 /** 站珠中心（Stations 寫的；車站圖層關著或還沒寫就用站的地面，經 project()）。 */
-function beadOf(index: StationIndex, view: BaseView, link: StationLink, id: string, out: Vector3): Vector3 | null {
+export function beadOf(index: StationIndex, view: BaseView, link: StationLink, id: string, out: Vector3): Vector3 | null {
   const b = link.beads?.get(id);
   if (b) return out.copy(b);
   const i = index.byId.get(id);

@@ -12,7 +12,10 @@ import {
   getView,
   launchCommute,
   openAim,
+  openBadges,
   openCrown,
+  peekGem,
+  pickBadgeStation,
   pickCrownStation,
   openCommute,
   panelOpen,
@@ -33,7 +36,7 @@ afterEach(() => {
   writeRide({ ride: null });
 });
 
-const kinds: CardOf["kind"][] = ["none", "district", "station", "aim", "commute", "crown"];
+const kinds: CardOf["kind"][] = ["none", "district", "station", "aim", "commute", "crown", "badges"];
 
 describe("cardOf：任何畫面狀態只有一張卡", () => {
   const districts = [null, "63000030"];
@@ -56,14 +59,15 @@ describe("cardOf：任何畫面狀態只有一張卡", () => {
       for (const station of stations)
         for (const commute of commutes)
           for (const ride of rides)
-            for (const crown of [false, true]) {
-              const c = cardOf({ district, station, commute, ride, crown });
-              expect(kinds).toContain(c.kind);
-              expect(cardKey(c) === null).toBe(c.kind === "none");
-              expect(["bar", "peek", "full"]).toContain(cardDetent(c, "peek"));
-              n++;
-            }
-    expect(n).toBe(districts.length * stations.length * commutes.length * rides.length * 2);
+            for (const crown of [false, true])
+              for (const badges of [false, true]) {
+                const c = cardOf({ district, station, commute, ride, crown, badges });
+                expect(kinds).toContain(c.kind);
+                expect(cardKey(c) === null).toBe(c.kind === "none");
+                expect(["bar", "peek", "full"]).toContain(cardDetent(c, "peek"));
+                n++;
+              }
+    expect(n).toBe(districts.length * stations.length * commutes.length * rides.length * 4);
   });
 
   it("誰取代誰：通勤卡 > 瞄準列 > 車站卡 > 行政區卡；搭乘行進中沒有卡", () => {
@@ -253,6 +257,69 @@ describe("這個時段最忙（8.2）：名牌或皇冠 → 前 3 名的卡 → 
 
   it("清單沒開時 pickCrownStation 不做事", () => {
     pickCrownStation("sa");
+    expect(now()).toEqual({ kind: "none" });
+  });
+});
+
+describe("城市徽章的收集冊（8.3）：⋯更多或橫幅 → 收集冊 → 車站卡，同一個位置、只有一張", () => {
+  const now = () => cardOf(getView());
+
+  it("打開取代原本的卡（行政區、車站、通勤、皇冠都收）；點找到的列換成車站卡，返回回到收集冊；× 全部關", () => {
+    openCrown();
+    openBadges();
+    expect(now()).toEqual({ kind: "badges" });
+    expect(getView()).toMatchObject({ crown: false, district: null, station: null, sheet: "peek" });
+    selectDistrict("63000030");
+    openBadges();
+    expect(getView().district).toBeNull();
+    pickBadgeStation("sa");
+    expect(now()).toEqual({ kind: "station", id: "sa" });
+    expect(getView().badges).toBe(true);
+    selectStation(null);
+    expect(now()).toEqual({ kind: "badges" });
+    closeCard();
+    expect(now()).toEqual({ kind: "none" });
+    expect(getView().badges).toBe(false);
+  });
+
+  it("沒找到的列：鏡頭飛到寶石附近的請求（收集冊留著、不選站）；每點一次 n 加一", () => {
+    openBadges();
+    peekGem("sa");
+    const a = getView().gemPeek!;
+    expect(a.station).toBe("sa");
+    peekGem("sa");
+    expect(getView().gemPeek!.n).toBe(a.n + 1);
+    expect(now()).toEqual({ kind: "badges" });
+    expect(getView().station).toBeNull();
+    // 選站、關卡就清掉
+    pickBadgeStation("sb");
+    expect(getView().gemPeek).toBeNull();
+    closeCard();
+    peekGem("sa");
+    expect(getView().gemPeek).toBeNull();
+  });
+
+  it("在地圖上選區、選別站、打開連結、打開皇冠、上車都收起收集冊", () => {
+    openBadges();
+    selectDistrict("63000030");
+    expect(getView().badges).toBe(false);
+    openBadges();
+    pickBadgeStation("sa");
+    selectStation("sb");
+    expect(getView().badges).toBe(false);
+    openBadges();
+    restoreSelection(null, "sa");
+    expect(getView().badges).toBe(false);
+    openBadges();
+    openCrown();
+    expect(getView().badges).toBe(false);
+    openBadges();
+    writeRide({ ride: { line: "BL", station: "sa", docked: false, playing: true } });
+    expect(getView().badges).toBe(false);
+  });
+
+  it("收集冊沒開時 pickBadgeStation 不做事", () => {
+    pickBadgeStation("sa");
     expect(now()).toEqual({ kind: "none" });
   });
 });

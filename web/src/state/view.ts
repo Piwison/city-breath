@@ -73,6 +73,20 @@ export interface ViewState {
    * （車站卡的「‹ 這個時段最忙」回來）；在地圖上選區、選別站、關卡、上車、打開連結就收。不進網址、不保存。
    */
   crown: boolean;
+  /**
+   * 城市徽章的收集冊（8.3）開著：「⋯更多」的「城市徽章」或車站卡徽章橫幅的「看收集冊 ›」打開。點找到的那一列換成那站的車站卡時仍是 true
+   * （車站卡的「‹ 城市徽章」回來）；在地圖上選區、選別站、關卡、上車、打開皇冠卡就收。不進網址、不保存（進度在 state/progress.ts）。
+   */
+  badges: boolean;
+  /**
+   * 收集冊點了還沒找到的那一列（8.3）：鏡頭飛到那顆寶石附近（不選站、不直接給答案）。n 每次加一，同一列再點一次也再飛。
+   * 只是給鏡頭的請求（Selection.tsx 的 SelectionCamera），選區、選站、關卡就清掉。不進網址、不保存。
+   */
+  gemPeek: { station: string; n: number } | null;
+  /**
+   * 音效（8.3，AD-24）：「⋯更多」的圖層裡的開關，預設關、不保存（每次打開網站都是關的）。打開後才建 AudioContext（scene/sfx.ts）。
+   */
+  sound: boolean;
 }
 
 export type AboutSection = "top" | "sources";
@@ -137,6 +151,9 @@ let state: ViewState = {
   searching: false,
   menu: false,
   crown: false,
+  badges: false,
+  gemPeek: null,
+  sound: false,
 };
 const listeners = new Set<() => void>();
 /** 已送過 commute_result_shown 的起訖組（「起站>迄站」）；換起訖、收起通勤時重設。 */
@@ -247,7 +264,8 @@ export function selectDistrict(district: string | null) {
   if (district === state.district && state.station === null && state.focus === null) return;
   const opened = district !== null && district !== state.district;
   // 在地圖上點了別的區：通勤卡（蓋在最上面）收起，露出那張行政區卡；「這個時段最忙」卡也收（8.2）
-  set(opened ? { district, station: null, focus: null, crown: false, ...noCommute() } : { district, station: null, focus: null, crown: false });
+  const shortcuts = { crown: false, badges: false, gemPeek: null };
+  set(opened ? { district, station: null, focus: null, ...shortcuts, ...noCommute() } : { district, station: null, focus: null, ...shortcuts });
   // 計數（AD-20）：打開一張行政區卡；不帶是哪一區
   if (opened) track("district_opened");
 }
@@ -262,8 +280,8 @@ export function selectStation(station: string | null, district?: string) {
   if (station === state.station && state.focus === null && !move) return;
   const opened = station !== null && station !== state.station;
   const where = move ? { district } : {};
-  // 在地圖或搜尋選了一站＝不是從「這個時段最忙」點的：收起那張卡（8.2）；返回（null）時留著，回到皇冠清單
-  const crown = station === null ? {} : { crown: false };
+  // 在地圖或搜尋選了一站＝不是從「這個時段最忙」或收集冊點的：收起那張卡（8.2、8.3）；返回（null）時留著，回到清單
+  const crown: Partial<ViewState> = station === null ? {} : { crown: false, badges: false, gemPeek: null };
   set(opened ? { station, focus: null, ...where, ...crown, ...noCommute() } : { station, focus: null, ...where, ...crown });
   // 計數（AD-20）：打開一張車站卡；不帶是哪一站
   if (opened) track("station_opened");
@@ -271,7 +289,7 @@ export function selectStation(station: string | null, district?: string) {
 
 /** 打開分享連結時還原選取（3.15）：行政區與站一起寫（從行政區卡進的車站卡，回上一層到那一區）。 */
 export function restoreSelection(district: string | null, station: string | null) {
-  set({ district, station, focus: null, crown: false });
+  set({ district, station, focus: null, crown: false, badges: false, gemPeek: null });
   // 從分享連結打開的卡也算打開（AD-20）：連結還原出車站卡就是車站卡，否則有區就是行政區卡
   if (station !== null) track("station_opened");
   else if (district !== null) track("district_opened");
@@ -288,8 +306,8 @@ export function setFocus(focus: string | null) {
 
 /** 關掉小卡：回到全城、不選站不聚焦、收起通勤；播放維持暫停（走查 F1）。 */
 export function closeCard() {
-  if (state.district !== null || state.station !== null || state.focus !== null || state.sheet !== "peek" || state.commute !== null || state.crown)
-    set({ district: null, station: null, focus: null, sheet: "peek", crown: false, ...noCommute() });
+  if (state.district !== null || state.station !== null || state.focus !== null || state.sheet !== "peek" || state.commute !== null || state.crown || state.badges)
+    set({ district: null, station: null, focus: null, sheet: "peek", crown: false, badges: false, gemPeek: null, ...noCommute() });
 }
 
 // ── 這個時段最忙（8.2）：上方名牌或場景裡的皇冠 → 前 3 名的卡 → 點一列換成那站的車站卡（同一個位置，3.25 一張卡） ──
@@ -297,7 +315,7 @@ export function closeCard() {
 /** 打開「這個時段最忙」卡：取代開著的卡（行政區、車站、通勤都收），摘要高度；打開就暫停（共用卡框）。 */
 export function openCrown() {
   if (state.crown && state.station === null && state.district === null && state.commute === null) return;
-  set({ crown: true, district: null, station: null, focus: null, sheet: "peek", ...noCommute() });
+  set({ crown: true, badges: false, gemPeek: null, district: null, station: null, focus: null, sheet: "peek", ...noCommute() });
 }
 
 /** 在「這個時段最忙」卡點一列：換成那站的車站卡，卡上「‹ 這個時段最忙」回到清單（selectStation(null)）。 */
@@ -306,6 +324,34 @@ export function pickCrownStation(id: string) {
   set({ station: id, focus: null, ...noCommute() });
   // 使用者點了一站（AD-20），同在地圖上選站
   track("station_opened");
+}
+
+// ── 城市徽章（8.3）：收集冊 → 找到的列換成那站的車站卡（‹ 城市徽章 回來）；沒找到的列讓鏡頭飛到寶石附近 ──
+
+/** 打開收集冊：取代開著的卡（行政區、車站、通勤、皇冠都收），摘要高度；打開就暫停（共用卡框）。 */
+export function openBadges() {
+  if (state.badges && state.station === null && state.district === null && state.commute === null && !state.crown) return;
+  set({ badges: true, crown: false, gemPeek: null, district: null, station: null, focus: null, sheet: "peek", ...noCommute() });
+}
+
+/** 在收集冊點找到的那一列：換成那站的車站卡，卡上「‹ 城市徽章」回到收集冊（selectStation(null)）。 */
+export function pickBadgeStation(id: string) {
+  if (!state.badges || state.station === id) return;
+  set({ station: id, focus: null, gemPeek: null, ...noCommute() });
+  // 使用者點了一站（AD-20），同在地圖上選站
+  track("station_opened");
+}
+
+let peeks = 0;
+/** 在收集冊點還沒找到的那一列：鏡頭飛到那顆寶石附近（收集冊留著、不選站）。 */
+export function peekGem(station: string) {
+  if (!state.badges) return;
+  set({ gemPeek: { station, n: ++peeks } });
+}
+
+/** 音效開關（「⋯更多」的圖層）。 */
+export function setSound(sound: boolean) {
+  if (sound !== state.sound) set({ sound });
 }
 
 /** 小卡切到摘要或完整（把手、上下滑、鍵盤；3.22）。 */
@@ -435,8 +481,8 @@ export function commuteResultShown(o: string, d: string) {
  */
 export function writeRide(patch: Partial<Pick<ViewState, "ride" | "station" | "district" | "focus" | "commute" | "sheet" | "playing">>) {
   if (patch.commute === null) shownCommute = null;
-  // 上車（或還原搭乘的連結）：「這個時段最忙」卡收起（8.2；搭乘中不畫皇冠）
-  set(patch.ride ? { ...patch, crown: false } : patch);
+  // 上車（或還原搭乘的連結）：「這個時段最忙」卡與收集冊收起（8.2、8.3；搭乘中不畫皇冠與寶石）
+  set(patch.ride ? { ...patch, crown: false, badges: false, gemPeek: null } : patch);
 }
 
 /** 任何小卡打開就暫停播放（共用卡框掛上時呼叫；走查 2026-11-11 F1）。關卡不恢復播放。 */

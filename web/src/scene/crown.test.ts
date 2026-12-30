@@ -22,8 +22,9 @@ describe("名牌出不出（上方第二排）", () => {
     expect(plateShown(home, true)).toBe(true);
     expect(plateShown(home, false)).toBe(false);
   });
-  it("開了任何卡（行政區、車站、皇冠、通勤）、搭乘、搜尋、關於時讓路", () => {
+  it("開了任何卡（行政區、車站、皇冠、收集冊、通勤）、搭乘、搜尋、關於時讓路", () => {
     expect(plateShown({ ...home, district: "D" }, true)).toBe(false);
+    expect(plateShown({ ...home, badges: true }, true)).toBe(false);
     expect(plateShown({ ...home, station: "s1" }, true)).toBe(false);
     expect(plateShown({ ...home, crown: true }, true)).toBe(false);
     expect(plateShown({ ...home, commute: { o: null, d: null, h: 8 } }, true)).toBe(false);

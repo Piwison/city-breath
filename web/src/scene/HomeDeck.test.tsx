@@ -141,6 +141,18 @@ describe("⋯更多（3.24）", () => {
     expect(buttons(html)).toEqual(expect.arrayContaining(["找你的站", "搭板南線", "更多"]));
   });
 
+  it("城市徽章（8.3）：第二項，寫找到幾個，按了打開收集冊；關於仍是第一項", () => {
+    let opened = 0;
+    const html = renderToStaticMarkup(
+      <MoreMenu month={month} source={source} stations={stations} legend={legend} onShare={noop} onAbout={noop} onBadges={() => opened++} />,
+    );
+    const labels = [...html.matchAll(/<span class="label">([^<]+)<\/span>/g)].map((m) => m[1]);
+    expect(labels.slice(0, 2)).toEqual(["關於與資料來源", "城市徽章"]);
+    expect(html).toContain('aria-label="城市徽章，找到 0／8 個，打開收集冊"');
+    expect(text(html)).toContain("0/8");
+    expect(opened).toBe(0);
+  });
+
   it("播放速度與靜態模式和原本的鍵同一份狀態（1x／2x、開／關）", () => {
     let html = renderToStaticMarkup(<MoreMenu month={month} source={source} stations={stations} legend={legend} onShare={noop} onAbout={noop} />);
     expect(html).toContain('aria-label="播放速度 1 倍，按一下換成 2 倍"');
@@ -163,10 +175,13 @@ describe("⋯更多（3.24）", () => {
     expect(t).toContain(`${Number(month.slice(5))} 月平日平均`);
   });
 
-  it("圖層：同一份開關清單，底下一行來源連結（3.17 起來源與示意說明在關於）", () => {
+  it("圖層：同一份開關清單（8.3 起最後一列是音效，預設關），底下一行來源連結（3.17 起來源與示意說明在關於）", () => {
     const html = renderToStaticMarkup(<MoreMenu month={month} source={source} stations={stations} legend={legend} onShare={noop} onAbout={noop} initial="layers" />);
-    for (const s of ["行政區流向", "捷運路線", "車站", "河川", "公園綠地", "建築與樹", "列車", "雲", "區名"]) expect(text(html)).toContain(s);
-    expect((html.match(/type="checkbox"/g) ?? []).length).toBe(9);
+    for (const s of ["行政區流向", "捷運路線", "車站", "河川", "公園綠地", "建築與樹", "列車", "雲", "區名", "音效"]) expect(text(html)).toContain(s);
+    expect((html.match(/type="checkbox"/g) ?? []).length).toBe(10);
+    // 音效預設關（AD-24）：只有它沒勾
+    expect((html.match(/type="checkbox" checked=""/g) ?? []).length).toBe(9);
+    expect(html).toMatch(/音效[\s\S]*?<input type="checkbox"\/>/);
     expect(html).not.toContain("每日分時各站 OD 流量統計資料");
     expect(text(html)).toContain(`資料：${month.slice(0, 4)} 年 ${Number(month.slice(5))} 月・|來源 ›`);
   });

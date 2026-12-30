@@ -13,6 +13,8 @@
 // 拉一條通勤線（3.25，原型 C）：瞄準時目標環（commuteFx.ts 的 CommuteLink.rings，挪開的也算那一站）最優先、再來是站，
 // 點到就發射、其他地方＝不找了；通勤卡開著時點別站直接改射。鏡頭：發射時帶到起訖中間，返回車站卡時飛回起站。
 // 這個時段最忙皇冠（8.2）：皇冠中心 22px 內（比站珠近時）＝打開「這個時段最忙」卡，排在流向標籤之後、站之前；鏡頭不動。
+// 城市徽章的寶石（8.3）：和皇冠同一層，寶石、皇冠、站珠誰近就是誰（tap.ts gemAt）；點寶石＝選那一站（解鎖看選到的站），
+// 鏡頭照選站飛過去。收集冊點還沒找到的那一列（state/view.ts 的 gemPeek）：鏡頭飛到那顆寶石附近，不選站。
 import type { CameraControls } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
@@ -37,11 +39,12 @@ import {
 } from "../state/view";
 import type { CommuteLink } from "./commuteFx";
 import type { CrownLink } from "./Crown";
+import type { GemLink } from "./Gems";
 import type { LabelBoard } from "./DistrictLabels";
 import type { PressLink } from "./DistrictLift";
 import type { StationLink } from "./Stations";
 import { project } from "./projection";
-import { crownWins, inRects, isPrimaryPress, nearestSpot, STATION_HIT_PX, tapResult, TAP_SLOP } from "./tap";
+import { crownWins, gemAt, inRects, isPrimaryPress, nearestSpot, STATION_HIT_PX, tapResult, TAP_SLOP } from "./tap";
 
 export { nearestSpot, STATION_HIT_PX, TAP_SLOP };
 
@@ -53,6 +56,7 @@ export function SelectionInput({
   board,
   commute,
   crown,
+  gems,
 }: {
   view: BaseView;
   index: StationIndex;
@@ -61,6 +65,7 @@ export function SelectionInput({
   board: LabelBoard;
   commute: CommuteLink;
   crown: CrownLink;
+  gems: GemLink;
 }) {
   const gl = useThree((s) => s.gl);
   const get = useThree((s) => s.get);
@@ -128,7 +133,8 @@ export function SelectionInput({
         !!getView().commute?.aim ||
         inRects(board.rects, x, y) ||
         nearestSpot(stations.spots, x, y) !== null ||
-        crownWins(crown.spot, stations.spots, x, y);
+        crownWins(crown.spot, stations.spots, x, y) ||
+        gemAt(gems.spots, crown.spot, stations.spots, x, y) !== null;
       const id = quiet ? null : districtAt(e);
       down = { pointer: e.pointerId, x: e.clientX, y: e.clientY, id, move: 0 };
       if (id) press.press?.(id, true);
@@ -157,6 +163,8 @@ export function SelectionInput({
       const sid = nearestSpot(stations.spots, x, y);
       const c = v.commute;
       const aiming = c?.aim && c.o !== null ? { o: c.o } : null;
+      // 寶石（8.3）：比皇冠、別站的站珠近才算；皇冠只在寶石沒贏時才算（瞄準、通勤卡時兩個都不畫，spots 是空的）
+      const gem = gemAt(gems.spots, crown.spot, stations.spots, x, y);
       const result = tapResult({
         riding: v.ride !== null,
         primary: true,
@@ -173,7 +181,9 @@ export function SelectionInput({
         ring: aiming ? nearestSpot(commute.rings, x, y) : null,
         canBeDest,
         // 皇冠在瞄準、通勤卡時不畫（spot 是 null），這裡照樣只看畫面上的位置
-        crown: crownWins(crown.spot, stations.spots, x, y),
+        crown: !gem && crownWins(crown.spot, stations.spots, x, y),
+        gem,
+        gemDistrict: stationDistrict(gem),
       });
       switch (result.kind) {
         case "launch":
@@ -234,7 +244,7 @@ export function SelectionInput({
       removeEventListener("pointerup", onUp);
       removeEventListener("pointercancel", onCancel);
     };
-  }, [gl, get, view, index, stations, press, board, commute, crown]);
+  }, [gl, get, view, index, stations, press, board, commute, crown, gems]);
   return null;
 }
 
@@ -254,6 +264,8 @@ export function SelectionCamera({ view, index, reduced }: { view: BaseView; inde
   const still = useView((s) => s.still);
   // 通勤卡（3.25）：起訖（換了迄站＝改射，鏡頭再帶一次）
   const route = useView((s) => (commuteReady(s.commute) ? `${s.commute.o}>${s.commute.d}` : null));
+  // 收集冊點還沒找到的那一列（8.3）：飛到那顆寶石附近
+  const peek = useView((s) => s.gemPeek);
   const calm = reduced || still;
   // 每區的中心與大小（場景單位；界線經 project()，AD-12）
   const boxes = useMemo(
@@ -315,9 +327,28 @@ export function SelectionCamera({ view, index, reduced }: { view: BaseView; inde
     } else if (district) {
       const b = boxes.get(district);
       if (b) fly(b.cx, b.cz, b.size * 1.9 + 34);
+    } else if (peek) {
+      // 寶石附近（不直接給答案）：鏡頭的中心偏開那站一段，寶石在畫面裡、四周的站也看得到
+      const p = at(peek.station);
+      if (p) {
+        const [dx, dz] = gemPeekOffset(peek.station);
+        fly(p[0] + dx, p[1] + dz, GEM_PEEK_DIST);
+      }
     }
     // 什麼都沒選（關卡）：不動鏡頭（決定 6）
     // 只在選取換了時飛；縮放視窗、換靜態模式不重飛
-  }, [controls, district, station, focus, route]);
+  }, [controls, district, station, focus, route, peek]);
   return null;
+}
+
+/** 收集冊「寶石在哪？」：鏡頭離多遠（場景單位；選站是 42，這裡拉遠一點，看得到附近幾站）、中心偏開那站多遠。 */
+export const GEM_PEEK_DIST = 56;
+export const GEM_PEEK_OFFSET = 5;
+
+/** 鏡頭中心偏開寶石的方向：由站 ID 決定（同一站每次一樣、不同站不同方向），不是隨機。 */
+export function gemPeekOffset(id: string, r: number = GEM_PEEK_OFFSET): [number, number] {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  const a = ((h % 360) * Math.PI) / 180;
+  return [Math.cos(a) * r, Math.sin(a) * r];
 }

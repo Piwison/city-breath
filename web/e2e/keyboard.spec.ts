@@ -133,7 +133,11 @@ test("「⋯更多」：Enter 翻開、方向鍵在清單裡移動、Enter 開�
   // 焦點進清單第一項
   await expectFocusOn(page, "關於與資料來源");
   await page.keyboard.press("ArrowDown");
+  // 8.3 起第二項是城市徽章（收集冊）
+  await expectFocusOn(page, /^城市徽章，找到 0／8 個/);
+  await page.keyboard.press("ArrowDown");
   await expectFocusOn(page, "分享這一刻");
+  await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await expectFocusOn(page, "關於與資料來源");
   await expectFocusRing(page);
