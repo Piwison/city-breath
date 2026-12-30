@@ -1,7 +1,7 @@
 // 3.26 介面修正（冒煙測試）：手機的返回鍵一層一層退、很窄與橫放的手機、整天長條用鍵盤與滑動換小時、分頁標題、
 // 最大的流向一定有標籤、地圖拖曳後鏡頭還貼著地面（看得到的結果：回到全景才收起膠囊）。截圖到 e2e/screenshots/ui-*。
 import { expect, test, type Page } from "@playwright/test";
-import { deck, expectOneCard, open, shot, tabTo } from "./helpers";
+import { deck, expectOneCard, open, pressBack, shot, tabTo } from "./helpers";
 
 const station = (page: Page) => page.locator('section.card[data-kind="station"]');
 /** 底座裡超出玻璃邊緣的元素。 */
@@ -35,11 +35,11 @@ test("手機的返回鍵：通勤卡 → 車站卡 → 首頁，一次退一層�
   // 分享面也算一層
   await commute.getByRole("button", { name: "分享" }).click();
   await expect(commute).toHaveAttribute("data-face", "share");
-  await page.goBack();
+  await pressBack(page, 3);
   await expect(commute).toBeVisible();
   await expect(commute).not.toHaveAttribute("data-face", "share");
 
-  await page.goBack();
+  await pressBack(page, 2);
   await expect(station(page).locator("h2")).toHaveText("頂溪");
   await expect(commute).toHaveCount(0);
   await expectOneCard(page);
@@ -47,13 +47,13 @@ test("手機的返回鍵：通勤卡 → 車站卡 → 首頁，一次退一層�
   await expect.poll(() => new URL(page.url()).searchParams.get("station")).toBe("sd3f4ec1f");
   await expect.poll(() => new URL(page.url()).searchParams.get("to")).toBeNull();
 
-  await page.goBack();
+  await pressBack(page, 1);
   await expect(deck(page)).toBeVisible();
   await expect(page.locator("section.card")).toHaveCount(0);
   await expect(page).toHaveTitle(title);
   await expect.poll(() => new URL(page.url()).searchParams.get("station")).toBeNull();
 
-  await page.goBack();
+  await pressBack(page, 0);
   await expect(page).toHaveURL("about:blank");
 });
 
@@ -62,22 +62,21 @@ test("用 × 關掉之後，返回直接離開（不會按了沒反應）；搭�
   await open(page, "/?month=2026-09&day=weekday&hour=8");
   await deck(page).getByRole("button", { name: "更多" }).click();
   await expect(deck(page)).toHaveAttribute("data-menu", "true");
-  await page.goBack();
+  await pressBack(page, 1);
   await expect(deck(page)).not.toHaveAttribute("data-menu", "true");
 
   await deck(page).getByRole("button", { name: "搭板南線" }).click();
   await expect(page.getByRole("group", { name: "搭乘板南線" })).toBeVisible();
   await expect(page).toHaveTitle(/城市呼吸/);
-  await page.goBack();
+  await pressBack(page, 1);
   await expect(page.getByRole("group", { name: "搭乘板南線" })).toHaveCount(0);
   await expect(deck(page)).toBeVisible();
 
   await deck(page).getByRole("button", { name: "找你的站" }).click();
   await page.getByRole("dialog", { name: "找你的站" }).getByRole("button", { name: "關閉找你的站" }).click();
   await expect(deck(page)).toBeVisible();
-  // 多出來的那筆紀錄退掉之後才按
-  await expect.poll(() => page.evaluate(() => (history.state as { cityBreathLayer?: number } | null)?.cityBreathLayer ?? 0)).toBe(0);
-  await page.goBack();
+  // 多出來的那筆紀錄退掉了（0 層），按一次就離開
+  await pressBack(page, 0);
   await expect(page).toHaveURL("about:blank");
 });
 
