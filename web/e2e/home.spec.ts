@@ -4,7 +4,7 @@
 // 每一步截圖到 e2e/screenshots/。
 // 3.25（Piwi 2026-12-02，原型 C）：每一步都檢查畫面上最多一張卡（expectOneCard）。
 import { expect, test } from "@playwright/test";
-import { commuteLabel, deck, expectOneCard, expectParam, open, ringAt, shot } from "./helpers";
+import { commuteLabel, deck, DESKTOP, expectOneCard, expectParam, open, ringAt, shot } from "./helpers";
 
 // 頂溪、台北車站（2026-09 的站 ID，AD-2）
 const DINGXI = "sd3f4ec1f";
@@ -257,37 +257,40 @@ test("點地圖上的行政區開行政區卡，× 關掉", async ({ page }) => 
 
 // ── 6.5 獨立審查後補的（場景點選 M1、分享卡 M2） ──
 
-test("「找你的站」開著時點面板外的區：只收面板，不開卡", async ({ page }) => {
-  // 高一點的桌機視窗：面板最高 640px，上方露出的淡水、北投點得到（手機上面板蓋住大半，露出的多半是天空）
-  await page.setViewportSize({ width: 1280, height: 1000 });
-  await open(page);
-  // 先停住播放，區名不再跟著流向標籤讓位
-  await deck(page).getByRole("button", { name: "暫停" }).click();
-  await deck(page).getByRole("button", { name: "找你的站" }).click();
-  const search = page.getByRole("dialog", { name: "找你的站" });
-  await expect(search).toBeVisible();
-  // 挑一個在面板外（兩旁或上方）、看得到的區名，點它的位置（區名不擋點擊，點到的是那一區的地塊）
-  const sheet = (await search.boundingBox())!;
-  const find = () =>
-    page.locator(".dlabel:not([hidden])").evaluateAll(
-      (els, r) =>
-        els
-          .map((e) => e.getBoundingClientRect())
-          .filter((b) => b.width > 0)
-          .map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }))
-          .find((p) => p.x < r.x - 8 || p.x > r.x + r.width + 8 || p.y < r.y - 8) ?? null,
-      sheet,
-    );
-  let spot: { x: number; y: number } | null = null;
-  await expect
-    .poll(async () => (spot = spot ?? (await find())), { message: "面板外要有看得到的區名" })
-    .not.toBeNull();
-  await shot(page, "panel-01-search-open-desktop");
-  await page.mouse.click(spot!.x, spot!.y);
-  await expect(search).toHaveCount(0);
-  await expect(page.locator("section.card")).toHaveCount(0);
-  expect(new URL(page.url()).searchParams.get("district")).toBeNull();
-  await expect(deck(page)).toBeVisible();
+test.describe("桌機", () => {
+  test.use({ ...DESKTOP, viewport: { width: 1280, height: 1000 } });
+
+  test("「找你的站」開著時點面板外的區：只收面板，不開卡", async ({ page }) => {
+    // 高一點的桌機視窗：面板最高 640px，上方露出的淡水、北投點得到（手機上面板蓋住大半，露出的多半是天空）
+    await open(page);
+    // 先停住播放，區名不再跟著流向標籤讓位
+    await deck(page).getByRole("button", { name: "暫停" }).click();
+    await deck(page).getByRole("button", { name: "找你的站" }).click();
+    const search = page.getByRole("dialog", { name: "找你的站" });
+    await expect(search).toBeVisible();
+    // 挑一個在面板外（兩旁或上方）、看得到的區名，點它的位置（區名不擋點擊，點到的是那一區的地塊）
+    const sheet = (await search.boundingBox())!;
+    const find = () =>
+      page.locator(".dlabel:not([hidden])").evaluateAll(
+        (els, r) =>
+          els
+            .map((e) => e.getBoundingClientRect())
+            .filter((b) => b.width > 0)
+            .map((b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 }))
+            .find((p) => p.x < r.x - 8 || p.x > r.x + r.width + 8 || p.y < r.y - 8) ?? null,
+        sheet,
+      );
+    let spot: { x: number; y: number } | null = null;
+    await expect
+      .poll(async () => (spot = spot ?? (await find())), { message: "面板外要有看得到的區名" })
+      .not.toBeNull();
+    await shot(page, "panel-01-search-open-desktop");
+    await page.mouse.click(spot!.x, spot!.y);
+    await expect(search).toHaveCount(0);
+    await expect(page.locator("section.card")).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.get("district")).toBeNull();
+    await expect(deck(page)).toBeVisible();
+  });
 });
 
 test("320px 寬的分享面不橫向溢出", async ({ page }) => {
