@@ -11,7 +11,8 @@ export default defineConfig({
   // 場景在軟體渲染下一格要幾十毫秒，整條流程給寬一點
   timeout: 300_000,
   expect: { timeout: 30_000 },
-  fullyParallel: false,
+  // CI 分 4 份跑（ci.yml 的 --shard，6.7）：以「一個測試」為單位分，不是以檔案，四份才差不多長；每份裡照樣一次跑一個
+  fullyParallel: true,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   forbidOnly: !!process.env.CI,

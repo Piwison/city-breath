@@ -81,7 +81,7 @@ flowchart LR
 ### AD-6 — 依需要載入，場景有預算
 - **Binds:** 首頁、通勤卡、活動日
 - **Prevents:** 首頁一次載入所有分片；手機卡頓
-- **Rule:** 首頁的資料 JSON 與 three／R3F 分包同時開始載入，不一先一後（6.2）。首頁只載 `stations.json`、`districts.json`、`district-flows.json`（合計目標 ≤ 300 KB）[ASSUMPTION]，以及 `basemap.json`（目標 ≤ 1 MB 未壓縮）[ASSUMPTION]。`od/{stationId}.json` 在選了起站才載、`inbound/{stationId}.json` 在打開車站卡的「誰來」才載；`daily/{YYYY-MM-DD}.json` 在進入某一天才載。場景預算：DPR ≤ 2、同時粒子 ≤ 3,000、中階 Android 30 fps 以上 [ASSUMPTION]；街廓、樹、列車、站柱都用 InstancedMesh。效能面板 `?debug=perf` 只在帶這個參數時動態載入，不進 AD-16 的狀態、網址與 `track()`。預算的第一次實機量測是 6.4（關卡 1：iPhone 與一支中階 Android、5 個情境各 30 秒，平均 30 fps 以上），搭乘模式在 8.6 再量（關卡 A）；不達標開新票。2026-11-19：Piwi 真機實測後判定關卡 1 通過，中階 Android 30 fps 的假設仍待逐項數字確認（6.4 紀錄）。後加的資料一律用到才載（決定 29）。
+- **Rule:** 首頁的資料 JSON 與 three／R3F 分包同時開始載入，不一先一後（6.2）；6.7 起由 `index.html` 的 preload 開始抓，要抓哪些檔只有 `web/src/data/homeFiles.ts` 一份清單，`load.ts` 與 `vite.config.ts` 共用，建置檢查擋第一次打開的下載量（gzip 700 KB）。首頁只載 `stations.json`、`districts.json`、`district-flows.json`（合計目標 ≤ 300 KB）[ASSUMPTION]，以及 `basemap.json`（目標 ≤ 1 MB 未壓縮）[ASSUMPTION]。`od/{stationId}.json` 在選了起站才載、`inbound/{stationId}.json` 在打開車站卡的「誰來」才載；`daily/{YYYY-MM-DD}.json` 在進入某一天才載。場景預算：DPR ≤ 2、同時粒子 ≤ 3,000、中階 Android 30 fps 以上 [ASSUMPTION]；街廓、樹、列車、站柱都用 InstancedMesh。效能面板 `?debug=perf` 只在帶這個參數時動態載入，不進 AD-16 的狀態、網址與 `track()`。預算的第一次實機量測是 6.4（關卡 1：iPhone 與一支中階 Android、5 個情境各 30 秒，平均 30 fps 以上），搭乘模式在 8.6 再量（關卡 A）；不達標開新票。2026-11-19：Piwi 真機實測後判定關卡 1 通過，中階 Android 30 fps 的假設仍待逐項數字確認（6.4 紀錄）。後加的資料一律用到才載（決定 29）。
 
 ### AD-7 — 平均的分母
 - **Binds:** 所有平均值
@@ -160,7 +160,7 @@ flowchart LR
 ### AD-18 — 契約版本、月份資料與部署
 - **Binds:** R10、所有月份資料夾、部署
 - **Prevents:** 多月份混用不同契約版本；更正後使用者看到舊資料
-- **Rule:** 網站一次只支援一個契約版本；升版的 PR 必須把 `web/public/data/` 下所有月份與 `basemap.json` 重建成新版本。CI 掃過所有 JSON 檢查 `v` 與 `CONTRACT_VERSION` 一致。月份資料夾上線後不可變，更正就整月重建並在 `meta.json` 加 `revision`。`web/public/data/**` 短快取（`max-age=300`），Vite 雜湊資源長快取，設定在 `vercel.json`。部署只從 `main` 到 Vercel（PR 的 Preview 部署只供審查）；6.2 預覽部署（`*.vercel.app`）到 6.3 正式上線之間，`vercel.json` 對整站送 `X-Robots-Tag: noindex` [ASSUMPTION]，6.3 拿掉。分享網址只由 `state/url.ts` 依目前網址的 origin 產生，不寫死網域；綁自訂網域後保留 `*.vercel.app`，預覽期分享出去的連結仍打得開。連結預覽（Open Graph、Twitter card，全站一張固定圖，決定 20）需要絕對網址：建置時由環境變數 `VITE_SITE_URL` 寫進 `index.html`，沒設時用相對路徑；這是網址唯一不經 `url.ts` 的地方，只用於預覽標籤。CI 有 `web/e2e/` 的瀏覽器冒煙測試（6.5），截圖存成 CI 產物，畫面對照都用它。
+- **Rule:** 網站一次只支援一個契約版本；升版的 PR 必須把 `web/public/data/` 下所有月份與 `basemap.json` 重建成新版本。CI 掃過所有 JSON 檢查 `v` 與 `CONTRACT_VERSION` 一致。月份資料夾上線後不可變，更正就整月重建並在 `meta.json` 加 `revision`。資料網址由 `load.ts` 的 `dataUrl()` 帶資料版本 `?v=`（建置時由 `public/data` 的內容算出，6.7）：有版本的快取一年、沒有版本的 `max-age=300`，換了資料網址就換，新版程式不會拿到舊契約的快取；Vite 雜湊資源長快取。這些與整站的安全標頭（內容安全政策只准同網域）都設定在 `vercel.json`，`vite preview` 用同一組標頭，冒煙測試先擋得到；要用內嵌腳本或任何外部網址之前先改這裡。部署只從 `main` 到 Vercel（PR 的 Preview 部署只供審查）；6.2 預覽部署（`*.vercel.app`）到 6.3 正式上線之間，`vercel.json` 對整站送 `X-Robots-Tag: noindex` [ASSUMPTION]，6.3 拿掉。分享網址只由 `state/url.ts` 依目前網址的 origin 產生，不寫死網域；綁自訂網域後保留 `*.vercel.app`，預覽期分享出去的連結仍打得開。連結預覽（Open Graph、Twitter card，全站一張固定圖，決定 20）需要絕對網址：建置時由環境變數 `VITE_SITE_URL` 寫進 `index.html`，沒設時用相對路徑；這是網址唯一不經 `url.ts` 的地方，只用於預覽標籤。CI 有 `web/e2e/` 的瀏覽器冒煙測試（6.5），截圖存成 CI 產物，畫面對照都用它。
 
 ### AD-19 — 場景圖層只吃檢視模型
 - **Binds:** AD-11 所列的所有場景

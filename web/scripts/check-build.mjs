@@ -4,10 +4,12 @@
 // - 預覽圖、網站圖示、自帶字型與授權檔都在 dist/；
 // - 建置產物沒有向外部網址載入字型（AD-1）：CSS 的 @font-face 與 url() 只指向站內路徑，也沒有常見字型 CDN 的網址；
 // - 6.2：品牌載入畫面的網站名、一句話與進度在 index.html 裡、首包不含 three、首頁資料 ≤ 300 KB、robots.txt 在；
-// - 6.4：效能面板（?debug=perf）在自己的分包，不在首包與場景分包。
+// - 6.4：效能面板（?debug=perf）在自己的分包，不在首包與場景分包；
+// - 6.7：場景分包與首頁五個資料檔在 index.html 就預先抓（網址和程式裡的一模一樣，才不會抓兩次），第一次打開的下載量有上限。
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join, resolve, dirname, extname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), "../dist");
 const problems = [];
@@ -57,6 +59,35 @@ for (const m of html.matchAll(/<script[^>]+src="\/(assets\/[^"]+\.js)"/g)) {
   for (const f of ["stations.json", "districts.json", "district-flows.json"]) bytes += (await stat(join(dist, "data", latest, f))).size;
   expect(bytes <= 300_000, `首頁資料 ${latest} 合計 ${bytes} bytes，超過 300 KB`);
   console.log(`首頁資料 ${latest}：${bytes.toLocaleString("en-US")} bytes（上限 300,000）`);
+}
+
+// 6.7 預先抓：index.html 的 preload 清單。資料版本（?v=）要和 JS 裡的相同，不同就會抓兩次
+{
+  const links = [...html.matchAll(/<link ([^>]*rel="(?:modulepreload|preload)"[^>]*)>/g)].map((m) => ({
+    as: /\bas="([^"]+)"/.exec(m[1])?.[1] ?? "module",
+    href: /\bhref="([^"]+)"/.exec(m[1])?.[1] ?? "",
+  }));
+  const { latest } = JSON.parse(await readFile(join(dist, "data/months.json"), "utf8"));
+  const data = links.filter((l) => l.as === "fetch").map((l) => l.href);
+  const versions = new Set(data.map((u) => /\?v=([0-9a-f]{10})$/.exec(u)?.[1]));
+  const want = ["months.json", "basemap.json", ...["stations", "districts", "district-flows"].map((f) => `${latest}/${f}.json`)];
+  expect(
+    data.length === want.length && want.every((f) => data.some((u) => u.startsWith(`/data/${f}?v=`))),
+    `index.html 預先抓的資料檔不對：${data.join("、") || "（沒有）"}`,
+  );
+  expect(versions.size === 1 && !versions.has(undefined), "預先抓的資料檔沒有同一個資料版本（?v=）");
+  const scene = links.find((l) => l.as === "module" && /\/assets\/ScenePage-[^/]+\.js$/.test(l.href));
+  expect(!!scene, "index.html 沒有預先抓場景分包（modulepreload ScenePage-*.js）");
+
+  // 第一次打開要下載的東西（gzip 後）：HTML、首包與場景分包的 JS、CSS、五個資料檔。改版後超過就要找原因，不是把數字調高
+  const BUDGET_KB = 700;
+  const assets = (await readdir(join(dist, "assets"))).filter((f) => /\.(js|css)$/.test(f) && !/^PerfPanel-/.test(f));
+  const js = await Promise.all(assets.map((f) => readFile(join(dist, "assets", f))));
+  if (versions.size === 1) expect(js.some((b) => b.includes([...versions][0])), "JS 裡的資料版本和 index.html 的不同");
+  const all = [Buffer.from(html), ...js, ...(await Promise.all(want.map((f) => readFile(join(dist, "data", f)))))];
+  const kb = all.reduce((n, b) => n + gzipSync(b).length, 0) / 1024;
+  expect(kb <= BUDGET_KB, `第一次打開要下載 ${kb.toFixed(0)} KB（gzip），超過 ${BUDGET_KB} KB`);
+  console.log(`第一次打開：${kb.toFixed(0)} KB（gzip，上限 ${BUDGET_KB}）`);
 }
 
 for (const f of ["robots.txt", "og.png", "favicon.svg", "apple-touch-icon.png", "fonts/manrope-num-400.woff2", "fonts/manrope-num-700.woff2", "fonts/OFL.txt"]) {

@@ -11,7 +11,19 @@ const DINGXI = "sd3f4ec1f";
 const TAIPEI = "s560caae9";
 
 test("首頁：載入後看得到三條路", async ({ page }) => {
+  // 6.7：安全標頭（vite preview 用 vercel.json 同一組）沒有擋到自己的東西；預先抓的檔和程式要的是同一個網址，不會抓兩次
+  const errors: string[] = [];
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("pageerror", (e) => errors.push(e.message));
+  const asked = new Map<string, number>();
+  page.on("request", (r) => {
+    const path = new URL(r.url()).pathname;
+    if (/^\/(data|assets)\//.test(path)) asked.set(path, (asked.get(path) ?? 0) + 1);
+  });
   await open(page);
+  expect(errors, "主控台沒有錯誤").toEqual([]);
+  expect([...asked].filter(([, n]) => n > 1), "每個檔只抓一次").toEqual([]);
+  expect([...asked.keys()].filter((p) => p.startsWith("/data/"))).toHaveLength(5);
   const d = deck(page);
   await expect(d.getByRole("button", { name: "搭板南線" })).toBeVisible();
   await expect(d.getByRole("button", { name: "找你的站" })).toBeVisible();

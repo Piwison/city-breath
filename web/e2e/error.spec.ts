@@ -4,7 +4,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { deck, shot } from "./helpers";
 
-const STATIONS = "**/data/*/stations.json";
+// 資料網址帶 ?v=資料版本（6.7），所以結尾留 *
+const STATIONS = "**/data/*/stations.json*";
 
 /** 不讓網頁拿到 WebGL（2D canvas 照常）：模擬不支援 3D 的裝置。 */
 async function noWebGL(page: Page) {

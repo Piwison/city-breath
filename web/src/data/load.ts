@@ -12,16 +12,23 @@ import type {
   StationsFile,
   StationTypesFile,
 } from "./types";
+import { BASEMAP_FILE, MONTHS_FILE } from "./homeFiles";
 
 export const CONTRACT_VERSION = 5;
 const BASE = `${import.meta.env.BASE_URL}data`;
+
+/**
+ * 資料檔的網址：帶 ?v=資料版本（6.7）。部署換了資料，版本就換、網址跟著換，所以同一個網址可以長期快取
+ * （vercel.json：有 v 的一年、沒有的 5 分鐘），回訪不用再下載；新版程式也不會拿到舊契約的快取。
+ */
+export const dataUrl = (path: string) => `${BASE}/${path}?v=${__DATA_REV__}`;
 
 const cache = new Map<string, Promise<unknown>>();
 
 async function getJson<T>(path: string): Promise<T> {
   let p = cache.get(path) as Promise<T> | undefined;
   if (!p) {
-    p = fetch(`${BASE}/${path}`).then(async (r) => {
+    p = fetch(dataUrl(path)).then(async (r) => {
       if (!r.ok) throw new Error(`載入 ${path} 失敗：${r.status}`);
       const body = (await r.json()) as T & { v?: number };
       if (body.v !== undefined && body.v !== CONTRACT_VERSION) {
@@ -35,7 +42,7 @@ async function getJson<T>(path: string): Promise<T> {
   return p;
 }
 
-export const loadMonths = () => getJson<MonthsFile>("months.json");
+export const loadMonths = () => getJson<MonthsFile>(MONTHS_FILE);
 export const loadMeta = (month: string) => getJson<MetaFile>(`${month}/meta.json`);
 export const loadStations = (month: string) => getJson<StationsFile>(`${month}/stations.json`);
 /**
@@ -152,7 +159,7 @@ export async function loadInboundShard(month: string, stationId: string): Promis
  * 站 ID 換索引要用目前月份的 stations.json（AD-2 例外），當月沒有的站略過。
  */
 export async function loadBasemap(): Promise<BasemapFile> {
-  const b = await getJson<BasemapFile>("basemap.json");
+  const b = await getJson<BasemapFile>(BASEMAP_FILE);
   if (
     b.v !== CONTRACT_VERSION ||
     !Number.isInteger(b.basemapRevision) ||
@@ -168,7 +175,8 @@ export async function loadBasemap(): Promise<BasemapFile> {
 }
 /**
  * 首頁要的資料一次開始抓（6.2、AD-6）：main.tsx 一啟動就呼叫，和場景分包同時開始。底圖不分月份，馬上抓；
- * 三個首頁資料檔要知道最新月份，等 months.json（約 0.2 KB）回來就抓。ScenePage 之後呼叫同一批 load 函式
+ * 三個首頁資料檔要知道最新月份，等 months.json（約 0.2 KB）回來就抓。同一批檔（homeFiles.ts）在 index.html 有
+ * <link rel="preload">（6.7），這裡的 fetch 接到的是已經在路上的那一次。ScenePage 之後呼叫同一批 load 函式
  * 會拿到這裡的快取（getJson 的 promise 快取），不會重抓。回傳各檔的 promise 給載入畫面算進度；失敗由 ScenePage 顯示。
  */
 export function preloadHome(): Promise<unknown>[] {

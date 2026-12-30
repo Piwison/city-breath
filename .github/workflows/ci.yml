@@ -5,15 +5,33 @@ on:
     branches: [main]
   pull_request:
 
+# 同一個 PR 又推了新的 commit，就取消還在跑的舊檢查；main 每次都跑完
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+# 每個 job 都不下載 design/（約 290 MB 的截圖與原型，測試用不到）
+env:
+  CHECKOUT_PATTERNS: |
+    /*
+    !/design/
+
 jobs:
   pipeline:
     name: 彙總管線測試
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: pipeline
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ${{ env.CHECKOUT_PATTERNS }}
+          sparse-checkout-cone-mode: false
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --group dev
       - run: uv run --group dev pytest -q
@@ -21,11 +39,15 @@ jobs:
   web:
     name: 網站測試與建置
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ${{ env.CHECKOUT_PATTERNS }}
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -35,17 +57,50 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  e2e:
-    # 6.5：建置好的網站＋headless Chromium（390×844）走首頁三條路、錯誤畫面與鍵盤；截圖存成產物 e2e-screenshots。
-    # runner 沒有 GPU，WebGL 走 SwiftShader（playwright.config.ts 的啟動參數）。
-    name: 瀏覽器冒煙測試
+  # 這次有沒有動到網站：只改票、設計紀錄、說明文件的 PR 不必跑瀏覽器測試（約 13 分鐘的機器時間）
+  changes:
+    name: 看改了哪些檔
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      web: ${{ steps.diff.outputs.web }}
+    steps:
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          web=true
+          if [ -n "$PR" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)' > files.txt
+            grep -qE '^(web/|vercel\.json$|DESIGN\.md$|\.github/workflows/)' files.txt || web=false
+            echo "改了 $(wc -l < files.txt) 個檔"
+          fi
+          echo "要不要跑瀏覽器測試：$web"
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+
+  e2e-shards:
+    # 6.5：建置好的網站＋headless Chromium（390×844）走首頁三條路、錯誤畫面與鍵盤。6.7 起分 4 份同時跑。
+    # runner 沒有 GPU，WebGL 走 SwiftShader（playwright.config.ts 的啟動參數）。
+    name: 冒煙測試 ${{ matrix.shard }}/4
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ${{ env.CHECKOUT_PATTERNS }}
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -54,28 +109,58 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - run: npm run e2e
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/4
       - name: 上傳截圖
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-screenshots
+          name: e2e-screenshots-${{ matrix.shard }}
           path: web/e2e/screenshots/
-          if-no-files-found: warn
+          if-no-files-found: ignore
       - name: 上傳失敗紀錄（trace 與報告）
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.shard }}
           path: |
             web/e2e/report/
             web/e2e/results/
           if-no-files-found: ignore
 
+  e2e:
+    # 必過的檢查只看這一個：4 份都過（或這次沒動到網站而略過）才算過。截圖合成一個產物 e2e-screenshots
+    name: 瀏覽器冒煙測試
+    needs: [changes, e2e-shards]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 4 份的結果
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          WEB: ${{ needs.changes.outputs.web }}
+          SHARDS: ${{ needs.e2e-shards.result }}
+        run: |
+          echo "看改了哪些檔：$CHANGES（網站有改：$WEB）；冒煙測試：$SHARDS"
+          [ "$CHANGES" = "success" ] || exit 1
+          if [ "$WEB" = "true" ]; then [ "$SHARDS" = "success" ]; else [ "$SHARDS" = "skipped" ]; fi
+      - name: 合併截圖
+        if: always() && needs.changes.outputs.web == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact/merge@v4
+        with:
+          name: e2e-screenshots
+          pattern: e2e-screenshots-*
+          delete-merged: true
+
   tickets:
     name: Ticket tree 檢查
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: ${{ env.CHECKOUT_PATTERNS }}
+          sparse-checkout-cone-mode: false
       - uses: astral-sh/setup-uv@v6
       - run: uv run _bmad/method/scripts/tickets.py --project-root . status _bmad-output/initiative-city-breath > /dev/null

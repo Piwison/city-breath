@@ -2,7 +2,8 @@
 <html lang="zh-Hant-TW">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- viewport-fit=cover（6.7）：iPhone 橫放時場景鋪滿整個螢幕，HUD 用 env(safe-area-inset-*) 讓開瀏海與底部橫條 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>城市呼吸｜北捷人流脈搏</title>
     <meta name="description" content="台北捷運的一天：每小時誰去了哪。用北捷每月公開的每日分時各站起訖人次，看上個月的城市作息。" />
     <!-- 連結預覽（決定 20，AD-18）：全站一張固定的圖。%SITE_URL% 在建置時換成 VITE_SITE_URL（沒設＝空字串，變成相對路徑） -->
@@ -39,6 +40,7 @@
         <p class="boot-label" aria-hidden="true">載入中…</p>
       </div>
     </div>
+    <noscript><p class="boot-noscript">這個網站需要 JavaScript 才能畫出城市與數字，請在瀏覽器設定裡打開後重新整理。</p></noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
