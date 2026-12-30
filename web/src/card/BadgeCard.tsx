@@ -1,6 +1,6 @@
 // 城市徽章的收集冊（8.3，原型 2.1 renderBadgeSheet 移植）：「⋯更多」的「城市徽章」或車站卡徽章橫幅的「看收集冊 ›」打開。
 // 8 個徽章照順序列：找到的寫徽章名、得主站與一句話，點了在同一個位置換成那站的車站卡（「‹ 城市徽章」回來，3.25 一張卡）；
-// 還沒找到的寫一句容易的提示（不說站名，Piwi 決定），點了鏡頭飛到那顆寶石附近（state/view.ts peekGem），卡留著。
+// 還沒找到的寫一句容易的提示（不說站名，Piwi 決定），點了鏡頭飛到那顆寶石附近（state/view.ts peekGem），卡縮回摘要、答案換成「…的寶石就在畫面裡」。
 // 得主只從 data/badges.ts 來（AD-26）；進度只從 state/progress.ts 來（AD-22，只存在這個瀏覽器）。這張卡不進網址、沒有分享鈕。
 // 也是車站卡橫幅（BadgeBanner）用的徽章圖示的出處。
 import { cityBadges, type BadgeWinner } from "../data/badges";
@@ -8,6 +8,7 @@ import type { StationIndex } from "../data/views";
 import { resetBadges, useFoundBadges } from "../state/progress";
 import { closeCard, openBadges, peekGem, pickBadgeStation, useView } from "../state/view";
 import { useUnlock } from "../state/badges";
+import { usingKeyboard } from "../state/focus";
 import { CardFrame } from "./CardFrame";
 import { monthLabel } from "./DistrictCard";
 import { SourceLine } from "./SourceLine";
@@ -34,8 +35,11 @@ export function BadgeCard({ stations }: { stations: StationIndex }) {
   const { winners, found, n, total } = useBadgeProgress(stations);
   const peek = useView((s) => s.gemPeek);
   const all = stations.stations;
-  const answer =
-    n === 0
+  // 正在找的那一顆（點了「寶石在哪 ›」、還沒找到）
+  const seeking = peek ? winners.find((w) => w.station === peek.station && !found.includes(w.id)) : undefined;
+  const answer = seeking
+    ? `${seeking.title}的寶石就在畫面裡：找找發光的那一顆，點它。`
+    : n === 0
       ? `還沒找到徽章。地圖上有 ${total} 顆發光的寶石，點寶石或選到那一站就會解鎖。`
       : n >= total
         ? `${total} 個徽章都找到了！`
@@ -87,15 +91,22 @@ export function BadgeCard({ stations }: { stations: StationIndex }) {
                 </button>
               </li>
             );
-          const peeking = peek?.station === w.station;
           return (
             <li key={w.id}>
-              <button type="button" className="badge-row" aria-label={`${w.title}，還沒找到。提示：${w.hint}按一下，鏡頭飛到寶石附近`} onClick={() => peekGem(w.station!)}>
+              <button
+                type="button"
+                className="badge-row"
+                aria-label={`${w.title}，還沒找到。提示：${w.hint}按一下，鏡頭飛到寶石附近`}
+                onClick={(e) => {
+                  peekGem(w.station!);
+                  // 卡片縮回摘要，這一列可能到畫面外了：用鍵盤的人焦點交給卡片
+                  if (usingKeyboard()) e.currentTarget.closest<HTMLElement>(".card")?.focus({ preventScroll: true });
+                }}
+              >
                 <GemIcon found={false} />
                 <span className="t">
                   <b>{w.title}</b>
                   <span>{w.hint}</span>
-                  {peeking && <span className="badge-peek">寶石就在畫面裡：找找發光的那一顆，點它。</span>}
                 </span>
                 <span className="go">寶石在哪 ›</span>
               </button>

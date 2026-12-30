@@ -153,3 +153,15 @@ test("全景：每個有流向的整點，最大的那條都有標籤", async ({
   }
   expect(missing).toEqual([]);
 });
+
+test("卡片在摘要高度時，念到畫面外的內容（螢幕閱讀器會要求捲過去），整個畫面不會被推上去", async ({ page }) => {
+  await open(page, "/?month=2026-09&day=weekday&hour=8&station=s560caae9", { home: false });
+  const card = station(page);
+  await expect(card).toHaveAttribute("data-sheet", "peek");
+  const top = async () => Math.round((await card.boundingBox())!.y);
+  await expect.poll(top).toBeGreaterThan(500);
+  const before = await top();
+  await card.locator(".source-line").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  expect(await page.locator(".scene-page").evaluate((el) => el.scrollTop)).toBe(0);
+  expect(await top()).toBe(before);
+});

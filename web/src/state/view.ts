@@ -343,10 +343,10 @@ export function pickBadgeStation(id: string) {
 }
 
 let peeks = 0;
-/** 在收集冊點還沒找到的那一列：鏡頭飛到那顆寶石附近（收集冊留著、不選站）。 */
+/** 在收集冊點還沒找到的那一列：鏡頭飛到那顆寶石附近（不選站），收集冊縮回摘要，寶石才不會被展開的卡片蓋住。 */
 export function peekGem(station: string) {
   if (!state.badges) return;
-  set({ gemPeek: { station, n: ++peeks } });
+  set({ gemPeek: { station, n: ++peeks }, sheet: "peek" });
 }
 
 /** 音效開關（「⋯更多」的圖層）。 */

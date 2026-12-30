@@ -41,7 +41,10 @@ context: ['{project-root}/design/reviews/2026-12-31-site-review.md']
 - `web/src/scene/labelPlace.ts` -- 標籤多找左右兩側
 - `web/src/scene/pageTitle.ts`（新）、`ScenePage.tsx` -- 分頁標題、給螢幕閱讀器的網站名
 - `web/src/scene/TimeBar.tsx` -- 播放中圓鈕一定跟著走；`Sheet.tsx`、`CardFrame.tsx` -- 選字中的 Esc 不關面板
-- `web/e2e/interface.spec.ts`（新）
+- `web/src/card/CardFrame.tsx` -- 摘要高度時，只有用鍵盤移到畫面外的內容才自動展開；手指按下時不展開
+- `web/src/scene/scene.css` -- `.scene-page` 用 `overflow: clip`，瀏覽器不能自己捲動整個畫面
+- `web/src/state/view.ts`、`web/src/card/BadgeCard.tsx` -- 按「寶石在哪 ›」收集冊縮回摘要，答案說寶石就在畫面裡
+- `web/e2e/interface.spec.ts`（新）；`helpers.ts` 的 `expand`：測試和使用者一樣，要先展開卡片才點得到下半部
 
 ## Results
 
@@ -50,4 +53,5 @@ context: ['{project-root}/design/reviews/2026-12-31-site-review.md']
 - 橫放 844×390：底座 42% → 22%，加名牌約三分之一。320×568：沒有元素超出底座。
 - 小字在玻璃與淡底膠囊上、底下最亮到最暗的場景，對比都在 4.5 以上（改之前金色 2.4–3.6、藍色 3.3–5.0）。
 - 平日 6–23 點每個整點，最大的流向都有標籤。
-- 單元測試 752 個全過；瀏覽器冒煙測試 37 個，其中「斷線」那個在機器很忙時偶爾等不到畫面（6.7 起資料和程式同時抓，測試太早斷線），已改成等程式到了才斷，單獨重跑全過。
+- 做 6.9 時又發現三個（評估第 35–37 條），一起在這張修：通勤卡「晚一小時」在 390×844 被切掉 3px，改之前用觸控點了時段不變（正式網站也重現），改之後會換；收集冊展開時按「寶石在哪 ›」，寶石改在卡片上方看得到；畫面不會再被推走。
+- 單元測試 752 個、瀏覽器冒煙測試 38 個全過。「斷線」那個測試改成等程式到了才斷（6.7 起資料和程式同時抓，機器很忙時測試會太早斷線）；點不到的東西 30 秒就報錯，不再等到整個測試逾時。

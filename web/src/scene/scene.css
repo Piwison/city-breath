@@ -3,7 +3,9 @@
 .scene-page {
   position: fixed;
   inset: 0;
+  /* clip：摘要高度的卡片有一半在畫面外，hidden 擋不住瀏覽器自己把它捲進來（螢幕閱讀器念到、程式捲動），整個畫面會被推上去 */
   overflow: hidden;
+  overflow: clip;
   background: var(--page-bg);
 }
 
@@ -788,7 +790,6 @@
 .badge-list .t { display: grid; gap: 2px; min-width: 0; }
 .badge-list .t b { font-size: var(--text-sm); font-weight: 700; color: var(--hud-ink); }
 .badge-list .t span { font-size: var(--text-2xs); line-height: 1.5; color: var(--hud-muted); white-space: normal; }
-.badge-list .t .badge-peek { color: var(--hud-link); font-weight: 700; }
 .badge-list .go { font-size: var(--text-2xs); font-weight: 700; color: var(--hud-link); white-space: nowrap; }
 .badge-list [data-none] { opacity: 0.7; }
 /* 車站卡的徽章橫幅：金色淡底；剛剛解鎖時彈一下（--ease-pop），減少動態時淡入（時長 token 歸零＝直接出現） */

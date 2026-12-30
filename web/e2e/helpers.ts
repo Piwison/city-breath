@@ -4,7 +4,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** 截圖統一放這裡；CI 把整個資料夾存成產物「e2e-screenshots」。 */
 export const SHOTS = join(dirname(fileURLToPath(import.meta.url)), "screenshots");
@@ -30,6 +30,15 @@ export async function expectOneCard(page: Page): Promise<void> {
   }));
   expect(cards, "畫面上最多一張卡").toBeLessThanOrEqual(1);
   if (cards === 1) expect(dialogs, "卡上不再蓋面板").toBe(0);
+}
+
+/**
+ * 摘要高度時卡片有一半在畫面外，手指點不到：和使用者一樣先按把手展開。
+ * （畫面本身不會捲，3.26；之前測試是靠瀏覽器偷偷把整個畫面往上捲才點得到的。）
+ */
+export async function expand(card: Locator): Promise<void> {
+  if ((await card.getAttribute("data-sheet")) !== "full") await card.getByRole("button", { name: /^展開卡片/ }).click();
+  await expect(card).toHaveAttribute("data-sheet", "full");
 }
 
 /**

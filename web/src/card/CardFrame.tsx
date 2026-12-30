@@ -357,9 +357,10 @@ export function CardFrame({
     instant(ref.current);
     setSheet(to);
   };
-  // 摘要時 Tab 到畫面外的內容：直接展開（不播滑動）
+  // 摘要時 Tab 到畫面外的內容：直接展開（不播滑動）。只看鍵盤：手指按下的那一刻也會有焦點，這時展開的話卡片會從手指下跑掉、
+  // 按到的那顆收不到點擊（畫面下緣只露出一半的按鈕，3.26）
   const onFocus = (e: ReactFocusEvent<HTMLElement>) => {
-    if (fixed || share || getView().sheet !== "peek" || !(e.target as Element).closest(".card-scroll")) return;
+    if (fixed || share || !usingKeyboard() || getView().sheet !== "peek" || !(e.target as Element).closest(".card-scroll")) return;
     const r = (e.target as Element).getBoundingClientRect();
     if (r.bottom > innerHeight) {
       instant(ref.current);

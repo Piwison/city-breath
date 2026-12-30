@@ -2,7 +2,7 @@
 // 從找你的站與通勤選到得主站也解鎖、重新整理後進度還在、封鎖 localStorage 時照常解鎖、鍵盤、減少動態（沒有彩紙、寶石不動）。
 // 每一步檢查畫面上最多一張卡（3.25）。截圖到 e2e/screenshots/badges-*。
 import { expect, test, type Page } from "@playwright/test";
-import { deck, expectFocusOn, expectOneCard, open, shot, tabTo } from "./helpers";
+import { deck, expand, expectFocusOn, expectOneCard, open, shot, tabTo } from "./helpers";
 
 // 2026-09 的得主站 ID（AD-2；badges.test.ts 對過 stations.json）
 const HEART = "s560caae9"; // 城市心臟・台北車站
@@ -75,13 +75,16 @@ test("收集冊：從橫幅打開；找到的列開那站的車站卡、‹ 城�
   await shot(page, "badges-03-book");
 
   // 沒找到的列（臥室之王）：鏡頭飛到那顆寶石附近，寶石在卡片上方的畫面裡；收集冊留著、沒有選站
+  // 收集冊展開著點，卡片縮回摘要，寶石才不會被蓋住
+  await expand(b);
   await b.getByRole("button", { name: /^臥室之王，還沒找到/ }).click();
-  await expect(b.locator(".badge-peek")).toBeVisible();
-  const top = await b.evaluate((el) => el.getBoundingClientRect().top);
+  await expect(b).toHaveAttribute("data-sheet", "peek");
+  await expect(b.locator(".card-answer")).toHaveText("臥室之王的寶石就在畫面裡：找找發光的那一顆，點它。");
   await expect
     .poll(async () => {
       const p = await gem(page, BEDROOM);
-      return !!p && p.x > 20 && p.x < 370 && p.y > 60 && p.y < top - 10;
+      const top = await b.evaluate((el) => el.getBoundingClientRect().top);
+      return !!p && top > 400 && p.x > 20 && p.x < 370 && p.y > 60 && p.y < top - 10;
     }, { message: "蘆洲的寶石要在卡片上方的畫面裡" })
     .toBe(true);
   expect(new URL(page.url()).searchParams.get("station")).toBeNull();
@@ -89,6 +92,7 @@ test("收集冊：從橫幅打開；找到的列開那站的車站卡、‹ 城�
   await shot(page, "badges-04-peek-gem");
 
   // 找到的列：同一個位置換成車站卡，「‹ 城市徽章」回到收集冊
+  await expand(b);
   await b.getByRole("button", { name: /^尖峰衝刺：先嗇宮/ }).click();
   await expect(stationCard(page).locator("h2")).toHaveText("先嗇宮");
   // 之前就找到的：個性下面一行小字，不是答案下面的解鎖橫幅
@@ -133,6 +137,7 @@ test("從找你的站、通勤選到得主站也解鎖；重新整理後進度�
   expect(page.url()).not.toMatch(/badge|heart|bedroom/);
   await shot(page, "badges-06-book-after-reload");
   // 重新收集：回到 0
+  await expand(book(page));
   await book(page).getByRole("button", { name: "重新收集" }).click();
   await expect(book(page).locator(".card-answer")).toContainText("還沒找到徽章");
 });
@@ -167,7 +172,9 @@ test("鍵盤：「⋯更多」→ 城市徽章 → 收集冊，Tab 到沒找到�
   await expect(b).toBeFocused();
   await tabTo(page, /^臥室之王，還沒找到/, 20);
   await page.keyboard.press("Enter");
-  await expect(b.locator(".badge-peek")).toBeVisible();
+  await expect(b.locator(".card-answer")).toHaveText("臥室之王的寶石就在畫面裡：找找發光的那一顆，點它。");
+  await expect(b).toHaveAttribute("data-sheet", "peek");
+  await expect(b).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(b).toHaveCount(0);
   await expectFocusOn(page, "更多");
