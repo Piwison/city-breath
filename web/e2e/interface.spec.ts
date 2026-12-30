@@ -1,7 +1,7 @@
 // 3.26 介面修正（冒煙測試）：手機的返回鍵一層一層退、很窄與橫放的手機、整天長條用鍵盤與滑動換小時、分頁標題、
 // 最大的流向一定有標籤、地圖拖曳後鏡頭還貼著地面（看得到的結果：回到全景才收起膠囊）。截圖到 e2e/screenshots/ui-*。
 import { expect, test, type Page } from "@playwright/test";
-import { deck, expectOneCard, open, pressBack, ringAt, shot, tabTo } from "./helpers";
+import { deck, DESKTOP, expectOneCard, open, pressBack, ringAt, shot, tabTo } from "./helpers";
 
 const station = (page: Page) => page.locator('section.card[data-kind="station"]');
 /** 底座裡超出玻璃邊緣的元素。 */
@@ -181,41 +181,44 @@ test("拉一條通勤線：最常去的五站都帶進畫面，目標環一個�
   await shot(page, "ui-04-aim-notice");
 });
 
-test("寬螢幕：小卡靠右、整張展開，選到的站與五個目標環留在左邊（3.27）", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await open(page, "/?month=2026-09&day=weekday&hour=8&station=s551fce72", { home: false });
-  const card = station(page);
-  await expect(card.locator("h2")).toHaveText("市政府");
-  const box = (await card.boundingBox())!;
-  expect(box.x).toBeGreaterThan(1000);
-  expect(box.y + box.height).toBeLessThanOrEqual(900 - 16);
-  await expect(card.getByRole("button", { name: /展開|收合/ })).toHaveCount(0);
-  // 選到的站在卡片左邊剩下的範圍中間
-  const name = page.locator('.slabel[data-on="true"]');
-  await expect(name).toBeVisible();
-  await expect
-    .poll(async () => {
-      const b = await name.boundingBox();
-      return b ? Math.abs(b.x + b.width / 2 - box.x / 2) : 9999;
-    }, { timeout: 60_000 })
-    .toBeLessThan(60);
-  const pill = (await page.getByRole("button", { name: "回到全景" }).boundingBox())!;
-  expect(pill.x + pill.width).toBeLessThan(box.x);
-  await shot(page, "ui-05-wide-station");
+test.describe("桌機", () => {
+  test.use({ ...DESKTOP, viewport: { width: 1440, height: 900 } });
 
-  await card.getByRole("button", { name: /拉一條通勤線/ }).first().click();
-  const aim = page.locator('section.card[data-kind="aim"]');
-  await expect(aim).toBeVisible();
-  await expect.poll(async () => (await rings(page)).filter(Boolean).length, { timeout: 60_000 }).toBe(5);
-  // 五站與「其他站」不必橫向捲就看得到
-  const inside = await aim.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return [...el.querySelectorAll(".aim-chip")].every((c) => c.getBoundingClientRect().right <= r.right && c.getBoundingClientRect().bottom <= r.bottom);
+  test("寬螢幕：小卡靠右、整張展開，選到的站與五個目標環留在左邊（3.27）", async ({ page }) => {
+    await open(page, "/?month=2026-09&day=weekday&hour=8&station=s551fce72", { home: false });
+    const card = station(page);
+    await expect(card.locator("h2")).toHaveText("市政府");
+    const box = (await card.boundingBox())!;
+    expect(box.x).toBeGreaterThan(1000);
+    expect(box.y + box.height).toBeLessThanOrEqual(900 - 16);
+    await expect(card.getByRole("button", { name: /展開|收合/ })).toHaveCount(0);
+    // 選到的站在卡片左邊剩下的範圍中間
+    const name = page.locator('.slabel[data-on="true"]');
+    await expect(name).toBeVisible();
+    await expect
+      .poll(async () => {
+        const b = await name.boundingBox();
+        return b ? Math.abs(b.x + b.width / 2 - box.x / 2) : 9999;
+      }, { timeout: 60_000 })
+      .toBeLessThan(60);
+    const pill = (await page.getByRole("button", { name: "回到全景" }).boundingBox())!;
+    expect(pill.x + pill.width).toBeLessThan(box.x);
+    await shot(page, "ui-05-wide-station");
+
+    await card.getByRole("button", { name: /拉一條通勤線/ }).first().click();
+    const aim = page.locator('section.card[data-kind="aim"]');
+    await expect(aim).toBeVisible();
+    await expect.poll(async () => (await rings(page)).filter(Boolean).length, { timeout: 60_000 }).toBe(5);
+    // 五站與「其他站」不必橫向捲就看得到
+    const inside = await aim.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [...el.querySelectorAll(".aim-chip")].every((c) => c.getBoundingClientRect().right <= r.right && c.getBoundingClientRect().bottom <= r.bottom);
+    });
+    expect(inside).toBe(true);
+    await shot(page, "ui-06-wide-aim");
+    await aim.getByRole("button", { name: "關閉" }).click();
+    await expect(deck(page)).toBeVisible();
   });
-  expect(inside).toBe(true);
-  await shot(page, "ui-06-wide-aim");
-  await aim.getByRole("button", { name: "關閉" }).click();
-  await expect(deck(page)).toBeVisible();
 });
 
 test("手機橫放開卡：小卡靠右、五個目標環都在左邊（3.27）", async ({ page }) => {

@@ -9,11 +9,17 @@ import { expect, type Locator, type Page } from "@playwright/test";
 /** 截圖統一放這裡；CI 把整個資料夾存成產物「e2e-screenshots」。 */
 export const SHOTS = join(dirname(fileURLToPath(import.meta.url)), "screenshots");
 
-/** 截一張整個視窗（390×844、DPR 2）。名字照「流程-序號-畫面」。 */
+/** 截一張整個視窗（390×844、DPR 2）。名字照「流程-序號-畫面」。截圖要等場景畫完一格，大的畫面在 CI 上可能要幾十秒，不照點按的 30 秒算。 */
 export async function shot(page: Page, name: string): Promise<void> {
   mkdirSync(SHOTS, { recursive: true });
-  await page.screenshot({ path: join(SHOTS, `${name}.png`) });
+  await page.screenshot({ path: join(SHOTS, `${name}.png`), timeout: 120_000 });
 }
+
+/**
+ * 桌機的瀏覽器：滑鼠、一般螢幕的 1 倍解析度。CI 沒有顯示卡，1440×900 用 2 倍畫，截一張圖要 30 秒以上。
+ * 用法：test.describe 裡 test.use({ ...DESKTOP, viewport: {…} })。
+ */
+export const DESKTOP = { deviceScaleFactor: 1, isMobile: false, hasTouch: false };
 
 /** 首頁底座（沒開卡時）。 */
 export const deck = (page: Page) => page.locator("section.home-deck");
