@@ -4,7 +4,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** 截圖統一放這裡；CI 把整個資料夾存成產物「e2e-screenshots」。 */
 export const SHOTS = join(dirname(fileURLToPath(import.meta.url)), "screenshots");
@@ -35,6 +35,26 @@ export async function expectOneCard(page: Page): Promise<void> {
 /** 網址晚一點才寫（state/url.ts 的 URL_WRITE_MS），所以等它變成那個值，不能只看一次：機器慢時卡片先出來、網址還沒寫。 */
 export async function expectParam(page: Page, key: string, value: string): Promise<void> {
   await expect.poll(() => new URL(page.url()).searchParams.get(key), { message: `網址的 ${key}` }).toBe(value);
+}
+
+/**
+ * 按手機的返回鍵。layer＝這時應該疊了幾層：每一層的瀏覽紀錄（state/back.ts）是畫面變了之後才加的，
+ * 機器慢時測試會搶在前面按、直接離開網站（真人看到畫面才按，紀錄早就加好了）。
+ */
+export async function pressBack(page: Page, layer: number): Promise<void> {
+  await expect
+    .poll(() => page.evaluate(() => (history.state as { cityBreathLayer?: number } | null)?.cityBreathLayer ?? 0), { message: "瀏覽紀錄疊了幾層" })
+    .toBe(layer);
+  await page.goBack();
+}
+
+/**
+ * 摘要高度時卡片有一半在畫面外，手指點不到：和使用者一樣先按把手展開。
+ * （畫面本身不會捲，3.26；之前測試是靠瀏覽器偷偷把整個畫面往上捲才點得到的。）
+ */
+export async function expand(card: Locator): Promise<void> {
+  if ((await card.getAttribute("data-sheet")) !== "full") await card.getByRole("button", { name: /^展開卡片/ }).click();
+  await expect(card).toHaveAttribute("data-sheet", "full");
 }
 
 /**

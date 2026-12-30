@@ -13,6 +13,7 @@
 // 而是同一張卡翻到分享面（CardFrame 經 ShareFaceContext 接手），內容與這個面板同一份（useShare）。
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useExtraLayer } from "../state/back";
 import { shareLink, siteLabel } from "../state/url";
 import { commuteReady, getView, setPlaying, type ViewState } from "../state/view";
 import { track } from "../track";
@@ -238,6 +239,8 @@ export function SharePanel({ open, target, onClose }: { open: boolean; target: S
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const parts = useShare(open, target);
+  // 手機的返回先關這個面板（3.26）
+  useExtraLayer(open, onClose);
 
   useEffect(() => {
     const el = ref.current;

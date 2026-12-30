@@ -68,8 +68,12 @@ test("不支援 3D 又載不到資料：靜態頁裡同一段說明與「再試�
 });
 
 test("斷線（瀏覽器回報沒有網路）：說沒有連上網路", async ({ page, context }) => {
-  // 頁面與程式先載好，首頁資料要抓時斷線
+  // 頁面與程式先載好，首頁資料要抓時斷線。6.7 起資料和程式同時開始抓，所以等程式兩個檔都到了才斷
   await page.route(STATIONS, async (route) => {
+    await page.waitForFunction(() => {
+      const got = performance.getEntriesByType("resource").map((r) => r.name);
+      return got.some((n) => /\/assets\/index-.*\.js/.test(n)) && got.some((n) => /\/assets\/ScenePage-.*\.js/.test(n));
+    });
     await context.setOffline(true);
     await route.abort("internetdisconnected");
   });

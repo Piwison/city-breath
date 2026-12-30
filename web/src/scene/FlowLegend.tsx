@@ -6,10 +6,10 @@
 // 緞帶縮放倍數 k（views.ts ribbonScale：放大時最粗的緞帶不超過 RIBBON_MAX_PX），緞帶、光帶、光點與圖例共用同一組值；
 // 每個 bar 的場景寬放在 data-w，高度直接改 DOM，不經 React。
 import { useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, type CSSProperties } from "react";
 import { PerspectiveCamera, Vector3 } from "three";
 import { formatCount, formatNumber } from "../data/format";
-import { BAND_W, bandCuts, FLOW_KEYS, ribbonScale, ribbonWidth, type FlowSource, type StationIndex } from "../data/views";
+import { BAND_W, bandCuts, FLOW_KEYS, ribbonScale, ribbonWidth, type FlowMode, type FlowSource, type StationIndex } from "../data/views";
 import { useView } from "../state/view";
 import { useFlowNow } from "./flowNow";
 
@@ -28,6 +28,12 @@ const people = (v: number) => (v >= 1000 && v % 100 === 0 ? `${v / 1000} 千` : 
 const fmt = (n: number) => formatNumber(n);
 /** 光帶圖例的短寫（手機一行放得下）：2000 → 2千；不是整百的照寫人數 */
 const short = (v: number) => (v >= 1000 && v % 100 === 0 ? `${v / 1000}千` : String(Math.round(v)));
+
+/** 圖例上線寬與光點的顏色（3.26）：和那個模式畫面上的緞帶一樣；選區有兩種緞帶，線寬一半一半。 */
+export function legendColors(mode: FlowMode): CSSProperties {
+  const [a, b] = FLOW_KEYS[mode].map((k) => `var(${k.token})`);
+  return { ["--legend-flow" as string]: b ? `linear-gradient(90deg, ${a} 50%, ${b} 50%)` : a, ["--legend-dot" as string]: a };
+}
 
 /**
  * 柱高（決定 4、22 的文字圖例）：維持平方根，只寫「越高人越多」、不寫倍數。
@@ -95,7 +101,7 @@ export function FlowLegend({ source, stations, link }: { source?: FlowSource; st
       ]
     : scale.legend.map((v) => ({ v, label: people(v) }));
   return (
-    <div className="legend" aria-label="流向圖例">
+    <div className="legend" aria-label="流向圖例" style={legendColors(mode)}>
       <div className="lrow">
         <span>線寬＝每小時人次</span>
         {widths.map(({ v, label }, k) => (

@@ -11,7 +11,7 @@
 // 城市徽章（8.3）：8 個得主站上方發光的寶石；點寶石或從任何地方選到得主站就解鎖（彩紙、車站卡橫幅、寶石變青綠）；
 // 收集冊從「⋯更多」的「城市徽章」或橫幅打開（首頁不加新按鈕，體驗原則 10）。音效開關在「⋯更多」的圖層。
 import { useFrame, useThree } from "@react-three/fiber";
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NeutralToneMapping } from "three";
 import { About, type AboutBasemap } from "../about/About";
 import { bootDone } from "../boot";
@@ -26,6 +26,7 @@ import { loadBasemap, loadDistrictFlows, loadDistricts, loadMonths, loadStations
 import type { BasemapFile, DistrictFlowsFile, DistrictsFile, LineId } from "../data/types";
 import { cityBadges } from "../data/badges";
 import { baseView, flowSource, stationIndex, type BaseView, type FlowSource, type StationIndex } from "../data/views";
+import { watchBack } from "../state/back";
 import { noteSelection } from "../state/badges";
 import { pickHour, startClock } from "../state/clock";
 import { atLineEnd, canRide, endRide, leaveRide, nextStop, pauseRide, restoreRide, setRideRoute, startRide, toggleRide } from "../state/ride";
@@ -76,6 +77,7 @@ import { HomeDeck, RecenterButton, RideEnd, RideShare } from "./HomeDeck";
 import { PeriodToast } from "./PeriodToast";
 import { Plinth, plinthBox, type PlinthBox } from "./Plinth";
 import { Rails } from "./Rails";
+import { pageTitle } from "./pageTitle";
 import { QualityGovernor } from "./quality";
 import { RideCamera } from "./RideCamera";
 import { buildRidePath, type RidePath } from "./ridePath";
@@ -415,7 +417,7 @@ function RideControls({ data, calm, onHome }: { data: Loaded; calm: boolean; onH
         </svg>
         下車
       </button>
-      <p className="ride-sr" aria-live="polite">
+      <p className="sr-only" aria-live="polite">
         {ride.docked && name ? `停靠${name}` : ""}
       </p>
     </div>
@@ -435,6 +437,23 @@ function BadgeWatch({ month, stations }: { month: string; stations: StationIndex
     const u = noteSelection(month, winners, getView());
     if (u) playSfx("gem", getView().sound);
   }, [month, winners, station, route, riding]);
+  return null;
+}
+
+/** 分頁標題跟著開著的卡（pageTitle.ts）。晚一步寫：返回用的那筆瀏覽紀錄（state/back.ts）先加好，前一筆才留著前一個標題。 */
+function PageTitle({ data }: { data: Loaded }) {
+  const title = useView((s) =>
+    pageTitle(
+      cardOf(s),
+      (id) => data.stations.stations[data.stations.byId.get(id) ?? -1]?.display ?? "",
+      (id) => data.districtNames.get(id) ?? "",
+      s.ride && (data.lineNames.get(s.ride.line) ?? ""),
+    ),
+  );
+  useEffect(() => {
+    const timer = setTimeout(() => (document.title = title), 0);
+    return () => clearTimeout(timer);
+  }, [title]);
   return null;
 }
 
@@ -482,6 +501,11 @@ export default function ScenePage() {
   // 開場讀網址（AD-16）：停在網址的時刻與日型；任一鍵不合法就照常從清晨播放（資料到了再退回全景並說明）。
   // 區與站要等資料載入後才查得到在不在（下一個 effect）；網址的寫回（syncUrl）也等還原完才開始，免得先把區與站洗掉。
   const link = useRef<ParsedQuery | null>(null);
+  /** 離開搭乘、回到全景（減少動態時直接切換），一天的播放維持暫停：「回到首頁」與手機的返回都走這裡 */
+  const goHome = useCallback(() => {
+    leaveRide();
+    overlays.camera.home?.();
+  }, [overlays]);
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     const q = parseQuery();
@@ -533,8 +557,14 @@ export default function ScenePage() {
       if (plan.staleMonth)
         setNotice(staleLink(plan.staleMonth, data.month));
     }
-    return syncUrl();
-  }, [data, reduced]);
+    const stopUrl = syncUrl();
+    // 手機的返回鍵（3.26）：還原完才開始算，連結打開的那張卡不算一層
+    const stopBack = watchBack(goHome);
+    return () => {
+      stopBack();
+      stopUrl();
+    };
+  }, [data, reduced, goHome]);
 
   // 流向標籤的安全區：上方 HUD 的下緣到首頁底座（或小卡）的上緣；「回到全景」膠囊出現時到它的上緣（3.24）。
   // 畫面、HUD 大小變了或換成小卡就重量。
@@ -638,6 +668,9 @@ export default function ScenePage() {
 
   return (
     <main ref={main} className="scene-page">
+      {/* 品牌載入畫面收起後，畫面上沒有網站名（在「關於」裡）；標題層級留給螢幕閱讀器 */}
+      <h1 className="sr-only">城市呼吸：台北捷運的一天，每小時誰去了哪</h1>
+      {data && <PageTitle data={data} />}
       <SceneBoundary>
         {data && (
           <SceneCanvas
@@ -724,11 +757,7 @@ export default function ScenePage() {
         <RideControls
           data={data}
           calm={calm}
-          onHome={() => {
-            // 回到首頁：離開搭乘、回到全景（減少動態時直接切換），一天的播放維持暫停
-            leaveRide();
-            overlays.camera.home?.();
-          }}
+          onHome={goHome}
         />
       )}
     </main>

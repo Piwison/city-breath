@@ -9,7 +9,7 @@ import { stationIndex } from "../data/views";
 import { noteSelection, resetUnlockForTest } from "../state/badges";
 import { cardOf } from "../state/cards";
 import { addBadges, resetProgressForTest } from "../state/progress";
-import { closeCard, getView, openBadges, peekGem, pickBadgeStation, selectStation, setStill } from "../state/view";
+import { closeCard, getView, openBadges, peekGem, pickBadgeStation, selectStation, setSheet, setStill } from "../state/view";
 import { BadgeBanner, BadgeCard } from "./BadgeCard";
 
 const basemap = basemapJson as unknown as BasemapFile;
@@ -67,12 +67,17 @@ describe("收集冊（8.3）", () => {
     expect(text(renderToStaticMarkup(<BadgeCard stations={index} />))).toContain("8 個徽章都找到了！");
   });
 
-  it("點沒找到的列：鏡頭飛到寶石附近，那一列多一句「寶石就在畫面裡」", () => {
+  it("點沒找到的列：收集冊縮回摘要（不蓋住寶石）、答案說那顆寶石就在畫面裡；找到之後答案換回數量", () => {
     openBadges();
+    setSheet("full");
     peekGem(winners[1].station!);
+    expect(getView().sheet).toBe("peek");
     const t = text(renderToStaticMarkup(<BadgeCard stations={index} />));
-    expect(t).toContain("寶石就在畫面裡：找找發光的那一顆，點它。");
+    expect(t).toContain(`${winners[1].title}的寶石就在畫面裡：找找發光的那一顆，點它。`);
+    expect(t).not.toContain("還沒找到徽章。地圖上有");
     expect(cardOf(getView())).toEqual({ kind: "badges" });
+    addBadges(month, [winners[1].id]);
+    expect(text(renderToStaticMarkup(<BadgeCard stations={index} />))).toContain("找到 1／8 個徽章");
   });
 
   it("點找到的列：同一個位置換成那站的車站卡", () => {

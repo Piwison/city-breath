@@ -19,6 +19,8 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: "e2e/report" }]] : [["list"]],
   outputDir: "e2e/results",
   use: {
+    // 點不到的東西（在畫面外、被蓋住）30 秒就說，不要等到整個測試逾時
+    actionTimeout: 30_000,
     baseURL: `http://127.0.0.1:${PORT}`,
     ...devices["Pixel 7"],
     // 手機視窗 390×844（DESIGN.md 版面的基準）；用 Chromium 的觸控手機設定，但尺寸照設計稿

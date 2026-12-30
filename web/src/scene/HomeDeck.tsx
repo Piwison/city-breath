@@ -21,6 +21,7 @@ import { GemIcon, useBadgeProgress } from "../card/BadgeCard";
 import { FlowLegend, type LegendLink } from "./FlowLegend";
 import { LayerList } from "./LayerPanel";
 import { Sub, TimeBar } from "./TimeBar";
+import { prefersReducedMotion } from "./webgl";
 
 export function TrainIcon() {
   return (
@@ -164,8 +165,16 @@ export function MoreMenu({
   const [open, setOpen] = useState<Expand>(initial);
   const id = useId();
   const toggle = (k: Exclude<Expand, null>) => setOpen((o) => (o === k ? null : k));
+  // 展開的內容在清單的下緣之外時（手機瀏覽器的工具列開著，清單只有約 345px 高），把那一項捲到清單最上面，不然看起來像沒反應（3.26）
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const ul = list.current;
+    const item = open && ul?.querySelector<HTMLElement>(".mbody")?.closest("li");
+    if (!ul || !item || item.offsetTop + item.offsetHeight <= ul.offsetTop + ul.scrollTop + ul.clientHeight) return;
+    ul.scrollTo({ top: item.offsetTop - ul.offsetTop, behavior: getView().still || prefersReducedMotion() ? "auto" : "smooth" });
+  }, [open]);
   return (
-    <ul className="deck-menu" aria-label="更多" onKeyDown={menuArrows}>
+    <ul ref={list} className="deck-menu" aria-label="更多" onKeyDown={menuArrows}>
       <li>
         <button type="button" className="mitem" aria-haspopup="dialog" disabled={!month} onClick={onAbout}>
           {ICONS.about}

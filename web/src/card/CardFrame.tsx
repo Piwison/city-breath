@@ -39,6 +39,7 @@ import {
   type ReactNode,
 } from "react";
 import type { DayType } from "../data/types";
+import { useExtraLayer } from "../state/back";
 import { seek } from "../state/clock";
 import { FOCUS, handsFocus, rescueFocus, usingKeyboard } from "../state/focus";
 import { cardOpened, getView, setDayType, setPlaying, setSheet, useView, type SheetDetent } from "../state/view";
@@ -226,13 +227,15 @@ export function CardFrame({
     else rescueFocus(FOCUS.panel, () => ref.current);
     return () => rescueFocus(FOCUS.opener, () => opener);
   }, []);
+  // 分享面算一層：手機的返回也先關它（3.26，state/back.ts）
+  useExtraLayer(share !== null, closeShare);
   // Esc 一層一層退（6.5、3.25）：分享面 → 原本那一面；有上一層先退；最上層關卡。蓋在上面的面板（關於）會先 preventDefault
   const escape = share ? closeShare : (onEscape ?? back?.onClick ?? onClose);
   const escapeRef = useRef(escape);
   escapeRef.current = escape;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
       e.preventDefault();
       escapeRef.current();
     };
@@ -354,9 +357,10 @@ export function CardFrame({
     instant(ref.current);
     setSheet(to);
   };
-  // 摘要時 Tab 到畫面外的內容：直接展開（不播滑動）
+  // 摘要時 Tab 到畫面外的內容：直接展開（不播滑動）。只看鍵盤：手指按下的那一刻也會有焦點，這時展開的話卡片會從手指下跑掉、
+  // 按到的那顆收不到點擊（畫面下緣只露出一半的按鈕，3.26）
   const onFocus = (e: ReactFocusEvent<HTMLElement>) => {
-    if (fixed || share || getView().sheet !== "peek" || !(e.target as Element).closest(".card-scroll")) return;
+    if (fixed || share || !usingKeyboard() || getView().sheet !== "peek" || !(e.target as Element).closest(".card-scroll")) return;
     const r = (e.target as Element).getBoundingClientRect();
     if (r.bottom > innerHeight) {
       instant(ref.current);
