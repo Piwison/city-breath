@@ -3,7 +3,7 @@ title: '程式與文件整理'
 type: 'refactor'
 ticket: '9'
 created: '2026-12-31'
-status: 'built'
+status: done
 baseline_revision: 'b4ccc54f262b083a67057aab2cf1e0806f744225'
 route: 'full'
 route_source: 'auto'

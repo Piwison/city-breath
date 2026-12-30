@@ -3,7 +3,7 @@ title: '畫面更清楚、手機更省力'
 type: 'feature'
 ticket: '8'
 created: '2026-12-31'
-status: 'built'
+status: done
 baseline_revision: '153a498becc9888c2dfbf7cb30a5129717c33ed9'
 route: 'full'
 route_source: 'auto'
