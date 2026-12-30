@@ -47,4 +47,15 @@
   transition: transform var(--dur-quick) var(--ease-out);
 }
 .boot-label { margin: 0; font-size: var(--text-xs); opacity: 0.72; font-variant-numeric: tabular-nums; }
-
+/* 瀏覽器關掉 JavaScript 時（6.7）：蓋在載入畫面的進度上，說明為什麼停在這裡 */
+.boot-noscript {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 51;
+  margin: 0;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: var(--sky-horizon-night);
+  color: var(--station);
+  font-size: var(--text-sm);
+  text-align: center;
+}

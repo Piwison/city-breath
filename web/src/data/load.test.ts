@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CONTRACT_VERSION, loadDaily, loadEvents, loadInboundShard, loadOdShard } from "./load";
+import { homeFiles } from "./homeFiles";
+import { CONTRACT_VERSION, dataUrl, loadDaily, loadEvents, loadInboundShard, loadOdShard, preloadHome } from "./load";
 
 const hours = () => Array.from({ length: 24 }, () => 0);
 
@@ -7,7 +8,9 @@ function mockFetch(files: Record<string, unknown>) {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) => {
+    vi.fn(async (full: string) => {
+      // 資料網址帶 ?v=資料版本（6.7）；這裡只比對檔案路徑
+      const url = full.replace(/\?v=.*$/, "");
       calls.push(url);
       const key = Object.keys(files).find((k) => url.endsWith(k));
       return key
@@ -35,6 +38,18 @@ const daily = (month: string, date: string, n: number) => ({
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("資料網址與首頁預先抓（6.7）", () => {
+  it("每個資料檔的網址都帶同一個資料版本", () => {
+    expect(dataUrl("2031-01/od/s1.json")).toBe(`/data/2031-01/od/s1.json?v=${__DATA_REV__}`);
+  });
+
+  it("首頁抓的檔就是 homeFiles 那幾個，各抓一次（index.html 的 preload 用同一份清單）", async () => {
+    const calls = mockFetch({ "months.json": { v: CONTRACT_VERSION, months: ["2031-01"], latest: "2031-01" } });
+    await Promise.allSettled(preloadHome());
+    expect(calls.map((u) => u.replace(/^.*data\//, "")).sort()).toEqual(homeFiles("2031-01").sort());
+  });
+});
 
 describe("loadDaily", () => {
   it("只載入那一天的檔與同月 stations.json", async () => {
