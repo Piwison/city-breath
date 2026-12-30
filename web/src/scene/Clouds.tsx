@@ -9,7 +9,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { IcosahedronGeometry, InstancedMesh, MeshDepthMaterial, MeshStandardMaterial, Object3D, type Material } from "three";
 import { getView, time, useView } from "../state/view";
-import { homeDistance } from "./CameraRig";
+import { zoomOf } from "./CameraRig";
 import { cloudFade, cloudLayout, CLOUD_OPACITY, driftX } from "./clouds";
 import type { PlinthBox } from "./Plinth";
 import { useTier, type Tier } from "./quality";
@@ -50,7 +50,6 @@ function buildMesh(tier: Tier, box: PlinthBox) {
 export function Clouds({ box, reduced }: { box: PlinthBox; reduced: boolean }) {
   const tier = useTier();
   const controls = useThree((s) => s.controls) as { distance?: number } | null;
-  const homeAt = useThree((s) => homeDistance(s.size.width / Math.max(1, s.size.height)));
   const on = useView((s) => s.layers.cloud);
   const still = useView((s) => s.still);
   const calm = reduced || still;
@@ -85,8 +84,7 @@ export function Clouds({ box, reduced }: { box: PlinthBox; reduced: boolean }) {
   useFrame(({ camera }, dt) => {
     const v = getView();
     const L = last.current;
-    const distance = typeof controls?.distance === "number" ? controls.distance : camera.position.length();
-    const fade = on ? cloudFade(time.t, distance / homeAt) : 0;
+    const fade = on ? cloudFade(time.t, zoomOf(controls, camera)) : 0;
     const shown = fade > 0.02;
     mesh.visible = shown;
     if (!shown) {

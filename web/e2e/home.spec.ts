@@ -258,8 +258,8 @@ test("點地圖上的行政區開行政區卡，× 關掉", async ({ page }) => 
 // ── 6.5 獨立審查後補的（場景點選 M1、分享卡 M2） ──
 
 test("「找你的站」開著時點面板外的區：只收面板，不開卡", async ({ page }) => {
-  // 桌機寬度：面板置中、兩旁露出的場景點得到區（手機上面板蓋住大半，露出的多半是天空）
-  await page.setViewportSize({ width: 1280, height: 800 });
+  // 高一點的桌機視窗：面板最高 640px，上方露出的淡水、北投點得到（手機上面板蓋住大半，露出的多半是天空）
+  await page.setViewportSize({ width: 1280, height: 1000 });
   await open(page);
   // 先停住播放，區名不再跟著流向標籤讓位
   await deck(page).getByRole("button", { name: "暫停" }).click();

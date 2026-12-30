@@ -77,3 +77,8 @@
 }
 
 .ride-end-share:focus-visible { outline-color: var(--hud-ink); }
+
+/* 寬的畫面停靠開卡時（3.27，scene/dock.ts）：小卡靠右，三顆控制留在下方、移到左邊剩下的範圍中間 */
+@media (min-width: 1000px) and (min-height: 560px), (orientation: landscape) and (max-height: 480px) and (min-width: 640px) {
+  .scene-page:has(.card) .ride-controls { left: calc((100% - var(--dock-card) - 2 * var(--dock-gap)) / 2); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dock-gap)); }
+}

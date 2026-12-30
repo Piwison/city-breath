@@ -500,3 +500,35 @@
 .odo-c { position: relative; display: inline-block; overflow: hidden; height: 1.2em; line-height: 1.2; vertical-align: bottom; }
 .odo-c > span { display: block; }
 .odo-c > span.odo-old { position: absolute; left: 0; top: 0; }
+
+/* 寬的畫面小卡靠右、整張展開（3.27），讓出下方；選到的站和流向留在左邊看得到：桌機與橫放的平板，還有橫放的手機。
+   條件與尺寸同 scene/dock.ts（dock.test.ts 比對）；沒有兩段高度，所以沒有把手、不能拖。放在檔案最後，才蓋得過上面的規則。 */
+@media (min-width: 1000px) and (min-height: 560px) {
+  :root { --dock-card: 400px; --dock-gap: 16px; }
+}
+@media (orientation: landscape) and (max-height: 480px) and (min-width: 640px) {
+  :root { --dock-card: 320px; --dock-gap: 8px; }
+}
+@media (min-width: 1000px) and (min-height: 560px), (orientation: landscape) and (max-height: 480px) and (min-width: 640px) {
+  .card,
+  .card[data-sheet] {
+    left: auto;
+    right: calc(env(safe-area-inset-right, 0px) + var(--dock-gap));
+    top: var(--dock-gap);
+    bottom: auto;
+    width: var(--dock-card);
+    max-width: none;
+    height: auto;
+    max-height: calc(100dvh - 2 * var(--dock-gap));
+    margin: 0;
+    transform: none;
+  }
+  .card-grip { display: none; }
+  .card-grip + .card-head { padding-top: 12px; }
+  .card .card-scroll { overflow-y: auto; touch-action: pan-y; }
+  .aim-chips { flex-wrap: wrap; overflow-x: visible; }
+  @starting-style {
+    .card { translate: 24px 0; }
+    .card[data-swap] { translate: 0 0; transform: none; }
+  }
+}

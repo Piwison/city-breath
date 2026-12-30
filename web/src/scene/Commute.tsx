@@ -42,7 +42,7 @@ import { stationDestinations, stationLabel, type BaseView, type StationIndex } f
 import { commuteReady, useView } from "../state/view";
 import { readDuration } from "../styles/tokens";
 import { ARC_HALO_PX, arcUnits, commuteArcWidth, commuteDots, hourDir, placeCommuteLabel, placeRings, ringVisible, type CommuteLink } from "./commuteFx";
-import type { LabelBoard } from "./DistrictLabels";
+import { boardArea, boardKey, type LabelBoard } from "./DistrictLabels";
 import { bez, bezTan, fract, scaleTo, type Arc, type Scalable } from "./flowGeometry";
 import { REVEAL, SHOWN, withReveal } from "./flowMaterial";
 import type { LegendLink } from "./FlowLegend";
@@ -430,7 +430,7 @@ export function CommuteFx({
     const S = st.current;
     const L = proj.current;
     const key = aim ? `aim:${aim.o}:${aim.ids.join(",")}` : shot ? `shot:${shotKey}:${shot.closed}` : "";
-    const safe = `${board.safeTop}|${board.safeBottom}`;
+    const safe = boardKey(board);
     // 落地＝這一條第一次畫完（換時段重建不算）
     const landing = S.arc !== null && S.landed && L.landedKey !== S.key;
     if (
@@ -450,7 +450,7 @@ export function CommuteFx({
     L.w = size.width;
     L.h = size.height;
     L.m.copy(camera.matrixWorld);
-    const area = { width: size.width, height: size.height, top: board.safeTop, bottom: board.safeBottom };
+    const area = boardArea(board, size);
     const screen = (id: string): [number, number] | null => {
       const p = beadOf(index, view, stations, id, tmp.P);
       if (!p) return null;

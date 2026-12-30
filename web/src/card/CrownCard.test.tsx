@@ -35,7 +35,7 @@ beforeEach(() => {
 });
 afterEach(() => closeCard());
 
-describe("名牌（上方第二排）", () => {
+describe("名牌（畫面最上面）", () => {
   it("平日 8 點：「這個時段最忙」、先嗇宮、「平常的 4.1 倍」（跟自己平常比）；畫面上沒有「此刻」", () => {
     const html = renderToStaticMarkup(<CrownPlate index={index} />);
     const [first] = crownRanking(file.stations, "weekday", 8).rows;

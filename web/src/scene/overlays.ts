@@ -30,7 +30,7 @@ export interface Overlays {
 export const createOverlays = (): Overlays => ({
   labels: { current: [] },
   flowLabels: { current: [] },
-  board: { rects: [], version: 0, stationRects: [], stationVersion: 0, safeTop: 0, safeBottom: Number.MAX_SAFE_INTEGER },
+  board: { rects: [], version: 0, stationRects: [], stationVersion: 0, safeTop: 0, safeBottom: Number.MAX_SAFE_INTEGER, safeRight: Number.MAX_SAFE_INTEGER },
   legend: { bars: [], px: 4, k: 1 },
   camera: {},
   press: {},

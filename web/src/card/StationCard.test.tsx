@@ -81,9 +81,10 @@ describe("車站卡", () => {
       expect(html).toContain(`${num(d.value)} 人`);
     }
     expect(html).toContain("去哪幾區：");
-    // 3.25：拉一條通勤線（路線名旁與卡底）
-    expect(html).toContain("拉一條通勤線 ›");
-    expect(html).toContain("從這站拉一條通勤線");
+    // 3.25：拉一條通勤線在路線名旁；3.27 起卡底不再放同一顆，標題列也不再寫一次時段
+    expect(html.match(/拉一條通勤線 ›/g)).toHaveLength(1);
+    expect(html).not.toContain("card-actions");
+    expect(html).not.toContain("card-when");
     // 整天長條是一根滑桿（DayBars），停在 8 點、念得到人數
     expect(html).toMatch(/role="slider"[^>]*aria-valuenow="8" aria-valuetext="8 點 [\d,]+ 人"/);
   });
