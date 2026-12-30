@@ -18,8 +18,11 @@
 import type { CameraControls } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
-import { Raycaster, Vector2, type Intersection, type Mesh, type Object3D } from "three";
-import type { BaseView, StationIndex } from "../data/views";
+import { Raycaster, Vector2, type Intersection, type Mesh, type Object3D, type PerspectiveCamera } from "three";
+import { useOdShard } from "../data/useOdShard";
+import { stationVolume } from "../data/traits";
+import type { DayType } from "../data/types";
+import { pillarHeight, stationDestinations, type BaseView, type StationIndex } from "../data/views";
 import {
   cancelAim,
   clearCommute,
@@ -42,7 +45,10 @@ import type { CrownLink } from "./Crown";
 import type { GemLink } from "./Gems";
 import type { LabelBoard } from "./DistrictLabels";
 import type { PressLink } from "./DistrictLift";
-import type { StationLink } from "./Stations";
+import { DOCK_LANDSCAPE, dockWidth } from "./dock";
+import { frameArgs, type Spot } from "./framing";
+import { liftTarget } from "./lift";
+import { beadHeight, type StationLink } from "./Stations";
 import { project } from "./projection";
 import { crownWins, gemAt, inRects, isPrimaryPress, nearestSpot, STATION_HIT_PX, tapResult, TAP_SLOP } from "./tap";
 
@@ -248,16 +254,56 @@ export function SelectionInput({
   return null;
 }
 
-/** 原型 lookAt：鏡頭朝北、俯視；手機（直式）拉遠 1.4 倍、目標往南偏，主體落在小卡之上。 */
-export function lookAtArgs(x: number, z: number, d: number, narrow: boolean): [number, number, number, number, number, number] {
+/**
+ * 原型 lookAt：鏡頭朝北、俯視；手機（直式）拉遠 1.4 倍、目標往南偏，主體落在小卡之上。
+ * side：小卡靠右時主體要往左讓多少（單位＝鏡頭距離的倍數，sideShift）。
+ */
+export function lookAtArgs(x: number, z: number, d: number, narrow: boolean, side = 0): [number, number, number, number, number, number] {
   const dd = d * (narrow ? 1.4 : 1);
-  const tz = z + dd * (narrow ? 0.2 : 0.08);
-  return [x, dd * 0.72, tz + dd * 0.7, x, 0, tz];
+  const tx = x + dd * side;
+  const tz = side ? z : z + dd * (narrow ? 0.2 : 0.08);
+  return [tx, dd * 0.72, tz + dd * 0.7, tx, 0, tz];
 }
 
-export function SelectionCamera({ view, index, reduced }: { view: BaseView; index: StationIndex; reduced: boolean }) {
+/** 小卡靠右（dock.ts）：主體往左讓半張卡，落在看得見的範圍正中間；小卡在下方時是 0。 */
+export const sideShift = (size: { width: number; height: number }, fovDeg: number) =>
+  (dockWidth(size) / 2) * ((2 * Math.tan((fovDeg * Math.PI) / 360)) / Math.max(1, size.height));
+
+/** 拉線時畫面上下左右留給介面的 px：瞄準列（--sheet-bar 184）＋「回到全景」一排；上方與兩側留一點，目標環（半徑 13）不貼邊。 */
+const AIM_WINDOW = { top: 44, bottom: 262, side: 36 };
+/**
+ * 同上，小卡靠右時：下方只剩「回到全景」，右邊讓給卡片。上方有連結說明時（safeTop，useSafeArea.ts 量的）讓到它下面：
+ * 目標環要離安全區 12px 以上才畫（commuteFx.ts ringVisible）。
+ */
+export const aimWindow = (size: { width: number; height: number }, safeTop: number) => {
+  const right = dockWidth(size);
+  const low = size.height <= DOCK_LANDSCAPE.maxHeight;
+  const w = right ? { top: low ? 32 : 80, bottom: low ? 72 : 90, side: low ? 36 : 60, right } : AIM_WINDOW;
+  return { width: size.width, height: size.height, ...w, top: Math.max(w.top, safeTop + 14) };
+};
+
+/**
+ * 瞄準時要看得到的點：每一站的站珠，柱子收起與長出來兩種高度都算（鏡頭拉遠到全城那麼遠時柱子會收起；目標環畫在站珠上，
+ * 比地面高 20–30px，只算地面的話，上緣的環會被切掉）。
+ */
+export function aimSpots(view: BaseView, index: StationIndex, ids: readonly number[], dayType: DayType, hour: number, district: string | null): Spot[] {
+  return ids.flatMap((i): Spot[] => {
+    const s = index.stations[i];
+    const [x, z] = project(s.lon, s.lat);
+    const pillar = pillarHeight(stationVolume(s, dayType, hour).value, index.peak) ?? 0;
+    const lift = liftTarget(district, s.district);
+    return [
+      [x, z, beadHeight(view, s, 0) + Math.min(0, lift)],
+      [x, z, beadHeight(view, s, pillar) + Math.max(0, lift)],
+    ];
+  });
+}
+
+export function SelectionCamera({ view, index, board, reduced }: { view: BaseView; index: StationIndex; board: LabelBoard; reduced: boolean }) {
   const controls = useThree((s) => s.controls) as unknown as CameraControls | null;
-  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
+  const size = useThree((s) => s.size);
+  const camera = useThree((s) => s.camera) as PerspectiveCamera;
+  const aspect = size.width / Math.max(1, size.height);
   const district = useView((s) => s.district);
   const station = useView((s) => s.station);
   const focus = useView((s) => s.focus);
@@ -267,6 +313,18 @@ export function SelectionCamera({ view, index, reduced }: { view: BaseView; inde
   // 收集冊點還沒找到的那一列（8.3）：飛到那顆寶石附近
   const peek = useView((s) => s.gemPeek);
   const calm = reduced || still;
+  // 拉一條通勤線（3.27）：起站與這一小時最常去的五站（目標環）都帶進畫面，號碼和瞄準列對得起來
+  const aim = useView((s) => (s.commute?.aim === "bar" && !commuteReady(s.commute) ? s.commute.o : null));
+  const od = useOdShard(index.month, aim);
+  const targets = useMemo(() => {
+    const oi = aim === null ? undefined : index.byId.get(aim);
+    if (oi === undefined || od.status !== "ok") return null;
+    const { hour, dayType } = getView();
+    const dest = stationDestinations(od.shard, oi, dayType, hour);
+    if (!dest.operating || dest.top.length === 0) return null;
+    return aimSpots(view, index, [oi, ...dest.top.map((d) => d.index)], dayType, hour, getView().district);
+    // 瞄準中換不了時段；只在開始瞄準、分片到了時算一次
+  }, [aim, od, index, view]);
   // 每區的中心與大小（場景單位；界線經 project()，AD-12）
   const boxes = useMemo(
     () =>
@@ -294,8 +352,9 @@ export function SelectionCamera({ view, index, reduced }: { view: BaseView; inde
   useEffect(() => {
     if (!controls || getView().ride) return;
     const narrow = aspect < 0.8;
+    const side = sideShift(size, camera.fov);
     const fly = (x: number, z: number, d: number) => {
-      void controls.setLookAt(...lookAtArgs(x, z, d, narrow), !calm);
+      void controls.setLookAt(...lookAtArgs(x, z, d, narrow, side), !calm);
       // 鏡頭離開了開場構圖：關卡後鏡頭留在原地（決定 6），「回到全景」照樣出現（3.24）
       setAway(true);
     };
@@ -307,7 +366,10 @@ export function SelectionCamera({ view, index, reduced }: { view: BaseView; inde
     const [fromId, toId] = route?.split(">") ?? focus?.split(">") ?? [];
     const a = fromId && (route || (station && fromId === station)) ? at(fromId) : null;
     const b = a && toId ? at(toId) : null;
-    if (a && b) {
+    if (targets) {
+      void controls.setLookAt(...frameArgs(targets, aimWindow(size, board.safeTop), camera.fov, 42, 170), !calm);
+      setAway(true);
+    } else if (a && b) {
       const span = Math.hypot(a[0] - b[0], a[1] - b[1]);
       fly((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.max(42, span * 2.1));
     } else if (station) {
@@ -337,7 +399,7 @@ export function SelectionCamera({ view, index, reduced }: { view: BaseView; inde
     }
     // 什麼都沒選（關卡）：不動鏡頭（決定 6）
     // 只在選取換了時飛；縮放視窗、換靜態模式不重飛
-  }, [controls, district, station, focus, route, peek]);
+  }, [controls, district, station, focus, route, peek, targets]);
   return null;
 }
 

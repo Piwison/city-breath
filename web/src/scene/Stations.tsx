@@ -10,7 +10,7 @@
 // 減少動態時直接出現；站珠與廣場一直都在。選了區時這區的站名先放、流向標籤讓路（決定 5），名牌依全日人數挑。
 // 搭乘模式（8.6）：鏡頭貼著軌道走，站柱一律收起（不擋鏡頭、行進中不給資訊）、不標站名、點不到站；站珠與廣場照常。
 // 8.7 細軌（2026-11-23 Piwi 選定）：搭乘中廣場縮成貼地的薄月台，站珠縮小、放在薄月台上（不高過視線），離鏡頭近時淡出。
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { gsap } from "gsap/gsap-core";
 import { useEffect, useMemo, useRef } from "react";
 import { Color, CylinderGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, SphereGeometry, Vector3 } from "three";
@@ -18,7 +18,8 @@ import { pillarAt, stationFrames, type BaseView, type PillarState, type StationF
 import { sleepAt } from "../state/service";
 import { getView, time, useView } from "../state/view";
 import { sunAt } from "./daylight";
-import type { LabelBoard } from "./DistrictLabels";
+import { zoomOf } from "./CameraRig";
+import { boardArea, boardKey, type LabelBoard } from "./DistrictLabels";
 import { waveAt, waveGlow, wavePulseAt, waveRunning, WAVE_ORIGIN, WAVE_WIDE } from "./firstTrain";
 import type { LegendLink } from "./FlowLegend";
 import { lifts, liftOf } from "./lift";
@@ -36,6 +37,9 @@ const BEAD_GAP = 0.2;
 const BEAD_ON = 1.6;
 /** 廣場厚度（plazaGeo 的高）。 */
 const PLAZA_H = 0.08;
+/** 站珠中心離底面多高（場景單位）：台地頂＋廣場＋柱高 pillar（柱子收起時是 0）＋空隙；區抬起時另外加。取景用（Selection.tsx）。 */
+export const beadHeight = (view: BaseView, s: { lon: number; lat: number }, pillar: number) =>
+  TILE_TOP + levelHeight(terrainLevelAt(s.lon, s.lat, view.grid), view.levels) + PLAZA_H + pillar + BEAD_GAP;
 /** 搭乘中（8.7 細軌）廣場縮成幾倍：[水平, 高度]；半徑 0.5 → 0.17、厚 0.08 → 0.024，貼地的薄月台，只標出站在哪。 */
 const PLAZA_RIDE: [number, number] = [0.34, 0.3];
 /** 搭乘中站珠縮成幾倍（8.6 是 0.45；8.7 半徑 0.27 → 0.065）：鏡頭貼著軌道，原大小的站珠會像一顆大球擋在前面；停靠的站也不放大。 */
@@ -57,10 +61,10 @@ const HEIGHT_RATE = 9;
 const labelW = (text: string) => text.length * 11 + 20;
 const LABEL_H = 18;
 
-/** 幾何的細緻度：lite 少一半以上的面（quality.ts）。 */
+/** 幾何的細緻度：lite 少一半以上的面（quality.ts）。月台的邊數 8.8 加多：搭乘時就在腳下，10 邊看得出是多邊形。 */
 const DETAIL: Record<Tier, { plaza: number; column: number; bead: [number, number] }> = {
-  full: { plaza: 20, column: 10, bead: [14, 10] },
-  lite: { plaza: 10, column: 6, bead: [8, 6] },
+  full: { plaza: 32, column: 10, bead: [14, 10] },
+  lite: { plaza: 18, column: 6, bead: [8, 6] },
 };
 
 /** Canvas 內外共用：站名 DOM、可點的站目前的螢幕位置（點擊判斷用）。 */
@@ -175,6 +179,7 @@ export function Stations({
 }) {
   const tier = useTier();
   const allFrames = useFrames(index);
+  const controls = useThree((s) => s.controls) as { distance?: number } | null;
   const visible = useView((s) => s.layers.station);
   const district = useView((s) => s.district);
   const station = useView((s) => s.station);
@@ -293,7 +298,7 @@ export function Stations({
     let recolor = reset;
     let openSum = 0;
     // 站柱：全城視角收起，放大、選區、選站才長出來（決定 3）
-    const zoomed = isZoomed(scale.px);
+    const zoomed = isZoomed(scale.px, zoomOf(controls, camera));
     const kg = calm || reset ? 1 : 1 - Math.exp(-dt * PILLAR_GROW_RATE);
     for (let i = 0; i < n; i++) {
       const f = frames[i];
@@ -386,7 +391,7 @@ export function Stations({
 
     // 名牌與可點的站：鏡頭、畫面、柱高、抬起、選取或流向標籤變了才重算
     const L = last.current;
-    const key = `${station}|${district}|${board.safeTop}|${board.safeBottom}|${riding}`;
+    const key = `${station}|${district}|${boardKey(board)}|${riding}`;
     // 選了區：站名先放，不看流向標籤（決定 5），所以流向標籤變了也不必重算（否則兩邊會每格互相觸發）
     const first = district !== null;
     const bv = first ? -2 : board.version;
@@ -421,7 +426,7 @@ export function Stations({
     }
     const placed = chooseStationLabels(
       cands,
-      { width: size.width, height: size.height, top: board.safeTop, bottom: board.safeBottom },
+      boardArea(board, size),
       first ? [] : board.rects,
     );
     // 點站名也算點那一站（名牌中心也是一個點擊位置；名牌只出現在點得到的站）

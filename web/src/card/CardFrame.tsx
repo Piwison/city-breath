@@ -6,7 +6,7 @@
 //   <CardFrame
 //     kicker="行政區"                  標題上方的小字（卡的種類）
 //     title="大安區"                   h2
-//     when="平日 8 點"                 正在看的時段與日型（periods.ts whenLabel），標題列右側的膠囊
+//     when="平日 8 點"                 正在看的時段與日型（periods.ts whenLabel）：沒有時間列的卡才在標題列放膠囊
 //     actions={<ShareAction />}        標題列、關閉鈕左邊的按鈕槽（3.15 分享鈕）
 //     back={{ label: "大安區", onClick }} 標題上方的「‹ 回到上一層」
 //     timeRow                          true＝卡內時間列；或 { days: [...] } 換日子選項（7.4 加「大日子」）、{ day: false } 只留時間
@@ -44,6 +44,7 @@ import { seek } from "../state/clock";
 import { FOCUS, handsFocus, rescueFocus, usingKeyboard } from "../state/focus";
 import { cardOpened, getView, setDayType, setPlaying, setSheet, useView, type SheetDetent } from "../state/view";
 import { ShareFaceContext, shareHeading, useShare, type ShareTarget } from "../share/SharePanel";
+import { docked } from "../scene/dock";
 import { DRAG_SLOP, peekOffset, reducedTarget, rubberband, sheetTarget, type SheetTarget } from "./sheet";
 import "./card.css";
 
@@ -279,7 +280,7 @@ export function CardFrame({
 
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
     const el = ref.current;
-    if (!el || drag.current || fixed || share || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (!el || drag.current || fixed || share || docked() || (e.pointerType === "mouse" && e.button !== 0)) return;
     // 完整時內容自己捲；從把手、標題、答案、時間列拖
     if (getView().sheet === "full" && (e.target as Element).closest(".card-scroll")) return;
     drag.current = {
@@ -360,7 +361,7 @@ export function CardFrame({
   // 摘要時 Tab 到畫面外的內容：直接展開（不播滑動）。只看鍵盤：手指按下的那一刻也會有焦點，這時展開的話卡片會從手指下跑掉、
   // 按到的那顆收不到點擊（畫面下緣只露出一半的按鈕，3.26）
   const onFocus = (e: ReactFocusEvent<HTMLElement>) => {
-    if (fixed || share || !usingKeyboard() || getView().sheet !== "peek" || !(e.target as Element).closest(".card-scroll")) return;
+    if (fixed || share || docked() || !usingKeyboard() || getView().sheet !== "peek" || !(e.target as Element).closest(".card-scroll")) return;
     const r = (e.target as Element).getBoundingClientRect();
     if (r.bottom > innerHeight) {
       instant(ref.current);
@@ -446,7 +447,8 @@ export function CardFrame({
               {kicker && <span className="card-kicker">{kicker}</span>}
               <h2 id={titleId}>{title}</h2>
             </div>
-            {when && <span className="card-when">{when}</span>}
+            {/* 有時間列的卡，答案那句與時間列都寫了時段，標題列不再放一次（3.27） */}
+            {when && !timeRow && <span className="card-when">{when}</span>}
             <ShareFaceContext.Provider value={openShare}>{actions}</ShareFaceContext.Provider>
             {close}
           </header>

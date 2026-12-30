@@ -228,3 +228,8 @@
   }
   .deck-divider { display: none; }
 }
+
+/* 寬的畫面開卡時（3.27，scene/dock.ts）：小卡靠右，「回到全景」移到它左邊的下緣 */
+@media (min-width: 1000px) and (min-height: 560px), (orientation: landscape) and (max-height: 480px) and (min-width: 640px) {
+  .scene-page:has(.card) .home-recenter { right: calc(env(safe-area-inset-right, 0px) + var(--dock-card) + 2 * var(--dock-gap)); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dock-gap)); }
+}

@@ -217,12 +217,6 @@ export function StationCardView({
 
       <Destinations od={od} origin={i} stations={stations} districtNames={districtNames} />
 
-      <div className="card-actions">
-        <button type="button" className="card-action" onClick={() => openAim(s.id)}>
-          <CommuteIcon />
-          從這站拉一條通勤線
-        </button>
-      </div>
       <p className="card-note">
         {monthLabel(stations.month)}
         {day}每小時平均人次。
@@ -318,7 +312,7 @@ function Destinations({
         （上面 {dest.top.length} 站依所在區加總）
       </p>
       {dest.top.length < STATION_DESTINATIONS && <p className="card-note">其餘方向少於 10 人或不公開，不列出。</p>}
-      <p className="card-note">點一站，從這站拉一條通勤線過去；少於 10 人或不公開的方向不列出、也不畫。</p>
+      <p className="card-note">少於 10 人或不公開的方向不列出、也不畫。</p>
     </div>
   );
 }

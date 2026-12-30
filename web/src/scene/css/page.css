@@ -30,13 +30,23 @@
 }
 .scene-status[role="alert"] { color: var(--hud-ink); }
 
-/* 上方 HUD 第一排的範圍（流向標籤的安全區從它的下緣開始）；只有按鈕與面板接手指，其餘讓給場景 */
+/* 最上面：連結說明、「這個時段最忙」名牌，由上往下排；沒有東西時只剩一條邊，場景的字與目標環可以用到那裡
+   （useSafeArea.ts 量它的下緣）。只有按鈕與面板接手指，其餘讓給場景 */
 .scene-top {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: calc(env(safe-area-inset-top, 0px) + 12px + var(--tap));
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 12px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
   pointer-events: none;
 }
 .scene-top .hud { pointer-events: auto; }
+
+/* 寬的畫面開卡時（3.27，scene/dock.ts）：小卡靠右，連結說明只占它左邊 */
+@media (min-width: 1000px) and (min-height: 560px), (orientation: landscape) and (max-height: 480px) and (min-width: 640px) {
+  .scene-page:has(.card) .scene-top { right: calc(env(safe-area-inset-right, 0px) + var(--dock-card) + var(--dock-gap)); }
+}

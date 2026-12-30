@@ -7,7 +7,8 @@
 // 這兩站之間的最短路就是路徑。只連在 approx 段上的站（例：路網圖缺段以直線補的站）離真實軌道太遠，不會成為停靠站。
 import type { LineId } from "../data/types";
 import type { TrackView } from "../data/views";
-import { project } from "./projection";
+import { project, unproject } from "./projection";
+import { smoothTrack, type TrackPoint } from "./smoothTrack";
 
 /** 段端點接到別段頂點的距離上限（場景單位；約 170 公尺，兩份圖的接縫與雙線間距）。 */
 export const SNAP = 0.4;
@@ -71,11 +72,13 @@ function dijkstra(adj: Map<number, number>[], src: number): { dist: Float64Array
 
 /**
  * 一條路線的搭乘路徑。stations：這條路線的車站（站 ID 與經緯度）；沒有夠長的真實軌道或站不到兩個時回傳 null。
+ * smooth：轉角修順（8.8）；測試用 false 拿到原始折線來比。
  */
 export function buildRidePath(
   tracks: readonly TrackView[],
   line: LineId,
   stations: readonly { id: string; lon: number; lat: number }[],
+  smooth = true,
 ): RidePath | null {
   // 1. 只用真實軌道（approx 是路網圖缺段以直線補的，不當成真實沿線，AD-11、AD-21）
   const nodes: Node[] = [];
@@ -157,15 +160,18 @@ export function buildRidePath(
   // 西端在前（x 較小的一端）
   if (nodes[order[0]].x > nodes[order[order.length - 1]].x) order.reverse();
 
-  const n = order.length;
+  // 轉角修順（8.8）：離原始軌道不超過 60 公尺；全景畫的也是這一條（rideTracks）
+  const raw = order.map((u): TrackPoint => nodes[u]);
+  const points = smooth ? smoothTrack(raw) : raw;
+  const n = points.length;
   const x = new Float64Array(n);
   const z = new Float64Array(n);
   const cum = new Float64Array(n);
   const di = new Int32Array(n);
-  order.forEach((u, k) => {
-    x[k] = nodes[u].x;
-    z[k] = nodes[u].z;
-    di[k] = nodes[u].di;
+  points.forEach((p, k) => {
+    x[k] = p.x;
+    z[k] = p.z;
+    di[k] = p.di;
     if (k) cum[k] = cum[k - 1] + Math.hypot(x[k] - x[k - 1], z[k] - z[k - 1]);
   });
   const len = cum[n - 1];
@@ -187,6 +193,36 @@ export function buildRidePath(
   stops.sort((p, q) => p.s - q.s);
   if (stops.length < 2) return null;
   return { line, x, z, cum, di, len, stops };
+}
+
+/**
+ * 場景要畫的軌道（8.8）：每一段都修順；能搭的那條線換成搭乘的路徑本身，鏡頭走的和畫出來的是同一條線
+ * （原始資料那條線切成好幾段、接縫有重疊，也一併不見）。ride 是 null 時每段各自修順。
+ */
+export function sceneTracks(tracks: readonly TrackView[], ride: RidePath | null): TrackView[] {
+  const back = (p: readonly TrackPoint[], t: TrackView): TrackView => ({ ...t, coords: p.map((q) => unproject(q.x, q.z)), di: p.map((q) => q.di) });
+  const out: TrackView[] = [];
+  let drawn = false;
+  for (const t of tracks) {
+    if (ride && t.line === ride.line && !t.approx) {
+      if (drawn) continue;
+      drawn = true;
+      out.push(back(Array.from(ride.x, (x, k) => ({ x, z: ride.z[k], di: ride.di[k] })), t));
+      continue;
+    }
+    out.push(
+      back(
+        smoothTrack(
+          t.coords.map(([lon, lat], k) => {
+            const [x, z] = project(lon, lat);
+            return { x, z, di: t.di[k] ?? -1 };
+          }),
+        ),
+        t,
+      ),
+    );
+  }
+  return out;
 }
 
 export interface PathPoint {

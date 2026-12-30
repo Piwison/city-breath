@@ -63,7 +63,8 @@ describe("通勤卡（4.2）", () => {
     expect(answerText(html)).toBe(answer);
     // 人數那一段給數字跳動（3.25），平常是一段純文字
     expect(html).toContain(`<span class="odo num">${Math.round(res.companions!).toLocaleString("zh-TW")}</span>`);
-    expect(html).toContain('<span class="card-when">平日 8 點</span>');
+    // 時段在答案與時間列，標題列不再放一次（3.27）
+    expect(html).not.toContain("card-when");
     expect(html).toContain(`<b class="num">第 ${res.rank}</b><span>熱門目的地（共 ${res.rankedOf} 站）</span>`);
     // 前 5 目的地：名次順序、你的迄站標出（在前 5 時）
     const top = [...html.matchAll(/<li[^>]*><span class="n"><span class="k num">\d<\/span>([^<]+)/g)].map((m) => m[1]);
@@ -128,7 +129,6 @@ describe("通勤卡（4.2）", () => {
     const shard = await shardOf(stations[o].id);
     const html = render(o, d, 3, shard);
     expect(html).toContain("平日 3 點捷運停止營運，頂溪沒有列車");
-    expect(html).toContain('<span class="card-when">平日 3 點・停止營運</span>');
     expect(html).toContain("這個時段停止營運，沒有列車。");
     expect(html).toMatch(/disabled="" aria-label="早一小時，2 點出發：停止營運"/);
     expect(html).not.toMatch(/\b0 人/);

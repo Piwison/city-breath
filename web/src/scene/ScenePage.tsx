@@ -114,9 +114,9 @@ export default function ScenePage() {
         </Suspense>
       )}
       <div ref={top} className="scene-top">
-        {/* 3.24 起上方不放按鈕（都收進底座的「⋯更多」）；只剩打開的連結有問題時的說明 */}
+        {/* 3.24 起上方不放按鈕（都收進底座的「⋯更多」）；打開的連結有問題時，說明在最上面 */}
         {notice && <LinkNotice text={notice} onClose={closeNotice} />}
-        {/* 第二排：這個時段最忙（8.2，決定 2）；只在首頁（沒開卡、沒在搭乘），點了開前 3 名的卡 */}
+        {/* 這個時段最忙（8.2，決定 2）；只在首頁（沒開卡、沒在搭乘），點了開前 3 名的卡 */}
         {data && <CrownPlate index={data.stations} />}
       </div>
       {/* 搭乘中碰到卡片（停靠時的車站卡）＝暫停搭乘：讀卡時卡片不會因為出發而收起 */}
